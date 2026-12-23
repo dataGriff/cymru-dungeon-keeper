@@ -213,8 +213,9 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
         await fakeInstall();
         install.classList.add('hidden');
         art.classList.remove('hidden');
-        press.classList.remove('hidden');
+        // The key that skipped the install is not also the one that leaves the title. Nothing asks for a key until one will be heard.
         await new Promise((r) => setTimeout(r, 150));
+        press.classList.remove('hidden');
       }
       await anyKey();
       root.classList.add('title-leaving');
