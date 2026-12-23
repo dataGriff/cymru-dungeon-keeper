@@ -10,9 +10,10 @@ import type { TradeKind } from '../data/bestiary';
 import { ROOM_COST } from './economy';
 import { speak } from './awen';
 import { distBetween, isCreature, isHero, tileOf } from './entities';
+import { planTrap } from './engines';
 import { dropBlock, lift, setDown } from './hand';
 import { plantHorn } from './horn';
-import { type GameState, emissary, markDig, paintRoom, planTrap, trade } from './game';
+import { type GameState, emissary, markDig, paintRoom, trade } from './game';
 import { GATE_POS, HEART_POS, type RoomTile, Tile, type Vec, tileAt } from './grid';
 
 export interface BotOptions {
@@ -53,7 +54,7 @@ function plans(): Plan[] {
 }
 
 /** Dig plan: widen the chamber to the right, then a corridor along the bottom with a bend up to the Gate. */
-function digPlan(s: GameState): Vec[] {
+export function digPlan(s: GameState): Vec[] {
   const out: Vec[] = [];
   const hx = HEART_POS.x;
   const hy = HEART_POS.y;

@@ -2,11 +2,13 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
-import { BESTIARY, ENGINES, RELIC_RADIUS, dislikes } from '../data/bestiary';
+import { BESTIARY, RELIC_RADIUS, dislikes } from '../data/bestiary';
+import { BELL, ENGINES } from '../data/engines';
 import { HASTE, HORN } from '../data/steward';
 import { SPARRING, TRAIT } from '../data/veterans';
 import { hasted } from './awen';
 import { DIG_SECONDS } from './economy';
+import { armTrap, grabHoard, hearsBell, hoardFor, springTrap, wantsCoblyn } from './engines';
 import {
   type Entity,
   type Horn,
@@ -37,7 +39,6 @@ import {
   offendEmissary,
   removeEntity,
   spend,
-  springTrap,
   strikeHeart,
   treasurySpace,
   tunnelTile,
@@ -299,13 +300,13 @@ function claimedTrap(s: GameState, id: number, self: Entity): boolean {
   return s.entities.some((o) => o !== self && o.task === 'build' && o.targetId === id);
 }
 
-/** Nearest pile (if the Treasury has room for it), else an unbuilt engine, else nearest unclaimed marked rock. */
+/** Nearest pile (if the Treasury has room for it), else an engine to build or set again, else nearest unclaimed marked rock. */
 function findWork(s: GameState, e: Entity): boolean {
   const here = tileOf(e);
   let bestTrap: (typeof s.traps)[number] | null = null;
   let bestTrapD = Infinity;
   for (const t of s.traps) {
-    if (t.built || claimedTrap(s, t.id, e)) continue;
+    if (!wantsCoblyn(s, t) || claimedTrap(s, t.id, e)) continue;
     const d = distBetween(here, t);
     if (d < bestTrapD && findPath(s.grid, here, t, 'floor')) {
       bestTrapD = d;
@@ -387,13 +388,11 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
   }
   if (e.task === 'build') {
     const trap = s.traps.find((t) => t.id === e.targetId);
-    if (!trap || trap.built) idle(e, 0);
+    if (!trap || !wantsCoblyn(s, trap)) idle(e, 0);
     else if (walk(s, e, dt)) {
       trap.progress += dt / ENGINES[trap.kind].stats.build;
       if (trap.progress >= 1) {
-        trap.progress = 1;
-        trap.built = true;
-        addLog(s, `The Coblynau have finished the ${ENGINES[trap.kind].name.toLowerCase()}. It is now a surprise.`);
+        armTrap(s, trap);
         idle(e, 0);
       }
     }
@@ -452,6 +451,19 @@ function rally(s: GameState, e: Entity, horn: Horn, dt: number): boolean {
   }
   walk(s, e, dt);
   return true;
+}
+
+/** Run to where the bell was rung. False if there is no way there, or nobody there on arrival. */
+function answerBell(s: GameState, e: Entity, dt: number): boolean {
+  if (!s.alarm) return false;
+  if (e.task !== 'toBell') {
+    if (e.repath > 0 || !setPath(s, e, { x: s.alarm.x, y: s.alarm.y }, 'floor')) {
+      e.repath = Math.max(e.repath, 0.5);
+      return false;
+    }
+    e.task = 'toBell';
+  }
+  return !walk(s, e, dt * BELL.haste);
 }
 
 /** Practise on a Sparring Floor, one creature to a tile. False if there is nothing to do there. */
@@ -560,6 +572,8 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
   }
   if (e.task === 'chase' || e.task === 'hold' || (e.task === 'rally' && !horn)) idle(e, 0);
   if (horn && rally(s, e, horn, dt)) return;
+  if (hearsBell(s, e) && answerBell(s, e, dt)) return;
+  if (e.task === 'toBell') idle(e, 0);
 
   if (e.task === 'eat') {
     e.timer -= dt;
@@ -613,6 +627,11 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
 // ---------- Tylwyth Teg emissary ----------
 
 export function updateEmissary(s: GameState, e: Entity, dt: number): void {
+  const iron = s.traps.find((t) => t.kind === 'snare' && t.built && t.x === e.x && t.y === e.y);
+  if (iron) {
+    springTrap(s, iron, e);
+    return;
+  }
   e.stay -= dt;
   if (e.stay <= 0) {
     removeEntity(s, e);
@@ -645,7 +664,7 @@ function loot(s: GameState, e: Entity): void {
 /** A mortal standing on a built trap springs it. */
 function traps(s: GameState, e: Entity): void {
   if (!atCentre(e)) return;
-  const trap = s.traps.find((t) => t.built && t.kind !== 'boulder' && t.x === e.x && t.y === e.y);
+  const trap = s.traps.find((t) => t.built && t.kind !== 'boulder' && t.kind !== 'hoard' && t.x === e.x && t.y === e.y);
   if (trap) springTrap(s, trap, e);
 }
 
@@ -726,6 +745,19 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
     }
     if (foe) {
       engage(s, e, foe, dt, 'hero');
+      return;
+    }
+  }
+  const hoard = hoardFor(s, e);
+  if (hoard) {
+    if (distBetween(e, hoard) <= 1) {
+      grabHoard(s, hoard, e);
+      idle(e, 0);
+      return;
+    }
+    if (setPath(s, e, { x: hoard.x, y: hoard.y }, 'floor')) {
+      e.task = 'toHoard';
+      walk(s, e, dt);
       return;
     }
   }

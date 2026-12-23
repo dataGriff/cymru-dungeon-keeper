@@ -303,6 +303,139 @@
     ".............."
    ]
   },
+  "engine.bell": {
+   "palette": {"c": "#5e4428", "B": "#c89a3c", "b": "#7a5a22", "H": "#f0d488", "d": "#2a2018"},
+   "rows": [
+    ".c..........c.",
+    ".cc........cc.",
+    ".c.cccccccc.c.",
+    ".c....bb....c.",
+    ".c...bHBb...c.",
+    ".c..bHBBBb..c.",
+    ".c..bHBBBb..c.",
+    ".c..bHBBBb..c.",
+    ".c.bHBBBBBb.c.",
+    ".c.bbbbbbbb.c.",
+    ".c....dd....c.",
+    ".c..........c.",
+    ".cddddddddddc.",
+    ".............."
+   ]
+  },
+  "engine.hoard": {
+   "palette": {"w": "#5a3c22", "W": "#8a6238", "g": "#a8741a", "G": "#e8b830", "Y": "#ffe890", "r": "#7a1f2a"},
+   "rows": [
+    "..............",
+    "......Y.......",
+    ".....GGg.Y....",
+    "...GGYGGGGg...",
+    "..gGGGGYGGGg..",
+    ".gGYGGGGGGYGg.",
+    ".rGGGYGGGGGGr.",
+    ".wrrGGGGYGrrw.",
+    ".wWWrrrrrrWWw.",
+    ".wWWWWWWWWWWw.",
+    ".wwwwwwwwwwww.",
+    ".wWWWWWWWWWWw.",
+    ".wwwwwwwwwwww.",
+    ".............."
+   ]
+  },
+  "spent.pit": {
+   "palette": {"e": "#2a2018", "E": "#5a4630", "k": "#07050c", "l": "#5e4428"},
+   "rows": [
+    "..............",
+    "...eeeeeeee...",
+    "..eEEEEEEEEe..",
+    ".eEkkkkkkkkEe.",
+    ".eElkkkkkkkEe.",
+    ".eEllkkkkkkEe.",
+    ".eEkkkkkkklEe.",
+    ".eEkkkkkkllEe.",
+    ".eEkkkkkkkkEe.",
+    ".eElkkkkkkkEe.",
+    ".eElllkkkklEe.",
+    "..eEEEEEEEEe..",
+    "...eeeeeeee...",
+    ".............."
+   ]
+  },
+  "spent.boulder": {
+   "palette": {"s": "#47424f", "w": "#7a5230", "W": "#9a7044"},
+   "rows": [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    ".s..........s.",
+    ".ww........ww.",
+    ".wWw......wWw.",
+    ".wWWw.s..wWWw.",
+    ".wwwwwwwwwwww.",
+    ".............."
+   ]
+  },
+  "spent.snare": {
+   "palette": {"I": "#9ea4ad", "i": "#6b7079", "v": "#e8edf3", "c": "#7a808a"},
+   "rows": [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    ".IIIIIIIIIIII.",
+    ".IvIvIvIvIvII.",
+    ".iIvIvIvIvIvi.",
+    ".iiiiiiiiiiii.",
+    "..............",
+    ".......c......",
+    "......c.c.....",
+    ".......c......",
+    ".............."
+   ]
+  },
+  "spent.bell": {
+   "palette": {"c": "#5e4428", "B": "#c89a3c", "b": "#7a5a22", "H": "#f0d488"},
+   "rows": [
+    ".c..........c.",
+    ".cc.........c.",
+    ".c.cc.......c.",
+    ".c...c......c.",
+    ".c..........c.",
+    ".c..........c.",
+    ".c..........c.",
+    ".c..bbbb....c.",
+    ".c.bHHHBbb..c.",
+    ".c.bBBBBBBb.c.",
+    ".c.bBBBBBBb.c.",
+    ".c.bBBBBbb..c.",
+    ".c..bbbb....c.",
+    ".............."
+   ]
+  },
+  "spent.hoard": {
+   "palette": {"w": "#5a3c22", "W": "#8a6238", "l": "#565b64", "L": "#7a808a", "k": "#1a120a"},
+   "rows": [
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
+    ".w..........w.",
+    ".wkkkkLlkkkkw.",
+    ".wWkkkkkklkWw.",
+    ".wWWWWWWWWWWw.",
+    ".wwwwwwwwwwww.",
+    ".wWWWWWWWWWWw.",
+    "lwwwwwwwwwwwwL",
+    "..L.........l."
+   ]
+  },
   "gem.heart": {
    "note": "The Heart. Board, HUD, masthead and box all draw this one.",
    "palette": {"r": "#7a0f1a", "R": "#d8202c", "W": "#ffd0d0"},

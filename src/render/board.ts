@@ -249,8 +249,8 @@ export function drawBoard(
   }
   for (const d of s.drops) drawDrop(ctx, d.x, d.y, d.gold);
   for (const trap of s.traps) {
-    drawEngine(ctx, trap.kind, (trap.x + 0.5) * TILE, (trap.y + 0.5) * TILE, PX, trap.built);
-    if (!trap.built) {
+    drawEngine(ctx, trap.kind, (trap.x + 0.5) * TILE, (trap.y + 0.5) * TILE, PX, trap.built ? 'armed' : trap.spent ? 'spent' : 'planned');
+    if (!trap.built && (!trap.spent || trap.progress > 0)) {
       ctx.fillStyle = B.hp.back;
       ctx.fillRect(trap.x * TILE + 6, trap.y * TILE + TILE - 5, 16, 3);
       ctx.fillStyle = B.mark;
@@ -304,6 +304,20 @@ export function drawBoard(
     for (let k = -2; k <= 2; k++) {
       ctx.fillRect(cx + k * PX - PX / 2, cy + k * PX - PX / 2, PX, PX);
       ctx.fillRect(cx + k * PX - PX / 2, cy - k * PX - PX / 2, PX, PX);
+    }
+  }
+  // Whether an engine is ready is told by a square at its corner, filled or hollow, that the dark does not hide.
+  for (const trap of s.traps) {
+    if (!trap.built && !trap.spent) continue;
+    const x = (trap.x + 1) * TILE - 5 * PX;
+    const y = trap.y * TILE + PX;
+    ctx.fillStyle = B.hp.back;
+    ctx.fillRect(x - PX, y - PX, 6 * PX, 6 * PX);
+    ctx.fillStyle = B.mark;
+    ctx.fillRect(x, y, 4 * PX, 4 * PX);
+    if (trap.spent) {
+      ctx.fillStyle = B.hp.back;
+      ctx.fillRect(x + PX, y + PX, 2 * PX, 2 * PX);
     }
   }
   // How far the horn and the dark reach, and how far what is being aimed would.

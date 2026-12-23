@@ -1,4 +1,5 @@
 import { APPETITE_RATE, BESTIARY, type BeastKind } from '../data/bestiary';
+import type { EngineKind } from '../data/engines';
 import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
 import type { Vec } from './grid';
 
@@ -15,6 +16,8 @@ export type Task =
   | 'sleep'
   | 'chase'
   | 'toHeart'
+  | 'toHoard'
+  | 'toBell'
   | 'strike'
   | 'hold'
   | 'rally'
@@ -87,17 +90,23 @@ export interface Entity {
   dazed: number;
   /** Seconds before the hand can lift it again. */
   settle: number;
+  /** Has this mortal already filled his pockets at a false hoard? */
+  fooled: boolean;
 }
 
 /** A trap, planned or built. */
 export interface Trap {
   id: number;
-  kind: import('../data/bestiary').EngineKind;
+  kind: EngineKind;
   x: number;
   y: number;
   /** 0..1 of a Coblyn's building time done. */
   progress: number;
   built: boolean;
+  /** Sprung, and waiting for a Coblyn to set it again. */
+  spent: boolean;
+  /** A false hoard with hands in it: sim time the paint is noticed. 0 until then. */
+  until: number;
 }
 
 /** The horn, planted. */
@@ -127,6 +136,9 @@ export interface Boulder {
   dx: number;
   dy: number;
   travelled: number;
+  /** Ids of the mortals it has hit, and of those it is pushing towards a pit. */
+  hit: number[];
+  pushed: number[];
 }
 
 export interface Drop {
@@ -188,6 +200,7 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     metAfanc: false,
     dazed: 0,
     settle: 0,
+    fooled: false,
   };
 }
 

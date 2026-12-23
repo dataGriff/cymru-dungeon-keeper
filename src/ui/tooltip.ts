@@ -1,4 +1,4 @@
-import { ENGINES } from '../data/bestiary';
+import { ENGINES } from '../data/engines';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
 import { type GameState, trapAt } from '../sim/game';
 import { type Entity, fullName, isCreature, rankOf } from '../sim/entities';
@@ -44,7 +44,7 @@ export function refusal(s: GameState, tile: Vec, tool: Tool): string {
 export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string {
   if (entity) {
     const rank = isCreature(entity) ? ` · ${RANKS[rankOf(entity)]?.name ?? ''}` : '';
-    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
+    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
   }
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];
@@ -52,7 +52,7 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
   if (isMarked(s.grid, tile.x, tile.y)) text += ' · marked';
   const trap = trapAt(s, tile.x, tile.y);
   if (trap) {
-    text += ` · ${ENGINES[trap.kind].name}, ${trap.built ? 'armed' : 'planned'}`;
+    text += ` · ${ENGINES[trap.kind].name}, ${trap.built ? 'armed' : trap.spent ? `spent; ${ENGINES[trap.kind].stats.reset}g to set again` : 'planned'}`;
     if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
   }
   if (s.horn?.x === tile.x && s.horn.y === tile.y) text += ' · The Horn';

@@ -273,6 +273,12 @@ export function createCaveAudio(): CaveAudio {
           case 'word':
             WORD_SOUND[ev.word]();
             break;
+          case 'spring':
+            if (ev.engine === 'bell') bell();
+            else if (ev.engine === 'snare') tone('square', 900, 300, 0.12, 0.1);
+            else if (ev.engine === 'hoard') tone('triangle', 520, 180, 0.4, 0.1);
+            else noise(0.25, 0.4, ev.engine === 'boulder' ? 180 : 500);
+            break;
           case 'step': {
             // Louder in the open, and never more than ten a second across all mortals.
             const now = ctx.currentTime;
