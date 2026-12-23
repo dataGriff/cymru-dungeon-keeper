@@ -232,9 +232,11 @@ test('the mixer and the sound switch are remembered; sound waits for a click', a
   await open(page);
   await page.locator('summary', { hasText: 'Mixer' }).click();
   await page.getByLabel('Master volume').fill('0.25');
+  await page.getByLabel('Music volume').fill('0.1');
   await page.locator('[data-sound]').click();
   await open(page);
   await expect(page.getByLabel('Master volume')).toHaveValue('0.25');
+  await expect(page.getByLabel('Music volume')).toHaveValue('0.1');
   await expect(page.locator('[data-sound]')).toHaveAttribute('aria-label', 'Sound: off');
   await page.locator('.masthead').click();
   await expect(page.locator('[data-sound]')).toHaveAttribute('aria-label', 'Sound: on');
@@ -246,6 +248,18 @@ test('the mixer and the sound switch are remembered; sound waits for a click', a
   await open(page);
   await page.locator('.masthead').click();
   await expect(page.locator('[data-sound]')).toHaveAttribute('aria-label', 'Sound: off');
+});
+
+test('the sound can be started from the title, where the theme is, and is still on in the hall', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.goto('/');
+  const title = page.getByRole('dialog', { name: 'Title screen' });
+  await title.getByRole('button', { name: 'Sound: off' }).click();
+  await expect(title.getByRole('button', { name: 'Sound: on' })).toBeVisible();
+  await expect(page.locator('.title-press')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.title')).toHaveCount(0);
+  await expect(page.locator('[data-sound]')).toHaveAttribute('aria-label', 'Sound: on');
 });
 
 test('a trap says what it is, and that a room cannot go over it', async ({ page }) => {

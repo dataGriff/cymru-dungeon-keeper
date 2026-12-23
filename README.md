@@ -112,9 +112,19 @@ down for it in `src/sim/plans/`.
 ## Sound
 
 The Sound button starts three detuned drones and the roof drips; the Mixer
-below the toolbar has master, ambient and effects sliders. Hounds bay when
+below the toolbar has master, ambient, music and effects sliders. Hounds bay when
 they take up a chase, quieter the closer they are; picks ring on stone;
 the Heart tolls when struck; mortal footsteps are louder in open halls.
+Blows sound of what struck and what was struck, and everything is placed left
+to right as it is on the board.
+
+The music (`src/ui/score.ts` is what is written, `src/ui/music.ts` plays it)
+was written for this game and quotes no tune; there are no recordings. Its
+layers share one clock and come and go with the hall: quiet, mortals on the
+stair, a battle, the Heart in danger, the Hunt. There is a theme for the title,
+and a cue for winning, for losing, and for each raider with a name, who is also
+announced in the log. It keeps its own time whatever the speed, and stops with
+a pause.
 
 ## Status
 
