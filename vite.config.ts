@@ -15,7 +15,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/sim/**/*.ts'],
-      exclude: ['src/sim/**/*.test.ts', 'src/sim/index.ts'],
+      exclude: ['src/sim/**/*.test.ts', 'src/sim/index.ts', 'src/sim/plans/**'],
       reporter: ['text-summary', 'html'],
       reportsDirectory: 'coverage',
       thresholds: { lines: 80, functions: 80, statements: 80, branches: 70 },

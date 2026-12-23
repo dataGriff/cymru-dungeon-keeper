@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run --coverage --exclude 'src/sim/plans/**' && npm run test:plans",
     "test:plans": "vitest run src/sim/plans",
+    "balance": "vitest run src/sim/plans --silent=false",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . && npm run typecheck",

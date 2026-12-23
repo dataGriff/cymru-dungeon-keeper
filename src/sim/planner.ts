@@ -1,22 +1,26 @@
 /**
- * A steward that can play any map, scripted. Where bot.ts knows the Cairn by
- * heart, this one looks at the hall it is given: rooms go on the floor round
- * the Heart, seams nearby are dug, and engines go on the way the mortals
- * will walk. It is what the engines are priced with: the same opening, then
- * the same gold spent on more rooms, on engines, or kept for wages.
+ * A steward that can play any map, scripted. It looks at the hall it is given:
+ * a hall with no way to the Gate gets one, rooms go on the floor round the
+ * Heart, seams nearby are dug, and engines go on the way the mortals will
+ * walk. Every plan has the same opening, and then spends its gold on more
+ * rooms, on engines, on both, or on nothing. It is not clever; that is the
+ * point. measure.ts plays the campaign with it.
  */
+import type { TradeKind } from '../data/bestiary';
 import type { Plan } from '../data/cells';
 import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
-import { digPlan } from './bot';
+import { speak } from './awen';
 import { cauldronBlock, cauldronPlot } from './cauldron';
 import { decide } from './cells';
 import { ROOM_COST } from './economy';
 import { gapAt, planDoor } from './doors';
 import { planTrap } from './engines';
-import { type GameState, createGame, doorAt, heartOf, markDig, paintRoom, trapAt } from './game';
+import { distBetween, isCreature, isHero, tileOf } from './entities';
+import { type GameState, createGame, doorAt, emissary, heartOf, markDig, paintRoom, trade, trapAt } from './game';
 import { type Grid, type RoomTile, Tile, type Vec, isRock, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
+import { dropBlock, lift, setDown } from './hand';
 import { tick } from './index';
 import { findPath } from './path';
 
@@ -46,8 +50,11 @@ export const ROOMS_ONLY: readonly Buy[] = [...GWYLLGI, { room: Tile.Lair, tiles:
 /** The hall both of those start from, and nothing more: what the gold is worth unspent. */
 export const NOTHING_MORE: readonly Buy[] = GWYLLGI;
 
+/** Engines and no more rooms. */
+export const ENGINES_ONLY: readonly Buy[] = (['boulder', 'pit', 'hoard', 'boulder', 'pit', 'bell'] as const).map((engine) => ({ engine }));
+
 /** The same gold on engines, once the Gwyllgi has been asked in. */
-export const MIXED: readonly Buy[] = [...GWYLLGI, ...(['boulder', 'pit', 'hoard', 'boulder', 'pit', 'bell'] as const).map((engine) => ({ engine }))];
+export const MIXED: readonly Buy[] = [...GWYLLGI, ...ENGINES_ONLY];
 
 /** What a list of purchases comes to. Rooms count up to a size, so a later entry pays only for the difference. */
 export function priceOf(plan: readonly Buy[]): number {
@@ -162,6 +169,56 @@ function markSeams(s: GameState, within: number): void {
   }
 }
 
+/** A hall under the cairn, with no way out: more room by the Heart, and a corridor to the Gate with a bend at each end. */
+function digOut(s: GameState): void {
+  const heart = heartOf(s);
+  for (const gate of s.gates) {
+    if (findPath(s.grid, gate, heart, 'floor')) continue;
+    const [dx, dy] = [Math.sign(gate.x - heart.x), Math.sign(gate.y - heart.y)];
+    const wide = Math.abs(gate.x - heart.x) >= Math.abs(gate.y - heart.y);
+    // Two tiles to one side of the straight way, so that nobody can see the Heart from the Gate.
+    const at = (along: number, side: number): Vec => (wide ? { x: heart.x + dx * along, y: heart.y + side } : { x: heart.x + side, y: heart.y + dy * along });
+    const far = (wide ? Math.abs(gate.x - heart.x) : Math.abs(gate.y - heart.y)) - 2;
+    const end = wide ? gate.y - heart.y : gate.x - heart.x;
+    const side = end >= 0 ? end + 2 : end - 2;
+    for (let i = 3; i <= 6; i++) for (let j = -2; j <= 2; j++) markDig(s, at(i, j).x, at(i, j).y, true);
+    for (let i = 3; i <= far; i++) markDig(s, at(i, side).x, at(i, side).y, true);
+    for (let j = Math.min(side, end); j <= Math.max(side, end); j++) markDig(s, at(far, j).x, at(far, j).y, true);
+  }
+}
+
+/** The nearest tile to `to` that the hand may set a creature down on, within five. */
+function dropNear(s: GameState, to: Vec): Vec | null {
+  let best: Vec | null = null;
+  let bestD = 5;
+  for (let y = 0; y < s.grid.h; y++)
+    for (let x = 0; x < s.grid.w; x++) {
+      const d = distBetween({ x, y }, to);
+      if (d >= bestD || dropBlock(s, { x, y }) !== null) continue;
+      bestD = d;
+      best = { x, y };
+    }
+  return best;
+}
+
+/** What a steward does in person: carry the rested to the fight, mend the worst hurt, and deal with the emissary. */
+function inPerson(s: GameState): void {
+  const mortals = s.entities.filter(isHero);
+  const near = (e: Vec, d: number): boolean => mortals.some((m) => distBetween(m, e) <= d);
+  const hall = s.entities.filter(isCreature);
+  const hurt = hall.find((e) => e.hp < e.maxHp * 0.4 && near(e, 2));
+  if (hurt) speak(s, 'mend', tileOf(hurt));
+  const fight = hall.find((e) => e.task === 'chase' && near(e, 1.5));
+  const fresh = hall.find((e) => e.hp > e.maxHp * 0.5 && e.mood !== 'angry' && !near(e, 5));
+  if (fight && fresh) lift(s, fresh);
+  const spot = s.hand.length > 0 ? ((fight && dropNear(s, fight)) ?? dropNear(s, heartOf(s))) : null;
+  if (spot) setDown(s, spot, true);
+  if (!emissary(s)) return;
+  const wounded = hall.filter((e) => e.hp < e.maxHp * 0.6).length;
+  const want: TradeKind | null = s.nextWaveAt - s.time < 12 ? 'ward' : wounded >= 2 ? 'heal' : null;
+  if (want) trade(s, want);
+}
+
 /** Engines go down in sets, one approach at a time, so that they work together. */
 const SET = 3;
 
@@ -174,8 +231,16 @@ export interface Planner {
   done(): number;
 }
 
-/** Build the opening, then work through `then` in order as the gold comes in. Anybody taken alive is dealt with the same way. */
-export function createPlanner(then: readonly Buy[], prisoners: Plan = 'ransom'): Planner {
+export interface PlannerOptions {
+  /** What is done with anybody taken alive. */
+  prisoners?: Plan;
+  /** Use the hand, Mend and the emissary too. */
+  inPerson?: boolean;
+}
+
+/** Build the opening, then work through `then` in order as the gold comes in. */
+export function createPlanner(then: readonly Buy[], opts: PlannerOptions = {}): Planner {
+  const prisoners = opts.prisoners ?? 'ransom';
   let plan: readonly Buy[] = [];
   let opening = 0;
   let started = false;
@@ -189,11 +254,12 @@ export function createPlanner(then: readonly Buy[], prisoners: Plan = 'ransom'):
       started = true;
       opening = openingFor(s.level).length;
       plan = [...openingFor(s.level), ...then];
-      if (s.level.id === 'cairn') for (const p of digPlan(s)) markDig(s, p.x, p.y, true);
+      digOut(s);
       markSeams(s, 9);
     }
     if (s.time - lastAct < 0.5) return;
     lastAct = s.time;
+    if (opts.inPerson) inPerson(s);
     for (const p of s.prisoners) if (!p.plan && !decide(s, p.who.id, prisoners)) decide(s, p.who.id, 'ransom');
     const buy = plan[next];
     if (!buy) return;
@@ -229,12 +295,13 @@ export function createPlanner(then: readonly Buy[], prisoners: Plan = 'ransom'):
 }
 
 /** Play a level to its end with a plan. */
-export function playOut(level: Level, plan: readonly Buy[], seed: number): GameState {
+export function playOut(level: Level, plan: readonly Buy[], seed: number, opts: PlannerOptions = {}, each: (s: GameState) => void = () => {}): GameState {
   const s = createGame(seed, undefined, level);
-  const steward = createPlanner(plan);
+  const steward = createPlanner(plan, opts);
   for (let i = 0; i < 30 * 400 && s.status === 'playing'; i++) {
     steward(s);
     tick(s, 1 / 30);
+    each(s);
   }
   return s;
 }

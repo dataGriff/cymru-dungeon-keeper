@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, SIEGE_LEVEL, THE_CAIRN, THE_HUNT_RETURNS, THE_SEAM, endlessSchedule, levelById, validateLevel } from '../data/levels';
-import { createBot } from './bot';
 import { countKind, createGame, heroCount, spawn } from './game';
 import { Tile, countTiles, createStartGrid, gatesOf, rowsFromGrid, tileAt } from './grid';
 import { tick } from './index';
+import { MIXED, createPlanner } from './planner';
 import { mulberry32 } from './rng';
 import { deserialize, fromJSON, migrate, serialize, toJSON } from './save';
 import { generateSandbox, levelFromGrid, parseLevel } from './sandbox';
@@ -113,7 +113,7 @@ describe('the Hunt returns', () => {
 describe('save and load', () => {
   it('round-trips: save, load, and both halls agree for another minute', () => {
     const a = createGame(10, undefined, THE_CAIRN);
-    const bot = createBot({ traps: true, trades: true });
+    const bot = createPlanner(MIXED, { inPerson: true });
     for (let i = 0; i < 30 * 50; i++) {
       bot(a);
       tick(a, 1 / 30);
