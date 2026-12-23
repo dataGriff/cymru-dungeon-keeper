@@ -22,7 +22,7 @@ Five levels, from the Cairn to the night the Hunt comes home. A sandbox that doe
 
 ## Controls
 
-Hand G · Dig D · Lair L · Hatchery H · Treasury T · Pool P · Pit I · Boulder B · Snare S · Horn N · Words Q W E F · Space pauses · 1/2/3 speed · R restart · F11 fullscreen. Right-click or long-press unmarks and sells. Click a creature with the Hand to lift it, and a tile to set it down; click one with the Dig tool to read its page.
+Hand G · Dig D · Lair L · Hatchery H · Treasury T · Pool P · Sparring Floor A · Pit I · Boulder B · Snare S · Horn N · Words Q W E F · Space pauses · 1/2/3 speed · R restart · F11 fullscreen. Right-click or long-press unmarks and sells. Click a creature with the Hand to lift it, and a tile to set it down; click one with the Dig tool to read its page.
 
 ## Downloads (from `release/downloads/`)
 

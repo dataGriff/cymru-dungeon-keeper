@@ -96,6 +96,36 @@ one of the new means. 240 seeds each; the standard error is about 3 points.
 - These bots have opted in. The build's own survival check still plays
   without any of the three.
 
+## Veterans and the Sparring Floor (M10)
+
+Ranks come from fighting (half a point for each point of vigour taken) and
+from waves seen out (15). 200 seeds of the Cairn each, traps and trades on:
+
+| Ranks | Won |
+| --- | --- |
+| None at all | 110 (55%) |
+| Earned, as the game plays | 121 (60%) |
+| Everyone Proven from arrival | 169 (85%) |
+| Everyone an Old Hand from arrival | 182 (91%) |
+
+So a veteran is worth a good deal, but the Cairn is over before many are
+made. They matter most to the next level, which two of them can join.
+
+**The Sparring Floor does not pay for itself on the Cairn.** Gold is so tight
+there that anything not spent on beds and food costs games. On the Cairn's
+map with six waves, 150 seeds each, buying after the first wave:
+
+| Floor | Won |
+| --- | --- |
+| None | 91 (61%) |
+| 20g a tile, 3 experience a bout | 70 (47%) |
+| 10g a tile, 6 a bout (as shipped) | 73 (49%) |
+| Free floor, free bouts, 9 a bout | 96 (64%) |
+
+It is priced at 10g and 6 a bout. It is for a hall with gold to spare, or for
+raising somebody to bring along. Whether it earns its place on the later
+levels is not known: the scripted steward can only build on the Cairn's map.
+
 ## Still open
 
 - The four losing seeds all die on wave 3 with no creatures left. A human

@@ -17,6 +17,7 @@ import { figureRuns, loadFigures } from './lib/figures.mjs';
 import { deflateSync } from 'node:zlib';
 import { BESTIARY, BESTIARY_ORDER, ENGINES, ENGINE_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
 import { ROOMS } from '../src/data/rooms.ts';
+import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
 import { CAIRN, HERO_ROLES, SIEGE } from '../src/data/waves.ts';
 
@@ -310,6 +311,7 @@ const CONTROLS = [
   ['Hatchery', 'H', 'Paint onto floor. Sell the same way.'],
   ['Treasury', 'T', 'Paint onto floor. Selling a tile the vault cannot spare spills gold on the floor.'],
   ['Pool', 'P', 'Paint onto floor. For the water-beasts.'],
+  ['Sparring', 'A', 'Paint onto floor. Idle creatures practise there.'],
   ['Pit', 'I', 'Plan on floor; a Coblyn digs it. Click again to cancel before it is built.'],
   ['Boulder', 'B', 'Plan at the top of a straight corridor. Cancel the same way.'],
   ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
@@ -418,9 +420,9 @@ let contentsY;
   for (const room of ROOMS) {
     doc.text(M, y - 12, room.name, 'F3', 13, INK);
     doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, `${room.cost} gold a tile`, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M, y - 28, room.text, { size: 10.5, width: A5.w - 2 * M }) - 10;
+    y = doc.paragraph(M, y - 26, room.text, { size: 10, width: A5.w - 2 * M, leading: 12.5 }) - 2;
   }
-  y -= 6;
+  y -= 2;
   y = sub(y, 'The emissary’s terms');
   for (const k of Object.keys(TRADES)) {
     doc.text(M, y - 10, `${TRADES[k].label} · ${TRADES[k].cost}g`, 'F3', 10, INK);
@@ -506,6 +508,38 @@ sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
     }
     y -= 10;
   }
+}
+
+// ---- veterans
+sections.push({ title: 'Veterans', page: doc.pageNumber + 1 });
+{
+  let y = page('Veterans');
+  y = heading(y, 'Veterans');
+  y =
+    body(
+      y,
+      `Everything that answers the portal has a name, and the ones that live learn something. They learn it by fighting, and by being there when the stair goes quiet. Rank is shown as pips at a creature’s feet. Up to ${FOLLOWERS} with a rank may follow the steward to the next hall.`,
+      { font: 'F2', size: 10 },
+    ) - 10;
+  RANKS.forEach((r, i) => {
+    doc.text(M, y - 12, r.name, 'F3', 12, INK);
+    doc.text(M + 90, y - 12, i === 0 ? 'no pips' : i === 1 ? '1 pip' : `${i} pips`, 'F5', 9.5, SOFT);
+    doc.text(M + 150, y - 12, i === 0 ? 'as they come' : `+${Math.round((r.vigour - 1) * 100)}% vigour, +${Math.round((r.blow - 1) * 100)}% blow, at ${r.xp}`, 'F1', 10, INK);
+    y -= 18;
+  });
+  y -= 14;
+  y = sub(y, `What a ${RANKS[TRAIT_RANK].name} learns`);
+  for (const [k, text] of Object.entries(TRAITS)) {
+    doc.text(M, y - 12, BESTIARY[k].name, 'F3', 11, INK);
+    y = doc.paragraph(M + 90, y - 12, text, { size: 10, width: A5.w - 2 * M - 90, leading: 12 }) - 4;
+  }
+  y -= 8;
+  y = sub(y, 'Experience');
+  body(
+    y,
+    `Half a point for each point of vigour taken off a mortal, ${XP.wave} for each wave seen out, and ${SPARRING.xp} for a bout on the Sparring Floor, which costs ${SPARRING.cost} gold and teaches nothing past ${RANKS[SPARRING.upTo].name}. Nobody spars when the hall is down to its last ${SPARRING.reserve} gold.`,
+    { size: 10.5 },
+  );
 }
 
 // ---- the steward's means
