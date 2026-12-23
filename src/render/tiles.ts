@@ -5,6 +5,7 @@
  * animated parts (water, the Heart, the Portal, glints, coin stacks) are
  * drawn every frame on top.
  */
+import { EGGS } from '../data/rooms';
 import { openEdges, sameRoom } from '../sim/autotile';
 import { type Grid, Tile, inBounds, isRock, isRoom, isWalkable, tileAt } from '../sim/grid';
 import { alpha, hexOf, rgbOf } from '../design/color';
@@ -213,6 +214,12 @@ function lairGrid(g: Grid, x: number, y: number): TileGrid {
   return out;
 }
 
+/** Where the i-th egg of a tile lies, in logical pixels: a corner each, not too tidily. */
+const eggSpot = (x: number, y: number, i: number): { ex: number; ey: number } => ({
+  ex: 1 + (i % 2) * 6 + Math.floor(hash2(x, y, 64 + i) * 3),
+  ey: 1 + Math.floor(i / 2) * 6 + Math.floor(hash2(x, y, 70 + i) * 2),
+});
+
 function hatcheryGrid(g: Grid, x: number, y: number): TileGrid {
   const out = floorGrid(g, x, y, (X, Y) => {
     const h = hash2(X, Y, 61);
@@ -220,12 +227,11 @@ function hatcheryGrid(g: Grid, x: number, y: number): TileGrid {
     if (moss && h < 0.6) return h < 0.3 ? B.hatchery.moss[0] : B.hatchery.moss[1];
     return h < 0.5 ? B.hatchery.loam[0] : B.hatchery.loam[1];
   });
-  const n = 1 + Math.floor(hash2(x, y, 63) * 2);
-  for (let i = 0; i < n + 1; i++) {
-    const ex = 1 + Math.floor(hash2(x, y, 64 + i) * 9);
-    const ey = 2 + Math.floor(hash2(x, y, 70 + i) * 7);
+  // A hollow for each egg. The eggs themselves come and go: drawAnimatedTile.
+  for (let i = 0; i < EGGS.tile; i++) {
+    const { ex, ey } = eggSpot(x, y, i);
     for (let k = 0; k < 4; k++) put(out, ex + k, ey + 5, B.hatchery.eggShadow);
-    stamp(out, 'tile.egg', ex, ey);
+    for (let k = 1; k < 3; k++) put(out, ex + k, ey + 4, B.hatchery.eggShadow);
   }
   roomEdges(out, g, x, y, B.hatchery.edge, B.hatchery.edgeDark);
   return out;
@@ -422,8 +428,8 @@ function coinStack(ctx: CanvasRenderingContext2D, px: number, py: number, lx: nu
   }
 }
 
-/** Under-light animation: water, coin stacks. Cheap: only these tiles. */
-export function drawAnimatedTile(ctx: CanvasRenderingContext2D, g: Grid, x: number, y: number, t: number, fill: number, reduced: boolean): void {
+/** Under-light animation: water, eggs, coin stacks. Cheap: only these tiles. */
+export function drawAnimatedTile(ctx: CanvasRenderingContext2D, g: Grid, x: number, y: number, t: number, fill: number, reduced: boolean, eggs: number = EGGS.tile): void {
   const px = x * TILE;
   const py = y * TILE;
   const tile = tileAt(g, x, y);
@@ -444,6 +450,11 @@ export function drawAnimatedTile(ctx: CanvasRenderingContext2D, g: Grid, x: numb
       ctx.beginPath();
       ctx.ellipse(px + TILE / 2, py + TILE / 2, 3 + k * 9, 2 + k * 5, 0, 0, Math.PI * 2);
       ctx.stroke();
+    }
+  } else if (tile === Tile.Hatchery) {
+    for (let i = 0; i < eggs; i++) {
+      const { ex, ey } = eggSpot(x, y, i);
+      drawPixels(ctx, 'tile.egg', px + ex * PX, py + ey * PX, PX);
     }
   } else if (tile === Tile.Treasury && fill > 0) {
     const stacks = Math.ceil(fill * 8);
@@ -522,7 +533,7 @@ export function drawEmissiveTile(ctx: CanvasRenderingContext2D, g: Grid, x: numb
 
 /** True for tiles with under-light or emissive animation, so the board only visits those. */
 export const isAnimated = (t: Tile): boolean =>
-  t === Tile.Pool || t === Tile.Treasury || t === Tile.Heart || t === Tile.Portal || t === Tile.Gold || t === Tile.Gate;
+  t === Tile.Pool || t === Tile.Hatchery || t === Tile.Treasury || t === Tile.Heart || t === Tile.Portal || t === Tile.Gold || t === Tile.Gate;
 
 /** Rubble left where a tile was dug, fading over a few seconds. */
 export function drawRubble(ctx: CanvasRenderingContext2D, x: number, y: number, age: number, life: number): void {

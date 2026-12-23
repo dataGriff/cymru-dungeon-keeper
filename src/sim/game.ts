@@ -53,6 +53,7 @@ import {
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
 import { chooseArrival, tickBeds, wageOf } from './arrivals';
+import { type Nest, tickHatchery } from './hatchery';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
 import { WAVE_STAGGER } from './waves';
 
@@ -170,6 +171,10 @@ export interface GameState {
   wardUntil: number;
   /** Seconds before the Fair Folk will consider another visit. */
   tegCooldown: number;
+  /** Hatchery tiles that are not full. */
+  nests: Nest[];
+  /** When the steward was last told that the Hatchery was bare. */
+  bareAt: number;
   /** Seconds the hall has been short of beds. */
   bedless: number;
   /** Sim time of the last squabble log line, so the log is not spammed. */
@@ -249,6 +254,8 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     waveActive: false,
     wardUntil: 0,
     tegCooldown: 0,
+    nests: [],
+    bareAt: -1e6,
     bedless: 0,
     squabbleLogAt: -Infinity,
     rubble: [],
@@ -833,6 +840,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   while (s.prints.length > 0 && s.time - (s.prints[0] as { t: number }).t > PRINT_SECONDS) s.prints.shift();
   while (s.corpses.length > 0 && s.time - (s.corpses[0] as { t: number }).t > CORPSE_SECONDS) s.corpses.shift();
   tickArrivals(s, dt);
+  tickHatchery(s, dt);
   tickBeds(s, dt);
   tickWages(s, dt);
   tickWaves(s, dt);

@@ -1,5 +1,6 @@
 import { BESTIARY, HAFGAN } from '../data/bestiary';
 import { hidden } from '../sim/ai';
+import { eggsAt } from '../sim/hatchery';
 import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
 import { type Entity, isCreature, rankOf } from '../sim/entities';
@@ -252,7 +253,7 @@ export function drawBoard(
   const fill = cap > 0 ? Math.min(1, vaultGold(s) / cap) : 0;
   const animated: number[] = [];
   for (let i = 0; i < g.tiles.length; i++) if (isAnimated(g.tiles[i] as number)) animated.push(i);
-  for (const i of animated) drawAnimatedTile(ctx, g, i % g.w, Math.floor(i / g.w), t, fill, reduced);
+  for (const i of animated) drawAnimatedTile(ctx, g, i % g.w, Math.floor(i / g.w), t, fill, reduced, eggsAt(s, { x: i % g.w, y: Math.floor(i / g.w) }));
   const t1 = performance.now();
   view.timings.tiles = t1 - t0;
 

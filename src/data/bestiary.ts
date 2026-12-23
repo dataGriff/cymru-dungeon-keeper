@@ -54,6 +54,13 @@ export interface BeastEntry {
 }
 
 /** Hunger-rate multiplier per appetite. */
+/** Eggs to a meal, and how far past full it leaves the eater. The Afanc eats seldom, and then eats everything. */
+export const MEAL: Record<Appetite, { eggs: number; sates: number }> = {
+  none: { eggs: 0, sates: 0 },
+  low: { eggs: 1, sates: 0 },
+  high: { eggs: 1, sates: 0 },
+  ruinous: { eggs: 8, sates: 60 },
+};
 export const APPETITE_RATE: Record<Appetite, number> = {
   none: 0,
   low: 0.5,
@@ -110,7 +117,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     notes: [
       'Arrives once you have a Lair of 9 tiles, a Treasury of 4, and 300 gold on hand.',
       'Slow. Position it near the Heart and let the mortals come to it.',
-      'Eats a Hatchery bare in a single sitting. Build two.',
+      'Eats eight eggs at a sitting, which is a small Hatchery bare. Build two.',
     ],
     stats: { hp: 90, attack: 9, speed: 1.3, wage: 30, appetite: 'ruinous', allegiance: 'hall' },
   },

@@ -259,6 +259,22 @@ Lair of 7 or 8 and four or five engines) won 43 of 60 both ways, no better than
 either alone. The rows were measured with wages rising a tenth; at a twentieth
 the Hunt was 47 and 51.
 
+## Eggs (M11)
+
+A Hatchery tile holds four eggs and lays another in twelve seconds, sooner in a
+larger room. A meal is one egg, or eight for the Afanc. The Hunt Returns again,
+on the same 60 seeds as the table above:
+
+| Plan | Before eggs | With eggs |
+| --- | --- | --- |
+| Engines (Hatchery of 2) | 43 (72%) | 38 (63%) |
+| More rooms (Hatchery of 3) | 46 (77%) | 48 (80%) |
+| Neither (Hatchery of 2) | 17 of 48 | 23 of 60 (38%) |
+
+Two tiles do not quite feed six creatures through the last waves. A third tile
+instead of the bell made no difference (37 of 60), so hunger does not explain
+all of the gap between engines and rooms. That gap is for the retuning in #73.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

@@ -2,7 +2,7 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
-import { AMAETHON, BESTIARY, GWYDION, HARPER, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
+import { AMAETHON, BESTIARY, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
 import { BELL, ENGINES } from '../data/engines';
 import { type RoomKey, isLarge } from '../data/rooms';
 import { HASTE, HORN } from '../data/steward';
@@ -68,6 +68,7 @@ import {
   tilesOf,
   regionSizeAt,
 } from './grid';
+import { eatAt, eggsAt, foundBare, fullNests } from './hatchery';
 import { heedsHorn, hornPost } from './horn';
 import { type Mover, dijkstra, findPath, pathTouches } from './path';
 import { randInt, randRange } from './rng';
@@ -75,6 +76,8 @@ import { gainXp, learnFromBlow } from './veterans';
 
 export const HUNGER_EAT = 18;
 export const HUNGER_LEAVE = 40;
+/** Temper gained each second in front of a bare Hatchery, before what wears off by itself. */
+export const GRUMBLE = 1.5;
 export const SLEEP_AT = 20;
 export const SLEEP_RATE = 0.6;
 export const EAT_SECONDS = 1.5;
@@ -662,9 +665,12 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
   if (e.task === 'eat') {
     e.timer -= dt;
     if (e.timer <= 0) {
-      e.hunger = 0;
-      e.hp = Math.min(e.maxHp, e.hp + EAT_HEAL * (inLarge(s, e) ? 2 : 1));
-      e.temper = Math.max(0, e.temper - 20);
+      // Short commons mend and please by as much as there was, and it will be back.
+      const part = eatAt(s, e, tileOf(e));
+      const { sates } = MEAL[BESTIARY[e.kind].stats.appetite];
+      if (part > 0) e.hunger = (1 - part) * HUNGER_EAT - part * sates;
+      e.hp = Math.min(e.maxHp, e.hp + part * EAT_HEAL * (inLarge(s, e) ? 2 : 1));
+      e.temper = Math.max(0, e.temper - part * 20);
       idle(e, 0.3);
     }
     return;
@@ -680,17 +686,25 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.hunger > HUNGER_EAT) {
-    const food = e.noWay > 0 ? null : nearestTile(s, e, Tile.Hatchery);
-    let shut = false;
-    if (food) {
-      if (seekTile(s, e, food, 'toFood', dt)) {
+    const going = e.task === 'toFood' && e.target && eggsAt(s, e.target) > 0 ? e.target : null;
+    const food = going ?? fullNests(s, e)[0] ?? null;
+    // With nothing to eat it goes and stands in the Hatchery, and gets no better tempered.
+    const wait = food ? null : nearestTile(s, e, Tile.Hatchery);
+    let shut = e.noWay > 0;
+    if (!shut && (food ?? wait)) {
+      const there = seekTile(s, e, (food ?? wait) as Vec, 'toFood', dt);
+      if (there && food) {
         e.task = 'eat';
         e.timer = EAT_SECONDS;
       }
       shut = e.noWay > 0;
-      if (!shut) return;
+      if (wait) {
+        e.temper += GRUMBLE * dt;
+        foundBare(s, e, (HUNGER_LEAVE - e.hunger) / hungerRate(e));
+      }
+      if (!shut && (food || e.hunger <= HUNGER_LEAVE)) return;
     }
-    if (e.hunger > HUNGER_LEAVE && (shut || !nearestTile(s, e, Tile.Hatchery))) {
+    if (e.hunger > HUNGER_LEAVE && (shut || !food)) {
       removeEntity(s, e);
       addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`);
       return;
