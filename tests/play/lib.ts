@@ -49,3 +49,38 @@ export async function finger(page: Page, context: BrowserContext): Promise<{ dow
   };
 }
 export const PHONE = { viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.625, hasTouch: true, isMobile: true };
+
+type Ent = SaveData['state']['entities'][number];
+
+/**
+ * The Cairn, stopped: nobody hungry, no wave due, and only who is asked
+ * for. Paused, so creatures are where the test put them; the hand, the horn
+ * and the words all work in a paused hall. They start dazed for ever, so
+ * the moment before the pause changes nothing. The board is under the pause
+ * card, so it is put aside.
+ */
+export async function stage(page: Page, who: [Ent['kind'], number, number, Partial<Ent>?][], edit: (s: SaveData['state']) => void = () => undefined): Promise<void> {
+  await open(page);
+  const d = await hall(page);
+  const like = d.state.entities[0] as Ent;
+  d.state.entities = who.map(([kind, x, y, more], i) => ({ ...like, id: 900 + i, kind, x, y, px: x, py: y, name: '', hp: 30, maxHp: 34, task: 'idle', path: [], target: null, targetId: null, dazed: 1e6, ...more }));
+  d.state.nextId = 950;
+  d.state.nextWaveAt = 1e6;
+  edit(d.state);
+  await page.evaluate(([k, v]) => {
+    localStorage.setItem(k as string, v as string);
+    const set = Storage.prototype.setItem;
+    // The page writes the old hall over it on the way out; not this once.
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key !== k) set.call(this, key, value);
+    };
+  }, [AUTO, JSON.stringify(d)]);
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Continue/ }).or(page.locator('.title-press')).first().waitFor();
+  await page.keyboard.press('x');
+  await expect(page.locator('.title')).toHaveCount(0);
+  await expect(page.locator('.hud')).toContainText('The Cairn');
+  await page.addStyleTag({ content: '.board-wrap .overlay { display: none !important; }' });
+  await page.keyboard.press('Space');
+  await expect(button(page, 'Resume, key Space')).toBeVisible();
+}

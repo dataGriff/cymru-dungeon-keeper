@@ -1,16 +1,15 @@
 /** M10, the engines: planning them by key, telling a spent one from an armed one, and room for them all on a phone. */
 import { expect, test } from '@playwright/test';
-import { hall, open, tilePoint } from './lib';
+import { hall, open, stage, tilePoint } from './lib';
 
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
 });
 
 test('the bell and the false hoard are planned with K and O, and open their pages', async ({ page }) => {
-  await open(page);
+  // Nobody about, so that no Coblyn is standing on the tile when it is read.
+  await stage(page, []);
   const board = page.locator('canvas.board');
-  // Paused, so that no Coblyn is standing on the tile by the time it is read.
-  await page.keyboard.press(' ');
   for (const [key, name, x] of [['k', 'Passing bell', 4], ['o', 'False hoard', 5]] as const) {
     await page.keyboard.press(key);
     await expect(page.locator('.manual')).toContainText(name);
