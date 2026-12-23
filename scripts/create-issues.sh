@@ -20,12 +20,12 @@ PARSED=$(python3 - "$FILE" <<'PY'
 import json, re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 milestones = {}
-for m in re.finditer(r"^- (M\d) (.+?) — (.+)$", text, re.M):
+for m in re.finditer(r"^- (M\d+) (.+?) — (.+)$", text, re.M):
     milestones[m.group(1)] = {"title": f"{m.group(1)} {m.group(2)}", "description": m.group(3)}
 print(json.dumps({"milestones": milestones}))
 for block in re.split(r"^## ", text, flags=re.M)[1:]:
     head, _, rest = block.partition("\n")
-    m = re.match(r"\[(M\d)\] (.+)$", head.strip())
+    m = re.match(r"\[(M\d+)\] (.+)$", head.strip())
     if not m:
         continue
     lines = rest.strip("\n").split("\n")
@@ -44,7 +44,7 @@ issues=$(printf '%s\n' "$PARSED" | tail -n +2)
 echo "== milestones"
 declare -A MS_NUM
 existing_ms=$(gh api "repos/$REPO/milestones?state=all&per_page=100")
-for key in $(printf '%s' "$header" | python3 -c 'import json,sys; print(" ".join(sorted(json.load(sys.stdin)["milestones"])))'); do
+for key in $(printf '%s' "$header" | python3 -c 'import json,sys; print(" ".join(sorted(json.load(sys.stdin)["milestones"], key=lambda k: int(k[1:]))))'); do
   title=$(printf '%s' "$header" | python3 -c "import json,sys; print(json.load(sys.stdin)['milestones']['$key']['title'])")
   desc=$(printf '%s' "$header" | python3 -c "import json,sys; print(json.load(sys.stdin)['milestones']['$key']['description'])")
   num=$(printf '%s' "$existing_ms" | python3 -c "import json,sys; ms=[m for m in json.load(sys.stdin) if m['title']=='''$title''']; print(ms[0]['number'] if ms else '')")
@@ -58,7 +58,7 @@ for key in $(printf '%s' "$header" | python3 -c 'import json,sys; print(" ".join
 done
 
 echo "== labels"
-declare -A LABEL_COLOR=([infra]=0e8a16 [sim]=1d76db [render]=5319e7 [ui]=fbca04 [content]=d93f0b [test]=006b75 [design]=c2e0c6 [perf]=b60205 [art]=f9d0c4 [audio]=bfd4f2)
+declare -A LABEL_COLOR=([infra]=0e8a16 [sim]=1d76db [render]=5319e7 [ui]=fbca04 [content]=d93f0b [test]=006b75 [design]=c2e0c6 [perf]=b60205 [art]=f9d0c4 [audio]=bfd4f2 [bug]=d73a4a [accessibility]=0052cc)
 existing_labels=$(gh api "repos/$REPO/labels?per_page=100" -q '.[].name')
 for label in "${!LABEL_COLOR[@]}"; do
   if ! grep -qx "$label" <<<"$existing_labels"; then
