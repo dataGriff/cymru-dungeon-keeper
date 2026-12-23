@@ -1,4 +1,5 @@
 /** M10, what the steward does in person: the hand, the horn and the words of power. */
+import { chooseArrival } from './arrivals';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { AWEN, DARK, HAND, HASTE, HORN, WORD_ORDER, WORD_STATS } from '../data/steward';
@@ -7,7 +8,7 @@ import { speak, wordBlock, wordWait, wordsOf } from './awen';
 import { DIG_SECONDS } from './economy';
 import { type Entity, distBetween, isHero } from './entities';
 import { planTrap } from './engines';
-import { type GameState, chooseArrival, countKind, createGame, damage, markDig, paintRoom, payWages, spawn, trapAt } from './game';
+import { type GameState, countKind, createGame, damage, markDig, paintRoom, payWages, spawn, trapAt } from './game';
 import { Tile, isCorridor, setTile, tileAt } from './grid';
 import { dropBlock, lift, liftBlock, setDown } from './hand';
 import { defiesHorn, plantHorn } from './horn';

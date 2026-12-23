@@ -4,6 +4,7 @@
  */
 import { AMAETHON, BESTIARY, GWYDION, HARPER, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
 import { BELL, ENGINES } from '../data/engines';
+import { type RoomKey, isLarge } from '../data/rooms';
 import { HASTE, HORN } from '../data/steward';
 import { SPARRING, TRAIT } from '../data/veterans';
 import { hasted } from './awen';
@@ -65,6 +66,7 @@ import {
   sameTile,
   tileAt,
   tilesOf,
+  regionSizeAt,
 } from './grid';
 import { heedsHorn, hornPost } from './horn';
 import { type Mover, dijkstra, findPath, pathTouches } from './path';
@@ -482,6 +484,16 @@ function carryToTreasury(s: GameState, e: Entity, dt: number): void {
 
 // ---------- Cŵn Annwn, Pwca, Gwyllgi, Ceffyl Dŵr, Afanc ----------
 
+const ROOM_AT: Partial<Record<Tile, RoomKey>> = { [Tile.Lair]: 'lair', [Tile.Hatchery]: 'hatchery', [Tile.Pool]: 'pool', [Tile.Sparring]: 'sparring' };
+
+/** Whether it is standing in a large room, which does more for it. */
+function inLarge(s: GameState, e: Entity): boolean {
+  const { x, y } = tileOf(e);
+  const tile = tileAt(s.grid, x, y);
+  const key = ROOM_AT[tile];
+  return key !== undefined && isLarge(key, regionSizeAt(s.grid, x, y, tile));
+}
+
 /** Where this creature would rather rest: the Pool for the water-beasts, else a Lair. */
 function restTile(s: GameState, e: Entity): Vec | null {
   if (e.kind === 'afanc' || e.kind === 'ceffyl') {
@@ -533,7 +545,7 @@ function spar(s: GameState, e: Entity, dt: number): boolean {
   if (e.task === 'spar') {
     e.timer -= dt;
     if (e.timer > 0) return true;
-    gainXp(s, e, SPARRING.xp);
+    gainXp(s, e, SPARRING.xp * (inLarge(s, e) ? 1.5 : 1));
     if (rankOf(e) >= SPARRING.upTo) return stop();
   }
   // The next bout, or the way to the first one, needs paying for.
@@ -651,7 +663,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e.timer -= dt;
     if (e.timer <= 0) {
       e.hunger = 0;
-      e.hp = Math.min(e.maxHp, e.hp + EAT_HEAL);
+      e.hp = Math.min(e.maxHp, e.hp + EAT_HEAL * (inLarge(s, e) ? 2 : 1));
       e.temper = Math.max(0, e.temper - 20);
       idle(e, 0.3);
     }
@@ -661,7 +673,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e.timer -= dt;
     if (e.timer <= 0) {
       e.sleep = 0;
-      e.hp = Math.min(e.maxHp, e.hp + NAP_HEAL);
+      e.hp = Math.min(e.maxHp, e.hp + NAP_HEAL * (inLarge(s, e) ? 2 : 1));
       e.temper = Math.max(0, e.temper - 30);
       idle(e, 0.3);
     }

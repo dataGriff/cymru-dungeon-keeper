@@ -1,0 +1,126 @@
+/** Who comes through the Portal, where they sleep, and what they cost by the head. */
+import { CROWD, GUESTS, type Guest, HALL, TERMS } from '../data/arrivals';
+import { BESTIARY, type BeastKind } from '../data/bestiary';
+import { ROOMS, type RoomKey } from '../data/rooms';
+import { type Entity, fullName, isCreature } from './entities';
+import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
+import { type Grid, type RoomTile, Tile, tilesOf } from './grid';
+
+const TILE: Record<RoomKey, RoomTile> = { lair: Tile.Lair, hatchery: Tile.Hatchery, treasury: Tile.Treasury, pool: Tile.Pool, sparring: Tile.Sparring };
+const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
+
+/** Creatures of the hall's own, in the hand or over a ploughman's shoulder included. */
+const kept = (s: GameState): Entity[] => [...s.entities, ...s.hand, ...s.entities.flatMap((e) => (e.captive ? [e.captive] : []))].filter(isCreature);
+
+export interface Beds {
+  used: number;
+  /** Of the beds there are, how many a dry creature, and a wet one, could still have. */
+  freeDry: number;
+  freeWet: number;
+  all: number;
+}
+
+/** Wet beasts fill the Pool first and then take beds in the Lair. Nobody else will sleep in a Pool. */
+export function bedsOf(s: GameState): Beds {
+  const count = (g: Grid, t: Tile): number => tilesOf(g, t).length;
+  const lair = Math.min(HALL.mostBeds, count(s.grid, Tile.Lair));
+  const pool = Math.min(HALL.mostBeds - lair, count(s.grid, Tile.Pool));
+  let [dry, wet] = [0, 0];
+  for (const e of kept(s)) {
+    const terms = TERMS[e.kind as Guest];
+    if (terms.wet) wet += terms.beds;
+    else dry += terms.beds;
+  }
+  const inLair = dry + Math.max(0, wet - pool);
+  const freeDry = lair - inLair;
+  return { used: dry + wet, freeDry, freeWet: freeDry + Math.max(0, pool - wet), all: lair + pool };
+}
+
+/** How many of a kind the rooms would draw, beds aside. */
+export function placesFor(s: GameState, kind: Guest): number {
+  const t = TERMS[kind];
+  for (const [room, n] of Object.entries(t.rooms)) if (roomSize(s, TILE[room as RoomKey]) < n) return 0;
+  if (s.gold < (t.gold ?? 0)) return 0;
+  const n = Math.floor((roomSize(s, TILE[t.comesFor]) * t.many) / t.tiles);
+  return t.only ? Math.min(1, n) : n;
+}
+
+/** Everyone who would come now, and how likely each is against the rest: the places still open for it. */
+export function candidates(s: GameState): { kind: BeastKind; weight: number }[] {
+  const beds = bedsOf(s);
+  const out: { kind: BeastKind; weight: number }[] = [];
+  for (const kind of GUESTS) {
+    if (!s.level.allowed.includes(kind)) continue;
+    const { wet, beds: needs } = TERMS[kind];
+    if ((wet ? beds.freeWet : beds.freeDry) < needs) continue;
+    const weight = placesFor(s, kind) - countKind(s, kind);
+    if (weight > 0) out.push({ kind, weight });
+  }
+  // The emissary does not stay, and wants no bed.
+  if (s.level.allowed.includes('teg') && vaultGold(s) >= TEG_VAULT_THRESHOLD && s.tegCooldown <= 0 && countKind(s, 'teg') < 1) out.push({ kind: 'teg', weight: 1 });
+  return out;
+}
+
+const COBLYNAU = 3;
+
+/** Who, if anyone, steps through the Portal at this check. A missing Coblyn is always first; the hall's dice settle the rest. */
+export function chooseArrival(s: GameState): BeastKind | null {
+  if (countKind(s, 'coblyn') < COBLYNAU) return 'coblyn';
+  const who = candidates(s);
+  if (who.length < 2) return who[0]?.kind ?? null;
+  let roll = s.rng() * who.reduce((sum, w) => sum + w.weight, 0);
+  for (const { kind, weight } of who) {
+    roll -= weight;
+    if (roll < 0) return kind;
+  }
+  return (who.at(-1) as { kind: BeastKind }).kind;
+}
+
+/** What stands between a kind and the Portal, or '' if nothing does. */
+export function lacking(s: GameState, kind: Guest): string {
+  const t = TERMS[kind];
+  const beds = bedsOf(s);
+  const short = Object.entries(t.rooms).filter(([room, n]) => roomSize(s, TILE[room as RoomKey]) < n);
+  if (short.length > 0) return `wants a ${short.map(([room, n]) => `${roomName(room as RoomKey)} of ${n}`).join(' and a ')}`;
+  if (s.gold < (t.gold ?? 0)) return `wants ${t.gold} gold in hand`;
+  if (t.only && countKind(s, kind) > 0) return 'is here already, and there is only one';
+  if (placesFor(s, kind) <= countKind(s, kind)) return `wants a larger ${roomName(t.comesFor)}`;
+  const free = t.wet ? beds.freeWet : beds.freeDry;
+  if (free < t.beds) return t.beds === 1 ? 'wants a bed' : `wants ${t.beds} beds free`;
+  return '';
+}
+
+/** What the Portal has to say to a steward who looks at it: who may come next, or what they are waiting for. */
+export function portalSays(s: GameState): string {
+  if (countKind(s, 'coblyn') < COBLYNAU) return 'a Coblyn is on its way';
+  const next = candidates(s).sort((a, b) => b.weight - a.weight);
+  if (next.length > 0) return `next: ${next.map((w) => BESTIARY[w.kind].name).join(' or ')}`;
+  const guests = GUESTS.filter((k) => s.level.allowed.includes(k));
+  const beds = bedsOf(s);
+  if (beds.all > 0 && beds.freeDry < 1 && guests.some((k) => placesFor(s, k) > countKind(s, k))) return 'nobody will come without a bed. Lay more Lair';
+  const wants = guests.filter((k) => !(TERMS[k].only && countKind(s, k) > 0)).map((k) => `${BESTIARY[k].name} ${lacking(s, k)}`);
+  return wants[0] ?? 'nobody else is coming';
+}
+
+/** What a wage has come to in a hall of this size. */
+export function wageOf(s: GameState, kind: BeastKind): number {
+  return Math.round(BESTIARY[kind].stats.wage * (1 + CROWD.each * Math.max(0, kept(s).length - CROWD.over)));
+}
+export const wageBill = (s: GameState): number => s.entities.filter(isCreature).reduce((sum, e) => sum + wageOf(s, e.kind), 0);
+
+/** Too few beds, for too long, and the newest goes. */
+export function tickBeds(s: GameState, dt: number): void {
+  const { freeDry } = bedsOf(s);
+  if (freeDry >= 0 || s.hunt) {
+    s.bedless = 0;
+    return;
+  }
+  if (s.bedless === 0) addLog(s, `${freeDry === -1 ? 'Somebody has' : `${-freeDry} have`} no bed. Lay more Lair, or they will find another hall.`);
+  s.bedless += dt;
+  if (s.bedless < HALL.patience) return;
+  const newest = s.entities.filter(isCreature).reduce<Entity | null>((a, b) => (a && a.id > b.id ? a : b), null);
+  s.bedless = HALL.patience - HALL.again;
+  if (!newest) return;
+  removeEntity(s, newest);
+  addLog(s, `With nowhere to lie down, ${fullName(newest)} has gone.`);
+}

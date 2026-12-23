@@ -238,6 +238,27 @@ is worth has not been measured. Gwydion struck the Heart for 6 at first, and
 then the Fair Court (36 of 60) was harder than the Hunt after it; he strikes
 for 4.
 
+## Beds (M11)
+
+Beds now decide how many creatures stay, the rooms and the seed decide which,
+and wages go up a tenth for each creature past the sixth. The same scripted
+plans again, on fresh seeds: 60 each on the Hunt (48 for the last row), 32 on
+the others.
+
+| Plan | The Cairn | The Fair Court | The Hunt Returns |
+| --- | --- | --- | --- |
+| Engines | 32 of 32 | 31 of 32 | 43 (72%) |
+| More rooms | 32 of 32 | 29 of 32 | 46 (77%) |
+| Neither | | 41 of 48 | 17 of 48 (35%) |
+
+Engines used to beat rooms on the Hunt by twenty points. They no longer do:
+three more beds are worth about as much as six engines, and the gap here is too
+small to call. Either is worth far more than leaving the gold in the vault,
+which is what `src/sim/plans/hunt.test.ts` now checks. Buying some of each (a
+Lair of 7 or 8 and four or five engines) won 43 of 60 both ways, no better than
+either alone. The rows were measured with wages rising a tenth; at a twentieth
+the Hunt was 47 and 51.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

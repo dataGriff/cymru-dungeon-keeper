@@ -52,6 +52,7 @@ import {
   tilesOf,
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
+import { chooseArrival, tickBeds, wageOf } from './arrivals';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
 import { WAVE_STAGGER } from './waves';
 
@@ -169,6 +170,8 @@ export interface GameState {
   wardUntil: number;
   /** Seconds before the Fair Folk will consider another visit. */
   tegCooldown: number;
+  /** Seconds the hall has been short of beds. */
+  bedless: number;
   /** Sim time of the last squabble log line, so the log is not spammed. */
   squabbleLogAt: number;
   /** Where rock was recently dug or tunnelled, for the renderer's rubble. */
@@ -246,6 +249,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     waveActive: false,
     wardUntil: 0,
     tegCooldown: 0,
+    bedless: 0,
     squabbleLogAt: -Infinity,
     rubble: [],
     prints: [],
@@ -661,27 +665,6 @@ export const ARRIVAL_LOG: Record<BeastKind, string> = {
   relic: 'A silence walks in. The reliquary bearer is in the hall.',
 };
 
-/**
- * Who, if anyone, steps through the Portal at this check. Rules are tried in
- * order and the first that passes wins; nothing arrives otherwise. Room
- * sizes are the largest contiguous region of that room.
- */
-export function chooseArrival(s: GameState): BeastKind | null {
-  const lair = roomSize(s, Tile.Lair);
-  const hatchery = roomSize(s, Tile.Hatchery);
-  const treasury = roomSize(s, Tile.Treasury);
-  const pool = roomSize(s, Tile.Pool);
-  const ok = (k: BeastKind): boolean => s.level.allowed.includes(k);
-  if (countKind(s, 'coblyn') < 3) return 'coblyn';
-  if (ok('cwn') && lair >= 4 && hatchery >= 2 && countKind(s, 'cwn') < 3) return 'cwn';
-  if (ok('pwca') && lair >= 2 && treasury >= 2 && countKind(s, 'pwca') < 2) return 'pwca';
-  if (ok('gwyllgi') && lair >= 6 && treasury >= 3 && countKind(s, 'gwyllgi') < 2) return 'gwyllgi';
-  if (ok('ceffyl') && pool >= 3 && lair >= 4 && countKind(s, 'ceffyl') < 1) return 'ceffyl';
-  if (ok('afanc') && lair >= 9 && treasury >= 4 && s.gold >= 300 && countKind(s, 'afanc') < 1) return 'afanc';
-  if (ok('teg') && vaultGold(s) >= TEG_VAULT_THRESHOLD && s.tegCooldown <= 0 && countKind(s, 'teg') < 1) return 'teg';
-  return null;
-}
-
 function tickArrivals(s: GameState, dt: number): void {
   s.arrivalTimer -= dt;
   if (s.arrivalTimer > 0) return;
@@ -703,9 +686,11 @@ function tickArrivals(s: GameState, dt: number): void {
 export function payWages(s: GameState): void {
   let paid = 0;
   let owed = 0;
+  // Settled before anybody is paid, so that nobody's leaving changes it for the next in line.
+  const wages = new Map(s.entities.filter(isCreature).map((e) => [e.kind, wageOf(s, e.kind)]));
   for (const e of [...s.entities]) {
     if (!isCreature(e)) continue;
-    const wage = BESTIARY[e.kind].stats.wage;
+    const wage = wages.get(e.kind) ?? 0;
     if (wage <= 0) continue;
     if (spend(s, wage)) {
       paid += wage;
@@ -848,6 +833,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   while (s.prints.length > 0 && s.time - (s.prints[0] as { t: number }).t > PRINT_SECONDS) s.prints.shift();
   while (s.corpses.length > 0 && s.time - (s.corpses[0] as { t: number }).t > CORPSE_SECONDS) s.corpses.shift();
   tickArrivals(s, dt);
+  tickBeds(s, dt);
   tickWages(s, dt);
   tickWaves(s, dt);
   tickHunt(s);

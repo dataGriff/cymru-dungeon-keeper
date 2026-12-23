@@ -40,6 +40,9 @@ const GWYLLGI: readonly Buy[] = [
 /** Every spare coin on rooms: beds for the Afanc, a deeper vault, a larger larder. */
 export const ROOMS_ONLY: readonly Buy[] = [...GWYLLGI, { room: Tile.Lair, tiles: 9 }, { room: Tile.Treasury, tiles: 6 }, { room: Tile.Hatchery, tiles: 3 }];
 
+/** The hall both of those start from, and nothing more: what the gold is worth unspent. */
+export const NOTHING_MORE: readonly Buy[] = GWYLLGI;
+
 /** The same gold on engines, once the Gwyllgi has been asked in. */
 export const MIXED: readonly Buy[] = [...GWYLLGI, ...(['boulder', 'pit', 'hoard', 'boulder', 'pit', 'bell'] as const).map((engine) => ({ engine }))];
 

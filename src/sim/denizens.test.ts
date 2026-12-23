@@ -1,10 +1,10 @@
+import { chooseArrival } from './arrivals';
 import { describe, expect, it } from 'vitest';
 import { TRADES, WARD_SECONDS } from '../data/bestiary';
 import { ANGRY_AT, SQUABBLE_LOG_GAP } from './ai';
 import { STARTING_GOLD } from './economy';
 import {
   TEG_VAULT_THRESHOLD,
-  chooseArrival,
   countKind,
   createGame,
   damage,
@@ -27,11 +27,10 @@ describe('new denizens arrive on their own terms', () => {
 
   it('Gwyllgi wants a Lair of 6 and a Treasury of 3, two at most', () => {
     const s = createGame(60, undefined, ALL);
-    strip(s, Tile.Lair, 6, 6, 1);
+    strip(s, Tile.Lair, 8, 6, 1);
     strip(s, Tile.Treasury, 2, 6, 3);
     strip(s, Tile.Hatchery, 2, 6, 5);
     for (let i = 0; i < 3; i++) spawn(s, 'cwn', PORTAL_POS);
-    spawn(s, 'pwca', PORTAL_POS);
     spawn(s, 'pwca', PORTAL_POS);
     expect(chooseArrival(s)).toBeNull();
     strip(s, Tile.Treasury, 3, 6, 3);
