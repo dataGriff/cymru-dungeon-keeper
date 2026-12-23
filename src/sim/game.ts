@@ -57,7 +57,7 @@ import {
   tilesOf,
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
-import { chooseArrival, tickBeds, wageOf } from './arrivals';
+import { chooseArrival, tickBeds, wageBill, wageOf } from './arrivals';
 import { type Book, closeWave, countHeads, newBook, writeOff } from './book';
 import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
@@ -69,9 +69,17 @@ import { WAVE_STAGGER } from './waves';
 
 export type Status = 'playing' | 'won' | 'lost';
 
+/** What a line is about, for whoever wants only some of them. */
+export type LogTopic = 'hall' | 'beasts' | 'mortals' | 'works';
 export interface LogLine {
   t: number;
   text: string;
+  /** Left out for the hall itself. */
+  about?: LogTopic;
+  /** Something is about to be lost, or has been. */
+  urgent?: true;
+  /** The tile it happened on. */
+  at?: Vec;
 }
 
 /**
@@ -207,6 +215,8 @@ export interface GameState {
   known: number;
   /** When the steward was last told that the Hatchery was bare. */
   bareAt: number;
+  /** When the hall last said that a mortal was near the Heart. */
+  nearAt: number;
   /** Seconds the hall has been short of beds. */
   bedless: number;
   /** Sim time of the last squabble log line, so the log is not spammed. */
@@ -228,7 +238,7 @@ export interface GameState {
 }
 
 export const ARRIVAL_INTERVAL = 7;
-export const MAX_LOG = 40;
+export const MAX_LOG = 200;
 export const MAX_MAP_CHANGES = 64;
 
 /** The last wave there is; in an endless hall, the last that has been drawn up, which is never the last. */
@@ -315,6 +325,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     taskSaid: [],
     known: 0,
     bareAt: -1e6,
+    nearAt: -1e6,
     bedless: 0,
     squabbleLogAt: -Infinity,
     rubble: [],
@@ -341,8 +352,8 @@ export const heartOf = (s: GameState): Vec => tilesOf(s.grid, Tile.Heart)[0] ?? 
 /** Where the Portal is on this map. */
 export const portalOf = (s: GameState): Vec => tilesOf(s.grid, Tile.Portal)[0] ?? PORTAL_POS;
 
-export function addLog(s: GameState, text: string): void {
-  s.log.push({ t: s.time, text });
+export function addLog(s: GameState, text: string, { about, urgent, at }: { about?: LogTopic; urgent?: boolean; at?: Vec | undefined } = {}): void {
+  s.log.push({ t: s.time, text, ...(about ? { about } : {}), ...(urgent ? { urgent: true } : {}), ...(at ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) });
   if (s.log.length > MAX_LOG) s.log.shift();
 }
 
@@ -489,7 +500,7 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
       s.gold -= over;
       s.book.earned -= over; // it was, and will be again when somebody picks it up
       dropGold(s, { x, y }, over);
-      addLog(s, `${over} gold spills from the broken vault. Someone should pick that up.`);
+      addLog(s, `${over} gold spills from the broken vault. Someone should pick that up.`, { about: 'works', urgent: true, at: { x, y } });
     }
     refund(s, sellPrice(room));
     return 'sold';
@@ -577,19 +588,19 @@ export function damage(s: GameState, target: Entity, amount: number, by: Entity 
   }
   if (target.kind === 'gwydion' && dispel(s)) {
     target.stay = GWYDION.again;
-    addLog(s, 'That one was there. The others go out like candles, and Gwydion is standing in the hall with his staff.');
+    addLog(s, 'That one was there. The others go out like candles, and Gwydion is standing in the hall with his staff.', { about: 'mortals' });
   }
   if (target.kind === 'hafgan') {
     if (target.task === 'felled') {
       Object.assign(target, { hp: target.maxHp, task: 'idle', timer: 0 } satisfies Partial<Entity>);
       emit(s, { kind: 'whole', x: target.x, y: target.y });
-      addLog(s, 'Somebody has struck him again. Hafgan gets up, and he is whole.');
+      addLog(s, 'Somebody has struck him again. Hafgan gets up, and he is whole.', { about: 'mortals', urgent: true, at: target });
       return;
     }
     if (target.hp <= 0) {
       Object.assign(target, { hp: 1, task: 'felled', timer: HAFGAN.down, path: [], pathGoal: null, targetId: null } satisfies Partial<Entity>);
       emit(s, { kind: 'fell', x: target.x, y: target.y });
-      addLog(s, `Hafgan is down, and asks to be finished. Do not. Keep everyone off him for ${HAFGAN.down} seconds.`);
+      addLog(s, `Hafgan is down, and asks to be finished. Do not. Keep everyone off him for ${HAFGAN.down} seconds.`, { about: 'mortals', urgent: true, at: target });
       return;
     }
   }
@@ -635,14 +646,14 @@ export function slay(s: GameState, target: Entity): void {
     if (s.book.lords[target.id]) s.book.hounded += 1;
     if (target.captive) letGo(s, target);
     const gold = spillPurse(s, target);
-    addLog(s, DEATH_LOG[kind](gold));
+    addLog(s, DEATH_LOG[kind](gold), { about: 'mortals', at: target });
     // One who has lain there twenty seconds already has been grieved for.
     if (target.task !== 'downed') loseHeart(s, target);
   } else {
     dropGold(s, at, target.carrying);
     dropCaptive(s, target);
     writeOff(s, target, 'slain');
-    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.${kept ? ' There is the Cauldron, if a Coblyn is quick.' : ''}`);
+    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.${kept ? ' There is the Cauldron, if a Coblyn is quick.' : ''}`, { about: 'beasts', urgent: true, at: target });
   }
 }
 
@@ -674,7 +685,7 @@ function letGo(s: GameState, e: Entity): void {
   const at = { x: Math.round(e.x), y: Math.round(e.y) };
   Object.assign(back, { x: at.x, y: at.y, px: at.x, py: at.y, task: 'idle', path: [], pathGoal: null, target: null, targetId: null, dazed: 1 } satisfies Partial<Entity>);
   s.entities.push(back);
-  addLog(s, `${fullName(back)} shakes itself and is back in the hall.`);
+  addLog(s, `${fullName(back)} shakes itself and is back in the hall.`, { about: 'beasts' });
 }
 
 const DEATH_LOG: Record<HeroKind, (gold: number) => string> = {
@@ -700,10 +711,10 @@ export function heroFlees(s: GameState, e: Entity): void {
   s.book.stolen += e.carrying;
   if (e.captive) {
     writeOff(s, e.captive, 'taken');
-    addLog(s, `Amaethon is gone up the stair with ${fullName(e.captive)} under his arm. There has been a war about less.`);
+    addLog(s, `Amaethon is gone up the stair with ${fullName(e.captive)} under his arm. There has been a war about less.`, { about: 'beasts', urgent: true, at: e });
     return;
   }
-  addLog(s, `The ${BESTIARY[e.kind].name} has had enough and is gone up the stair${e.carrying > 0 ? ` with ${e.carrying} of your gold` : ''}.`);
+  addLog(s, `The ${BESTIARY[e.kind].name} has had enough and is gone up the stair${e.carrying > 0 ? ` with ${e.carrying} of your gold` : ''}.`, { about: 'mortals', at: e });
 }
 
 export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].stats.attack): void {
@@ -714,7 +725,7 @@ export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].sta
   emit(s, { kind: 'heart' });
   if (!e.struckHeart) {
     e.struckHeart = true;
-    addLog(s, e.kind === 'relic' ? 'The bearer has knelt down by the Heart and begun to pray, and it does not like it.' : `Steel on the Heart. The ${BESTIARY[e.kind].name} has reached it, and the hall shudders.`);
+    addLog(s, e.kind === 'relic' ? 'The bearer has knelt down by the Heart and begun to pray, and it does not like it.' : `Steel on the Heart. The ${BESTIARY[e.kind].name} has reached it, and the hall shudders.`, { about: 'mortals', urgent: true, at: heartOf(s) });
   }
 }
 
@@ -787,7 +798,7 @@ function tickArrivals(s: GameState, dt: number): void {
   const e = spawn(s, kind, portalOf(s));
   if (kind === 'teg') e.stay = TEG_STAY;
   emit(s, { kind: 'arrive', beast: kind });
-  addLog(s, ARRIVAL_LOG[kind] + (e.name ? ` It answers to ${e.name}.` : ''));
+  addLog(s, ARRIVAL_LOG[kind] + (e.name ? ` It answers to ${e.name}.` : ''), { about: 'beasts', at: portalOf(s) });
 }
 
 // ---------- wages ----------
@@ -815,7 +826,7 @@ export function payWages(s: GameState): void {
     if (e.unpaid >= UNPAID_TOLERANCE) {
       removeEntity(s, e);
       writeOff(s, e, 'unpaid');
-      addLog(s, `Twice unpaid, ${fullName(e)} has gone to find a hall that keeps its word.`);
+      addLog(s, `Twice unpaid, ${fullName(e)} has gone to find a hall that keeps its word.`, { about: 'beasts', urgent: true, at: e });
     }
   }
   if (paid === 0 && owed === 0) return;
@@ -824,11 +835,35 @@ export function payWages(s: GameState): void {
     owed > 0
       ? `Payday. ${paid} gold paid; ${owed} owed, and the unpaid are muttering.`
       : `Payday. ${paid} gold paid to the hall's denizens.`,
+    { about: 'beasts', urgent: owed > 0 },
   );
 }
 
+/** How long before payday the hall says that it cannot be met. */
+export const PAY_WARNING = 20;
+
+function warnOfPayday(s: GameState): void {
+  const bill = wageBill(s);
+  if (bill > s.gold) addLog(s, `Payday in ${PAY_WARNING}s. The wages come to ${bill} gold, and there is ${s.gold}.`, { about: 'beasts', urgent: true });
+}
+
+/** How near the Heart a mortal gets before the hall says so, in tiles, and how long before it says so again. */
+const NEAR_HEART = { tiles: 6, every: 30 };
+
+/** While there is still somebody to send. Gwydion is not named, since that would give him away. */
+function warnOfHeart(s: GameState): void {
+  if (s.hunt || s.time < s.nearAt + NEAR_HEART.every) return;
+  const heart = heartOf(s);
+  const e = s.entities.find((o) => isHero(o) && o.task === 'toHeart' && o.kind !== 'gwydion' && !o.struckHeart && Math.hypot(o.x - heart.x, o.y - heart.y) <= NEAR_HEART.tiles);
+  if (!e) return;
+  s.nearAt = s.time;
+  addLog(s, `The ${BESTIARY[e.kind].name} is ${Math.max(1, Math.round(Math.hypot(e.x - heart.x, e.y - heart.y)))} tiles from the Heart.`, { about: 'mortals', urgent: true, at: e });
+}
+
 function tickWages(s: GameState, dt: number): void {
+  const before = s.payTimer;
   s.payTimer -= dt;
+  if (before > PAY_WARNING && s.payTimer <= PAY_WARNING) warnOfPayday(s);
   if (s.payTimer > 0) return;
   s.payTimer += PAY_INTERVAL;
   payWages(s);
@@ -846,7 +881,7 @@ export const nextWave = (s: GameState): HeroKind[] => {
 function announce(s: GameState): void {
   for (const kind of nextWave(s)) {
     if (!isNamed(kind)) continue;
-    addLog(s, `Word on the stair: ${BESTIARY[kind].name} is coming with the next wave. Read his page.`);
+    addLog(s, `Word on the stair: ${BESTIARY[kind].name} is coming with the next wave. Read his page.`, { about: 'mortals' });
     if (s.pages[kind] !== 'studied') s.pages[kind] = 'studied';
   }
 }
@@ -876,8 +911,8 @@ function tickWaves(s: GameState, dt: number): void {
     s.waveActive = true;
     emit(s, { kind: 'wave', n: s.wave });
     const where = s.gates.length > 1 ? ` at the ${['west', 'east', 'third', 'fourth'][s.pendingGate] ?? ''} Gate`.replace('  ', ' ') : ' at the Gate';
-    addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${spec.both ? ', at two Gates' : where}.`);
-    if (spec.hardy) addLog(s, 'These have heard what became of the others, and have had their supper.');
+    addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${spec.both ? ', at two Gates' : where}.`, { about: 'mortals', urgent: true, at: s.gates[s.pendingGate] });
+    if (spec.hardy) addLog(s, 'These have heard what became of the others, and have had their supper.', { about: 'mortals' });
     announce(s);
   }
   if (s.pendingHeroes.length > 0 && !warded(s)) {
@@ -906,7 +941,7 @@ function tickHunt(s: GameState): void {
   s.hunt = true;
   s.pendingHeroes = [];
   s.horn = null; // there is only one horn in the hall now, and it is not yours
-  addLog(s, 'Horns on the stair. Not mortal horns.');
+  addLog(s, 'Horns on the stair. Not mortal horns.', { about: 'mortals', urgent: true });
   addLog(s, 'The torches go white. Arawn is home, and the Hunt is with him.');
   for (const e of s.entities) if (isHero(e)) e.morale = 0;
   for (const gate of s.gates) {
@@ -979,6 +1014,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickLesson(s, dt);
   tickWaves(s, dt);
   tickHunt(s);
+  warnOfHeart(s);
   countHeads(s);
   tickTasks(s);
   for (const e of [...s.entities]) {

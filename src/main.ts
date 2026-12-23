@@ -11,6 +11,7 @@ import { speak, wordsOf } from './sim/awen';
 import { HONOURS, huntLightFor, titleFor } from './data/tasks';
 import { inWords, reportOn } from './sim/book';
 import { type Stroke, canUndo, undo } from './sim/undo';
+import { waysIn } from './sim/ways';
 import { inFigures, scoreOf, shareText, weathered } from './sim/score';
 import { taskDone } from './sim/tasks';
 import { adviceFor } from './sim/advice';
@@ -35,6 +36,7 @@ import { createNotice } from './ui/notice';
 import { createLog } from './ui/log';
 import { createManual } from './ui/manual';
 import { createCamera } from './ui/camera';
+import { createCard } from './ui/card';
 import { type EndExtras, createOverlay } from './ui/overlay';
 import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } from './ui/toolbar';
 import { showBriefing } from './ui/briefing';
@@ -97,6 +99,9 @@ function whereabouts(l: LessonView): string {
   return tool ? `Key ${TOOL_KEYS[tool].toUpperCase()}.${column ? place : ''}` : '';
 }
 
+/** How long a place in the log is pointed out for. */
+const PLACE_MS = 6000;
+
 function main(): void {
   const app = document.querySelector<HTMLDivElement>('#app');
   if (!app) throw new Error('#app missing');
@@ -158,7 +163,18 @@ function main(): void {
     if (started && !editing && overlay.mode !== 'confirm') callWave(state);
   };
   const hud = createHud(call);
-  const log = createLog(3);
+  /** The place a chosen line of the log is about, and how long it is pointed out for. */
+  let placed: { at: Vec; until: number } | null = null;
+  const log = createLog(3, {
+    onPlace: (at, text) => {
+      placed = { at, until: performance.now() + PLACE_MS };
+      if (compact()) {
+        log.setOpen(false);
+        camera.see(at);
+      }
+      boardVoice.textContent = `${text} Column ${at.x + 1}, row ${at.y + 1}.`;
+    },
+  });
   const manual = createManual({
     onTrade: (kind) => {
       trade(state, kind);
@@ -184,6 +200,12 @@ function main(): void {
   const readAbout = (kind: BeastKind): void => {
     manual.open(kind);
     showManual(true);
+  };
+  /** Somebody in the hall has been picked out. */
+  const card = createCard({ onRead: (kind) => readAbout(kind) });
+  const pick = (e: Entity): void => {
+    card.open(e);
+    manual.open(e.kind);
   };
   const manualButton = el('button', { className: 'btn btn--menu manual-button', text: 'Manual' });
   manualButton.addEventListener('click', () => showManual(!reading));
@@ -272,6 +294,8 @@ function main(): void {
     lastStatus = 'playing';
     lastWaveActive = false;
     stroke = null;
+    placed = null;
+    card.close();
     lookIn();
   };
   /** Brief the steward for a campaign hall, and go down. */
@@ -301,6 +325,8 @@ function main(): void {
     lastStatus = 'playing'; // so a hall saved after its end shows how it ended
     lastWaveActive = state.waveActive;
     stroke = null;
+    placed = null;
+    card.close();
     lookIn();
   };
   /** Keep the hall in the autosave. True if there was nothing worth keeping, or it was kept. */
@@ -353,6 +379,7 @@ function main(): void {
     onSpeed: setSpeed,
     onRestart: askRestart,
     onUndo: () => takeBack(),
+    onWays: () => showWays(!waysOn),
   });
 
   // The sound was on last time: the first click or key brings it back. The Sound button speaks for itself.
@@ -418,7 +445,7 @@ function main(): void {
   });
   const wholeButton = el('button', { className: 'btn btn--small board-zoom', text: 'Whole hall' });
   wholeButton.addEventListener('click', () => camera.toggle());
-  const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, wholeButton, overlay.root]);
+  const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, wholeButton, card.root, overlay.root]);
   const camera = createCamera(canvas, boardWrap, () => {
     wholeButton.textContent = camera.whole ? 'Closer' : 'Whole hall';
   });
@@ -542,6 +569,8 @@ function main(): void {
   // ---------- input ----------
   /** A second finger this soon after the first means both came down to move the board. */
   const SECOND_FINGER_MS = 300;
+  /** How often the way in is worked out again while it is shown. */
+  const WAYS_MS = 400;
   let hover: Vec | null = null;
   /** Keyboard cursor on the board, for playing without a mouse. Kept while focus is elsewhere. */
   let cursor: Vec | null = null;
@@ -603,7 +632,7 @@ function main(): void {
         return;
       }
       if (state.hand.length === 0) {
-        if (isHero(e)) showManual(true);
+        card.open(e);
         say(isHero(e) ? `The manual is open at the ${BESTIARY[e.kind].name}.` : LIFT_SAYS[why], isHero(e) ? null : p);
         return;
       }
@@ -680,6 +709,19 @@ function main(): void {
     if (how === 'built' || how === 'sold') stroke?.steps.push({ ...p, did: 'room', room, how });
   };
 
+  /** The mortals' way in: shown when asked for, and while an engine or a door is being placed. */
+  let waysOn = false;
+  let ways: { shown: Vec[][]; until: number; of: GameState } | null = null;
+  const showWays = (on: boolean): void => {
+    waysOn = on;
+    toolbar.setWays(on);
+    say(on ? "The mortals' way in. A cross is rock they would dig through." : 'The way in is put away.');
+  };
+  const waysNow = (now: number): Vec[][] | undefined => {
+    if (!waysOn && !isTrapTool(toolbar.active) && !isDoor(toolbar.active)) return undefined;
+    if (!ways || now >= ways.until || ways.of !== state) ways = { shown: waysIn(state), until: now + WAYS_MS, of: state };
+    return ways.shown;
+  };
   /** The last stroke that did anything, or one just begun. */
   let stroke: Stroke | null = null;
   const beginStroke = (): void => {
@@ -763,12 +805,12 @@ function main(): void {
     byKeys = false;
     followId = null;
     const secondary = ev.button === 2;
-    // Under the Dig tool a click on a creature opens its page (dig does nothing on floor anyway);
+    // Under the Dig tool a click on a creature picks it out (dig does nothing on floor anyway);
     // room tools always paint, so wandering Coblynau cannot eat your clicks.
     const creature = secondary || (toolbar.active !== 'dig' && toolbar.active !== 'hand') ? null : entityAt(state, bx, by);
     press = { x: ev.clientX, y: ev.clientY, tile: p, dragging: false, waiting: false, creature, carrying: false, secondary, timer: 0 };
     if (creature) {
-      // Decide on release: a click opens the manual (and, with the Hand, picks the creature up); a drag paints or carries.
+      // Decide on release: a click picks it out (or, with the Hand, picks the creature up); a drag paints or carries.
       if (ev.pointerType === 'touch' && toolbar.active === 'hand') {
         press.timer = window.setTimeout(() => {
           if (!press?.creature) return;
@@ -830,7 +872,7 @@ function main(): void {
     if (press?.creature && !press.dragging) {
       const e = press.creature;
       if (toolbar.active === 'hand') useHand(press.tile, state.entities.includes(e) ? e : null, false);
-      else readAbout(e.kind);
+      else pick(e);
     } else if (press?.carrying) {
       const { bx, by } = boardPoint(ev);
       useHand(tileAtPoint(bx, by), null, false);
@@ -880,7 +922,7 @@ function main(): void {
     const found = editing || secondary ? null : cursorCreature();
     const tool = toolbar.active;
     if (!editing && tool === 'dig' && found && !isRock(tileAt(state.grid, cursor.x, cursor.y))) {
-      readAbout(found.kind);
+      pick(found);
       followId = null;
       boardVoice.textContent = `The manual is open at the ${BESTIARY[found.kind].name}.`;
       return;
@@ -965,6 +1007,10 @@ function main(): void {
       setPaused(!paused);
       return;
     }
+    if (key === '.') {
+      showWays(!waysOn);
+      return;
+    }
     if (key === 'z') {
       takeBack();
       return;
@@ -972,6 +1018,7 @@ function main(): void {
     if (key === 'escape') {
       if (reading) showManual(false);
       else if (overlay.mode === 'confirm') dismissRestart();
+      else if (card.about !== null) card.close();
       else if (paused) setPaused(false);
       else if (isWord(toolbar.active)) toolbar.setActive(toolBefore);
       return;
@@ -1101,7 +1148,8 @@ function main(): void {
     }
     if (teaching && !state.lesson && started) lessonOver();
     const lesson = started ? lessonFor(state) : null;
-    drawBoard(view, state, t, hover, alpha, hover ? aimAt(hover) : null, true, lesson?.at);
+    if (placed && now >= placed.until) placed = null;
+    drawBoard(view, state, t, hover, alpha, hover ? aimAt(hover) : null, true, lesson?.at ?? (placed ? [placed.at] : []), { ways: waysNow(now) ?? [], picked: card.about });
     profiler.mark('tiles', view.timings.tiles);
     profiler.mark('entities', view.timings.entities);
     profiler.mark('lighting', view.timings.lighting);
@@ -1117,6 +1165,7 @@ function main(): void {
       else manualButton.removeAttribute('aria-label');
     }
     log.update(state);
+    card.update(state);
     tasksMenu.update(state);
     const advice = started ? adviceFor(state) : null;
     if (lesson && advice?.key !== 'novault') {

@@ -26,6 +26,6 @@ export function callWave(s: GameState): CallBlock | null {
   s.book.called += 1;
   refund(s, gold); // in hand, whether or not there is a vault
   s.nextWaveAt = s.time;
-  addLog(s, `You call up the stair, and they come. Arawn pays ${gold} gold for the time saved.`);
+  addLog(s, `You call up the stair, and they come. Arawn pays ${gold} gold for the time saved.`, { about: 'mortals' });
   return null;
 }

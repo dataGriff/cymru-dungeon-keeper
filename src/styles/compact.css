@@ -118,8 +118,56 @@
       padding: 2px 8px;
       font-size: 16px;
     }
-    .log-line:not(.log-latest) {
+    .log-recent .log-line:not(.log-latest) {
       display: none;
+    }
+    .log-more {
+      top: 0;
+      right: 0;
+      min-width: 44px;
+      height: 100%;
+      padding: 0 8px;
+      font-size: 16px;
+    }
+    /* All of it, over the board and what is under it. */
+    .log.is-open {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: var(--z-menu);
+      display: flex;
+      flex-direction: column;
+      height: 70dvh;
+      padding: 8px;
+      font-size: 18px;
+    }
+    .log.is-open .log-more {
+      top: 8px;
+      right: 8px;
+      height: 40px;
+    }
+    .log-full {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .log-filters .btn {
+      min-height: 40px;
+    }
+    .log-list {
+      flex: 1;
+      max-height: none;
+    }
+    .log-list .log-line--place {
+      min-height: 40px;
+    }
+    .card {
+      bottom: 4px;
+      left: 4px;
+      width: 250px;
+    }
+    .card .btn {
+      min-height: 36px;
     }
 
     /* ---------- every tool, an icon over its price ---------- */

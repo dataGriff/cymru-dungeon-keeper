@@ -43,7 +43,7 @@ export function takeDown(s: GameState, e: Entity): boolean {
   spillPurse(s, e);
   Object.assign(e, { hp: 1, task: 'downed', timer: CELLS.down, path: [], pathGoal: null, target: null, targetId: null, held: 0, slow: 0 } satisfies Partial<Entity>);
   emit(s, { kind: 'fell', x: e.x, y: e.y });
-  addLog(s, `The ${nameOf(e)} is beaten, and there is a cell for him, if a Coblyn is quick.`);
+  addLog(s, `The ${nameOf(e)} is beaten, and there is a cell for him, if a Coblyn is quick.`, { about: 'mortals', at: e });
   return true;
 }
 
@@ -54,7 +54,7 @@ export function lockUp(s: GameState, who: Entity, cell: Vec): void {
   s.taken += 1;
   studyPage(s, who.kind);
   emit(s, { kind: 'jail', x: cell.x, y: cell.y });
-  addLog(s, `The ${nameOf(who)} is in the cells. Ransom him, question him or talk him round.`);
+  addLog(s, `The ${nameOf(who)} is in the cells. Ransom him, question him or talk him round.`, { about: 'mortals' });
 }
 
 /** Back on his feet, and not pleased. */
@@ -119,7 +119,7 @@ export function rescueParty(s: GameState): HeroKind[] {
   const lord = s.prisoners.find((p) => p.who.kind === 'lord' && !p.sought);
   if (!lord) return [];
   lord.sought = true;
-  addLog(s, 'There is a knight with them who is not here for the Heart. He wants his lord back.');
+  addLog(s, 'There is a knight with them who is not here for the Heart. He wants his lord back.', { about: 'mortals', urgent: true });
   return partyToCome(s, true);
 }
 export const partyToCome = (s: GameState, now = false): HeroKind[] => (now || s.prisoners.some((p) => p.who.kind === 'lord' && !p.sought) ? Array.from({ length: CELLS.party }, () => 'knight' as const) : []);
@@ -129,12 +129,12 @@ function finish(s: GameState, p: Prisoner): void {
   if (p.plan === 'question') {
     p.asked = true;
     s.known = Math.max(s.known, Math.min(s.schedule.waves.length, s.wave + 1 + CELLS.tells));
-    addLog(s, `The ${nameOf(who)} has talked. What comes after the next wave is written up with it.`);
+    addLog(s, `The ${nameOf(who)} has talked. What comes after the next wave is written up with it.`, { about: 'mortals' });
   } else if (p.plan === 'ransom') {
     release(s, p);
     const gold = RANSOM[who.kind as HeroKind] ?? 0;
     dropGold(s, p, depositGold(s, gold));
-    addLog(s, `${gold} gold for the ${nameOf(who)}, and he is led up the stair with a bag on his head.`);
+    addLog(s, `${gold} gold for the ${nameOf(who)}, and he is led up the stair with a bag on his head.`, { about: 'mortals' });
   } else if (p.plan === 'persuade') {
     release(s, p);
     const taken = new Set([...s.entities, ...s.hand].map((e) => e.name));
@@ -142,7 +142,7 @@ function finish(s: GameState, p: Prisoner): void {
     who.name = [...RECRUITS.slice(from), ...RECRUITS.slice(0, from)].find((n) => !taken.has(n)) ?? RECRUITS[0];
     Object.assign(who, { turned: true, hp: who.maxHp, hunger: 0, sleep: 0, task: 'idle', timer: 0, unpaid: 0, mood: 'content', temper: 0 } satisfies Partial<Entity>);
     s.entities.push(who);
-    addLog(s, `${who.name} the ${nameOf(who)} says there is something to be said for it down here, and picks up his things. He is yours.`);
+    addLog(s, `${who.name} the ${nameOf(who)} says there is something to be said for it down here, and picks up his things. He is yours.`, { about: 'beasts' });
   }
   p.plan = null;
 }
@@ -158,13 +158,13 @@ export function tickCells(s: GameState, dt: number): void {
     p.hungry += dt;
     if (p.hungry >= CELLS.eats) {
       if (takeEgg(s)) p.hungry = 0;
-      else if (before < CELLS.eats) addLog(s, `There is nothing to feed the ${nameOf(p.who)} in the cells.`);
+      else if (before < CELLS.eats) addLog(s, `There is nothing to feed the ${nameOf(p.who)} in the cells.`, { about: 'mortals', urgent: true });
     }
     if (p.hungry >= CELLS.eats + CELLS.starves) {
       release(s, p);
       s.slain += 1;
       s.corpses.push({ kind: p.who.kind, x: p.x, y: p.y, facing: p.who.facing, t: s.time });
-      addLog(s, `The ${nameOf(p.who)} has starved in the cells. Nobody will pay for him now.`);
+      addLog(s, `The ${nameOf(p.who)} has starved in the cells. Nobody will pay for him now.`, { about: 'mortals', urgent: true });
       continue;
     }
     if (!p.plan) continue;

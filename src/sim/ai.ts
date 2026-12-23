@@ -345,7 +345,7 @@ function squabble(s: GameState, e: Entity, dt: number): void {
       s.squabbleLogAt = s.time;
       const room = t === Tile.Lair ? 'Lair' : 'Pool';
       const [quick, dead] = e.silent ? [o, e] : [e, o];
-      addLog(s, uneasy(e, o) ? `${fullName(quick)} does not care to share a ${room} with ${fullName(dead)}, who has been dead. Build them separate rooms.` : `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`);
+      addLog(s, uneasy(e, o) ? `${fullName(quick)} does not care to share a ${room} with ${fullName(dead)}, who has been dead. Build them separate rooms.` : `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`, { about: 'beasts', at: e });
     }
   }
 }
@@ -562,7 +562,7 @@ function inLarge(s: GameState, e: Entity): boolean {
 }
 
 /** Where this creature would rather rest: the Pool for the water-beasts, else a Lair. */
-function restTile(s: GameState, e: Entity): Vec | null {
+export function restTile(s: GameState, e: Entity): Vec | null {
   if (e.kind === 'afanc' || e.kind === 'ceffyl') {
     const pool = nearestOf(e, poolsOf(s).flat());
     if (pool) return pool;
@@ -654,7 +654,7 @@ function lulled(s: GameState, e: Entity, dt: number): boolean {
   if (!song || e.sleep < HARPER.tired || hearsBell(s, e)) return false;
   idle(e, HARPER.seconds);
   e.task = 'lulled';
-  addLog(s, `${fullName(e)} lies down to listen, and is asleep.`);
+  addLog(s, `${fullName(e)} lies down to listen, and is asleep.`, { about: 'beasts', at: e });
   return true;
 }
 
@@ -769,14 +769,14 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
       shut = e.noWay > 0;
       if (wait) {
         e.temper += GRUMBLE * dt;
-        foundBare(s, e, (HUNGER_LEAVE - e.hunger) / hungerRate(e));
       }
-      if (!shut && (food || e.hunger <= HUNGER_LEAVE)) return;
     }
+    if (!food || shut) foundBare(s, e, (HUNGER_LEAVE - e.hunger) / hungerRate(e), food ? 'shut' : wait ? 'bare' : 'none');
+    if ((food ?? wait) && !shut && (food || e.hunger <= HUNGER_LEAVE)) return;
     if (e.hunger > HUNGER_LEAVE && (shut || !food)) {
       removeEntity(s, e);
       writeOff(s, e, 'unfed');
-      addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`);
+      addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`, { about: 'beasts', urgent: true, at: e });
       return;
     }
   }
@@ -806,7 +806,7 @@ export function updateEmissary(s: GameState, e: Entity, dt: number): void {
   if (e.stay <= 0) {
     removeEntity(s, e);
     s.tegCooldown = 120;
-    addLog(s, 'The emissary bows, and is not there. The terms, it says, stand until next time.');
+    addLog(s, 'The emissary bows, and is not there. The terms, it says, stand until next time.', { about: 'beasts', at: e });
     return;
   }
   const threat = nearest(e, s.entities, 4, isThreat);
@@ -828,7 +828,7 @@ function loot(s: GameState, e: Entity): void {
   const drop = s.drops[i] as { gold: number };
   e.carrying += drop.gold;
   s.drops.splice(i, 1);
-  addLog(s, `The ${BESTIARY[e.kind].name} pockets ${drop.gold} gold from the floor. The manual did warn you.`);
+  addLog(s, `The ${BESTIARY[e.kind].name} pockets ${drop.gold} gold from the floor. The manual did warn you.`, { about: 'mortals', urgent: true, at: e });
 }
 
 /** A mortal standing on a built trap springs it. */
@@ -1007,7 +1007,7 @@ function glamour(s: GameState, e: Entity, dt: number): boolean {
         if (who !== e) s.entities.push(who);
       }
       emit(s, { kind: 'glamour', x: e.x, y: e.y });
-      addLog(s, 'Gwydion says something in the back of his throat, and there are four beasts on the road where there was one man.');
+      addLog(s, 'Gwydion says something in the back of his throat, and there are four beasts on the road where there was one man.', { about: 'mortals', at: e });
     }
   }
   e.timer -= dt;
