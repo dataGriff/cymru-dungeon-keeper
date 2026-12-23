@@ -6,6 +6,7 @@
  * mortal footsteps that are louder in open halls than in corridors. All of
  * it is synthesised; nothing plays before the first click.
  */
+import type { WordKind } from '../data/steward';
 import type { SimEvent } from '../sim/game';
 
 export interface Mixer {
@@ -171,6 +172,32 @@ export function createCaveAudio(): CaveAudio {
     tone('square', 220, 215, 0.25, 0.08);
   };
 
+  /** Each word has its own sound, so it can be told without looking. */
+  const WORD_SOUND: Record<WordKind, () => void> = {
+    // A rising fifth.
+    mend: () => {
+      tone('sine', 440, 445, 0.5, 0.16);
+      tone('sine', 660, 668, 0.9, 0.14);
+    },
+    // A breath out, and the pitch goes with it.
+    dark: () => {
+      noise(0.7, 0.3, 500);
+      tone('triangle', 330, 70, 1.3, 0.2);
+    },
+    // Quick knocks.
+    haste: () => {
+      tone('square', 880, 860, 0.07, 0.08);
+      window.setTimeout(() => tone('square', 990, 970, 0.07, 0.08), 90);
+      window.setTimeout(() => tone('square', 1180, 1160, 0.09, 0.08), 180);
+    },
+    // Stone.
+    fall: () => {
+      noise(0.9, 0.7, 160);
+      noise(0.3, 0.4, 900);
+      tone('sine', 90, 35, 0.8, 0.3);
+    },
+  };
+
   return {
     get on() {
       return on;
@@ -227,6 +254,20 @@ export function createCaveAudio(): CaveAudio {
             break;
           case 'arrive':
             tone('sine', 300, 600, 0.3, 0.06);
+            break;
+          case 'lift':
+            tone('sine', 260, 520, 0.18, 0.12);
+            break;
+          case 'drop':
+            noise(0.1, 0.35, 260);
+            tone('sine', 180, 90, 0.16, 0.14);
+            break;
+          case 'horn':
+            tone('sawtooth', 196, 194, 1.6, 0.1);
+            tone('triangle', 294, 292, 1.4, 0.14);
+            break;
+          case 'word':
+            WORD_SOUND[ev.word]();
             break;
           case 'step': {
             // Louder in the open, and never more than ten a second across all mortals.

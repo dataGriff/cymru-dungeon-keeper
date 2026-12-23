@@ -3,9 +3,12 @@
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
 import { BESTIARY, ENGINES, RELIC_RADIUS, dislikes } from '../data/bestiary';
+import { HASTE, HORN } from '../data/steward';
+import { hasted } from './awen';
 import { DIG_SECONDS } from './economy';
 import {
   type Entity,
+  type Horn,
   type Mood,
   attackOf,
   distBetween,
@@ -51,6 +54,7 @@ import {
   tileAt,
   tilesOf,
 } from './grid';
+import { heedsHorn, hornPost } from './horn';
 import { type Mover, dijkstra, findPath, pathTouches } from './path';
 import { randInt, randRange } from './rng';
 
@@ -246,16 +250,6 @@ function seekTile(s: GameState, e: Entity, to: Vec, task: Entity['task'], dt: nu
   return walk(s, e, dt) && e.x === to.x && e.y === to.y;
 }
 
-/** The steward's hand: send a creature somewhere. Overrides idling and wandering, never a fight or a flight. */
-export function nudge(s: GameState, e: Entity, to: Vec): boolean {
-  if (!isCreature(e) && !isFair(e) && e.kind !== 'coblyn') return false;
-  if (!['idle', 'wander', 'nudge', 'eat', 'sleep', 'toFood', 'toBed'].includes(e.task)) return false;
-  if (!isWalkable(tileAt(s.grid, to.x, to.y))) return false;
-  e.task = 'nudge';
-  e.target = to;
-  return setPath(s, e, to, 'floor');
-}
-
 function deriveMood(e: Entity, threatened: boolean): Mood {
   if (threatened && e.hp < e.maxHp * AFRAID_BELOW) return 'afraid';
   if (e.unpaid > 0 || e.temper >= ANGRY_AT) return 'angry';
@@ -398,10 +392,6 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
     }
     return;
   }
-  if (e.task === 'nudge' && e.target) {
-    if (walk(s, e, dt)) idle(e, 0.5);
-    return;
-  }
   if (e.carrying > 0) {
     carryToTreasury(s, e, dt);
     return;
@@ -438,6 +428,23 @@ function restTile(s: GameState, e: Entity): Vec | null {
     if (pool) return pool;
   }
   return nearestTile(s, e, Tile.Lair);
+}
+
+/** Go to the horn and stand by it. False if there is no way there. */
+function rally(s: GameState, e: Entity, horn: Horn, dt: number): boolean {
+  if (e.task !== 'rally' || e.targetId !== horn.id) {
+    if (e.repath > 0) return false;
+    const post = hornPost(s, e, horn);
+    if (!setPath(s, e, post, 'floor')) {
+      e.repath = 1; // cut off: look again in a while
+      return false;
+    }
+    e.task = 'rally';
+    e.target = post;
+    e.targetId = horn.id;
+  }
+  walk(s, e, dt);
+  return true;
 }
 
 export function updateCreature(s: GameState, e: Entity, dt: number): void {
@@ -484,7 +491,13 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     return;
   }
   const range = e.kind === 'gwyllgi' ? GWYLLGI_RANGE : 7;
-  const foe = nearest(e, s.entities, range, (o) => isHero(o) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10));
+  const horn = heedsHorn(s, e) ? s.horn : null;
+  const foe = nearest(
+    e,
+    s.entities,
+    range,
+    (o) => isHero(o) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold),
+  );
   if (foe) {
     const hpBefore = foe.hp;
     engage(s, e, foe, dt, 'floor');
@@ -497,12 +510,9 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     }
     return;
   }
-  if (e.task === 'chase' || e.task === 'hold') idle(e, 0);
+  if (e.task === 'chase' || e.task === 'hold' || (e.task === 'rally' && !horn)) idle(e, 0);
+  if (horn && rally(s, e, horn, dt)) return;
 
-  if (e.task === 'nudge' && e.target) {
-    if (walk(s, e, dt)) idle(e, 0.5);
-    return;
-  }
   if (e.task === 'eat') {
     e.timer -= dt;
     if (e.timer <= 0) {
@@ -567,10 +577,6 @@ export function updateEmissary(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.task === 'flee') idle(e, 0);
-  if (e.task === 'nudge' && e.target) {
-    if (walk(s, e, dt)) idle(e, 0.5);
-    return;
-  }
   wander(s, e, dt);
 }
 
@@ -693,8 +699,9 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
 
 /** Dispatch by allegiance and trade. */
 export function updateEntity(s: GameState, e: Entity, dt: number): void {
+  if (e.dazed > 0) return;
   if (isHero(e)) updateHero(s, e, dt);
-  else if (e.kind === 'coblyn') updateWorker(s, e, dt);
+  else if (e.kind === 'coblyn') updateWorker(s, e, hasted(s) ? dt * HASTE.factor : dt);
   else if (isFair(e)) updateEmissary(s, e, dt);
   else updateCreature(s, e, dt);
 }

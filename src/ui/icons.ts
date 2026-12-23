@@ -26,6 +26,12 @@ export const ICON_NAMES = [
   'pit',
   'boulder',
   'snare',
+  'call',
+  'awen',
+  'mend',
+  'dark',
+  'haste',
+  'fall',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
@@ -33,6 +39,7 @@ export type IconName = (typeof ICON_NAMES)[number];
 /** Which map draws each icon. */
 export function iconMap(name: IconName): PixelName {
   if (name === 'heart') return 'gem.heart';
+  if (name === 'call') return 'horn.planted';
   if (name === 'pit' || name === 'boulder' || name === 'snare') return `engine.${name}`;
   return `icon.${name}`;
 }

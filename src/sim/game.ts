@@ -11,6 +11,7 @@ import {
   WARD_SECONDS,
 } from '../data/bestiary';
 import { type Level, THE_CAIRN } from '../data/levels';
+import { AWEN, type WordKind } from '../data/steward';
 import type { WaveSchedule } from '../data/waves';
 import {
   GOLD_SEAM_PAYOUT,
@@ -23,7 +24,7 @@ import {
   UNPAID_TOLERANCE,
   sellPrice,
 } from './economy';
-import { type Boulder, type Drop, type Entity, type Trap, isCreature, isFair, isHero, spawnEntity } from './entities';
+import { type Boulder, type Dark, type Drop, type Entity, type Horn, type Trap, isCreature, isFair, isHero, spawnEntity } from './entities';
 import {
   GATE_POS,
   type Grid,
@@ -89,7 +90,9 @@ export type SimEvent =
   | { kind: 'bay'; x: number; y: number; id: number }
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
-  | { kind: 'step'; x: number; y: number; open: number };
+  | { kind: 'step'; x: number; y: number; open: number }
+  | { kind: 'lift' | 'drop' | 'horn'; x: number; y: number }
+  | { kind: 'word'; word: WordKind; x: number; y: number };
 
 export interface MapChange {
   x: number;
@@ -108,6 +111,17 @@ export interface GameState {
   heartHp: number;
   status: Status;
   entities: Entity[];
+  /** Creatures in the steward's hand, in the order they were lifted. They are not in `entities`. */
+  hand: Entity[];
+  /** The horn, while it is planted. */
+  horn: Horn | null;
+  /** What the steward's words are paid for with, 0..100. */
+  awen: number;
+  /** Sim time each word can be spoken again. */
+  wordReady: Partial<Record<WordKind, number>>;
+  /** Sim time the Coblynau stop hurrying. */
+  hasteUntil: number;
+  darks: Dark[];
   /** Loose gold on the floor, waiting for a Coblyn (or a thief). */
   drops: Drop[];
   /** The level being played (its schedule is also kept on `schedule`). */
@@ -189,6 +203,12 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     heartHp: HEART_HP,
     status: 'playing',
     entities: [],
+    hand: [],
+    horn: null,
+    awen: AWEN.start,
+    wordReady: {},
+    hasteUntil: 0,
+    darks: [],
     drops: [],
     wave: 0,
     nextWaveAt: schedule.waves[0]?.at ?? Infinity,
@@ -261,8 +281,9 @@ export function heroCount(s: GameState): number {
   return s.entities.filter(isHero).length;
 }
 
+/** How many of a kind the hall has, counting any in the steward's hand: the Portal does not replace those. */
 export function countKind(s: GameState, kind: BeastKind): number {
-  return s.entities.filter((e) => e.kind === kind).length;
+  return s.entities.filter((e) => e.kind === kind).length + s.hand.filter((e) => e.kind === kind).length;
 }
 
 export const MAX_EVENTS = 64;
@@ -401,6 +422,16 @@ export function tunnelTile(s: GameState, x: number, y: number): void {
     setMarked(s.grid, x, y, false);
     touchMap(s, x, y);
     leaveRubble(s, x, y);
+  }
+}
+
+/** The roof comes down on a floor tile and it is rock again. Anyone whose way led through it thinks again. */
+export function collapseTile(s: GameState, x: number, y: number): void {
+  setTile(s.grid, x, y, Tile.Rock);
+  touchMap(s, x, y);
+  for (const e of s.entities) {
+    if (!e.path.some((p) => p.x === x && p.y === y)) continue;
+    Object.assign(e, { task: 'idle', path: [], pathGoal: null, target: null, targetId: null, timer: 0 } satisfies Partial<Entity>);
   }
 }
 
@@ -642,6 +673,7 @@ function tickHunt(s: GameState): void {
   if (s.hunt || s.level.win.kind !== 'hunt' || s.time < s.level.win.at) return;
   s.hunt = true;
   s.pendingHeroes = [];
+  s.horn = null; // there is only one horn in the hall now, and it is not yours
   addLog(s, 'Horns on the stair. Not mortal horns.');
   addLog(s, 'The torches go white. Arawn is home, and the Hunt is with him.');
   for (const e of s.entities) if (isHero(e)) e.morale = 0;
@@ -662,6 +694,7 @@ function checkWaveCleared(s: GameState): void {
   s.waveActive = false;
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
   if (s.wave < finalWave(s)) addLog(s, 'The stair is quiet again. The hall counts its wounds and its gold.');
+  if (s.horn) addLog(s, 'The horn is still sounding, and still wants paying.');
 }
 
 function checkEnd(s: GameState): void {
@@ -795,6 +828,8 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
     e.held = Math.max(0, e.held - dt);
     e.cooldown = Math.max(0, e.cooldown - dt);
     e.repath = Math.max(0, e.repath - dt);
+    e.dazed = Math.max(0, e.dazed - dt);
+    e.settle = Math.max(0, e.settle - dt);
     update(s, e, dt);
   }
   checkWaveCleared(s);

@@ -1,9 +1,12 @@
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
-import { type BoardView, beastName, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
+import { DARK, HORN, MEANS, type WordKind, isWord } from './data/steward';
+import { type Aim, type BoardView, beastName, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
-import { nudge } from './sim/ai';
-import { type GameState, type Pages, createGame, emissary, freshPages, markDig, mergePages, paintRoom, planTrap, takeEvents, trade } from './sim/game';
+import { speak, wordsOf } from './sim/awen';
+import { lift, liftBlock, setDown } from './sim/hand';
+import { plantHorn } from './sim/horn';
+import { type GameState, type Pages, createGame, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, planTrap, takeEvents, trade } from './sim/game';
 import { type Entity, entityOnTile, isHero, nextEntity, tileOf } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
@@ -24,7 +27,8 @@ import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
 import { createTitleScreen } from './ui/title';
 import { fromJSON, toJSON } from './sim/save';
-import { createTooltip, describe } from './ui/tooltip';
+import { DROP_SAYS, HORN_SAYS, LIFT_SAYS, NOBODY_SAYS, WORD_SAYS } from './ui/refusals';
+import { createTooltip, describe, refusal } from './ui/tooltip';
 import { PICKABLE, THEMES } from './design/themes';
 import { setBoardTheme } from './render/colors';
 import { fitBoard, fixedBoard } from './render/scale';
@@ -66,8 +70,6 @@ function main(): void {
   let state: GameState = createGame(undefined, loadPages());
   let pagesKey = JSON.stringify(state.pages);
   const clock = { acc: 0 };
-  /** The creature in the steward's hand. */
-  let selectedId: number | null = null;
   let paused = false;
   let speed = 1;
   /** Editor mode: the board shows the editor's grid and the tools paint tiles. */
@@ -172,7 +174,8 @@ function main(): void {
     }
     fitBoardTo(state.grid.w, state.grid.h);
     clock.acc = 0;
-    selectedId = null;
+    notice = null;
+    if (isWord(toolbar.active)) toolbar.setActive(toolBefore);
     paused = false;
     editing = false;
     editorPanel.root.classList.add('hidden');
@@ -189,7 +192,8 @@ function main(): void {
     state = next;
     fitBoardTo(state.grid.w, state.grid.h);
     clock.acc = 0;
-    selectedId = null;
+    notice = null;
+    if (isWord(toolbar.active)) toolbar.setActive(toolBefore);
     paused = false;
     editing = false;
     editorPanel.root.classList.add('hidden');
@@ -224,7 +228,18 @@ function main(): void {
       }
     },
   });
+  /** The tool to go back to once a word has been spoken. */
+  let toolBefore: Tool = 'dig';
   const pickTool = (tool: Tool): void => {
+    if (isWord(tool)) {
+      if (editing || !wordsOf(state.level).includes(tool)) return;
+      manual.openMeans(tool);
+      if (tool === 'haste') {
+        sayWord(tool, heartOf(state)); // it needs no aiming, so the button speaks it
+        return;
+      }
+      if (!isWord(toolbar.active)) toolBefore = toolbar.active;
+    } else if (tool === 'horn') manual.openMeans(tool);
     toolbar.setActive(tool);
     if (isTrapTool(tool)) manual.openEngine(tool);
   };
@@ -414,8 +429,18 @@ function main(): void {
    * and what it hit. `waiting` is a touch that is not yet a tap, a drag or
    * a long press, and so has done nothing.
    */
-  let press: { x: number; y: number; tile: Vec; dragging: boolean; waiting: boolean; creature: Entity | null; secondary: boolean; timer: number } | null =
-    null;
+  let press: {
+    x: number;
+    y: number;
+    tile: Vec;
+    dragging: boolean;
+    waiting: boolean;
+    creature: Entity | null;
+    /** The Hand is dragging a creature, which goes down where the drag ends. */
+    carrying: boolean;
+    secondary: boolean;
+    timer: number;
+  } | null = null;
 
   const boardPoint = (ev: PointerEvent): { bx: number; by: number; cx: number; cy: number } => {
     const rect = canvas.getBoundingClientRect();
@@ -425,11 +450,49 @@ function main(): void {
   };
   const tileAtPoint = (bx: number, by: number): Vec => ({ x: Math.floor(bx / TILE), y: Math.floor(by / TILE) });
 
-  const heldCreature = (): Entity | undefined => state.entities.find((e) => e.id === selectedId);
-  /** Open a creature's page and, with the Hand, pick it up. Mortals are only read about. */
-  const take = (e: Entity): void => {
-    manual.open(e.kind);
-    if (toolbar.active === 'hand' && !isHero(e)) selectedId = e.id;
+  /** Something the hall has to say about the last action, shown at its tile for a moment in place of the usual tooltip. */
+  let notice: { text: string; until: number } | null = null;
+  const NOTICE_MS = 1800;
+  /** Put the tooltip on a tile. */
+  const tipAt = (text: string, p: Vec): void =>
+    tooltip.show(text, (p.x + 0.5) * (canvas.clientWidth / state.grid.w), (p.y + 0.5) * (canvas.clientHeight / state.grid.h));
+  /** Say how an action went. A refusal is also shown on the board, where the steward is looking. */
+  const say = (text: string, refusedAt: Vec | null = null): void => {
+    boardVoice.textContent = text;
+    notice = refusedAt ? { text, until: performance.now() + NOTICE_MS } : null;
+    if (refusedAt) tipAt(text, refusedAt);
+  };
+
+  /** The Hand on a creature or a tile: lift, set down one, or (`all`) set everything down. */
+  const useHand = (p: Vec, e: Entity | null, all: boolean): void => {
+    if (e && !all) {
+      const why = liftBlock(state, e);
+      if (!why || state.hand.length === 0) manual.open(e.kind);
+      if (!why) {
+        lift(state, e);
+        say(`${beastName(e)} in hand.`);
+        return;
+      }
+      if (state.hand.length === 0) {
+        say(isHero(e) ? `The manual is open at the ${beastName(e)}.` : LIFT_SAYS[why], isHero(e) ? null : p);
+        return;
+      }
+    }
+    const going = all ? state.hand : state.hand.slice(-1);
+    const names = going.map(beastName).join(', ');
+    const why = setDown(state, p, all);
+    if (why) say(DROP_SAYS[why], why === 'empty' ? null : p);
+    else say(`${names} set down.`);
+  };
+  /** Speak a word at a tile, then go back to the tool in use before it. */
+  const sayWord = (word: WordKind, p: Vec): void => {
+    const why = speak(state, word, p);
+    if (why) {
+      say(why === 'nobody' ? NOBODY_SAYS[word] : WORD_SAYS[why], p);
+      return;
+    }
+    say(`${MEANS[word].name}. ${MEANS[word].label} spoken.`);
+    if (toolbar.active === word) toolbar.setActive(toolBefore);
   };
   /** Apply the active tool. `secondary` is the right-click action: unmark or sell. */
   const applyTool = (tool: Tool, p: Vec, secondary: boolean, firstClick: boolean): void => {
@@ -441,13 +504,18 @@ function main(): void {
     if (!inBounds(state.grid, p.x, p.y) || state.status !== 'playing') return;
     const t = tileAt(state.grid, p.x, p.y);
     if (tool === 'hand') {
-      if (!firstClick) return;
-      if (secondary) {
-        selectedId = null;
-        return;
-      }
-      const held = heldCreature();
-      if (held) nudge(state, held, p);
+      if (firstClick) useHand(p, null, secondary);
+      return;
+    }
+    if (tool === 'horn') {
+      if (!firstClick || (secondary && !state.horn)) return;
+      const how = plantHorn(state, secondary && state.horn ? state.horn : p); // a right-click anywhere takes it up
+      say(HORN_SAYS[how], how === 'planted' || how === 'moved' || how === 'lifted' ? null : p);
+      return;
+    }
+    if (isWord(tool)) {
+      if (firstClick && !secondary) sayWord(tool, p);
+      else if (secondary) toolbar.setActive(toolBefore); // think better of it
       return;
     }
     if (tool === 'dig') {
@@ -486,9 +554,16 @@ function main(): void {
     // Under the Dig tool a click on a creature opens its page (dig does nothing on floor anyway);
     // room tools always paint, so wandering Coblynau cannot eat your clicks.
     const creature = secondary || (toolbar.active !== 'dig' && toolbar.active !== 'hand') ? null : entityAt(state, bx, by);
-    press = { x: ev.clientX, y: ev.clientY, tile: p, dragging: false, waiting: false, creature, secondary, timer: 0 };
+    press = { x: ev.clientX, y: ev.clientY, tile: p, dragging: false, waiting: false, creature, carrying: false, secondary, timer: 0 };
     if (creature) {
-      // Decide on release: a click opens the manual (and, with the Hand, picks the creature up); a drag paints.
+      // Decide on release: a click opens the manual (and, with the Hand, picks the creature up); a drag paints or carries.
+      if (ev.pointerType === 'touch' && toolbar.active === 'hand') {
+        press.timer = window.setTimeout(() => {
+          if (!press?.creature) return;
+          press.creature = null;
+          useHand(press.tile, null, true);
+        }, LONG_PRESS_MS);
+      }
       return;
     }
     if (ev.pointerType === 'touch' && !secondary) {
@@ -511,15 +586,21 @@ function main(): void {
     hover = inBounds(state.grid, p.x, p.y) ? p : null;
     byKeys = false;
     followId = null;
-    if (hover && !painting) tooltip.show(describe(state, hover, entityAt(state, bx, by), toolbar.active), cx, cy);
+    if (notice) {
+      // Leave it up for its moment.
+    } else if (hover && !painting) tooltip.show(tipText(hover, entityAt(state, bx, by)), cx, cy);
     else tooltip.hide();
     if (!press) return;
     if (!press.dragging && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > DRAG_PX) {
       press.dragging = true;
       window.clearTimeout(press.timer);
       if (press.creature) {
+        const e = press.creature;
         press.creature = null;
-        beginPaint(p, press.secondary);
+        if (toolbar.active === 'hand') {
+          press.carrying = state.entities.includes(e) && !liftBlock(state, e);
+          useHand(press.tile, e, false);
+        } else beginPaint(p, press.secondary);
       } else if (press.waiting) {
         press.waiting = false;
         beginPaint(press.tile, false);
@@ -534,7 +615,14 @@ function main(): void {
   };
   canvas.addEventListener('pointerup', (ev) => {
     if (!ev.isPrimary) return;
-    if (press?.creature && !press.dragging) take(press.creature);
+    if (press?.creature && !press.dragging) {
+      const e = press.creature;
+      if (toolbar.active === 'hand') useHand(press.tile, state.entities.includes(e) ? e : null, false);
+      else manual.open(e.kind);
+    } else if (press?.carrying) {
+      const { bx, by } = boardPoint(ev);
+      useHand(tileAtPoint(bx, by), null, false);
+    }
     else if (press?.waiting) beginPaint(press.tile, false); // a tap
     endPress();
   });
@@ -542,10 +630,23 @@ function main(): void {
   canvas.addEventListener('pointercancel', endPress);
   canvas.addEventListener('pointerleave', () => {
     hover = null;
-    tooltip.hide();
+    if (!notice) tooltip.hide();
   });
 
   canvas.tabIndex = 0;
+  /** What the tooltip says about a tile: what is there, and why the tool in hand would not work on it. */
+  const tipText = (p: Vec, e: Entity | null): string => {
+    if (editing) return describe(state, p, e, toolbar.active);
+    const why = e && toolbar.active === 'hand' && !liftBlock(state, e) ? '' : refusal(state, p, toolbar.active);
+    return describe(state, p, e, toolbar.active) + (why ? ` · ${why}` : '');
+  };
+  /** How the board should mark the tile under the pointer for the tool in hand. */
+  const aimAt = (p: Vec): Aim | null => {
+    const tool = toolbar.active;
+    if (tool !== 'horn' && !isWord(tool) && !(tool === 'hand' && state.hand.length > 0)) return null;
+    const ok = refusal(state, p, tool) === '';
+    return tool === 'horn' ? { ok, radius: HORN.hold } : tool === 'dark' ? { ok, radius: DARK.radius } : { ok };
+  };
   const cursorCreature = (): Entity | null => {
     if (!cursor) return null;
     const followed = state.entities.find((e) => e.id === followId);
@@ -555,8 +656,9 @@ function main(): void {
   const showCursor = (aloud: boolean): void => {
     if (!cursor || editing) return;
     hover = cursor;
-    const text = describe(state, cursor, cursorCreature(), toolbar.active);
-    tooltip.show(text, (cursor.x + 0.5) * (canvas.clientWidth / state.grid.w), (cursor.y + 0.5) * (canvas.clientHeight / state.grid.h));
+    if (aloud) notice = null;
+    const text = tipText(cursor, cursorCreature());
+    tipAt(notice?.text ?? text, cursor);
     if (aloud) boardVoice.textContent = `${text}. Column ${cursor.x + 1}, row ${cursor.y + 1}.`;
   };
   /** Enter and Backspace on the board: what a click and a right-click would do. */
@@ -564,17 +666,20 @@ function main(): void {
     if (!cursor) return;
     const found = editing || secondary ? null : cursorCreature();
     const tool = toolbar.active;
-    if (found && (tool === 'hand' ? found.id !== selectedId : tool === 'dig' && !isRock(tileAt(state.grid, cursor.x, cursor.y)))) {
-      take(found);
+    if (!editing && tool === 'dig' && found && !isRock(tileAt(state.grid, cursor.x, cursor.y))) {
+      manual.open(found.kind);
       followId = null;
-      boardVoice.textContent = selectedId === found.id ? `${beastName(found)} in hand.` : `The manual is open at the ${beastName(found)}.`;
+      boardVoice.textContent = `The manual is open at the ${beastName(found)}.`;
       return;
     }
-    if (tool === 'hand' && !editing) {
-      const held = heldCreature();
-      if (secondary) selectedId = null;
-      const went = !secondary && held !== undefined && nudge(state, held, cursor);
-      boardVoice.textContent = !held ? 'Nothing in hand.' : secondary ? `${beastName(held)} let go.` : went ? `${beastName(held)} sent.` : `The ${beastName(held)} will not go there now.`;
+    if (!editing && tool === 'hand') {
+      followId = null;
+      useHand(cursor, found, secondary);
+      return;
+    }
+    if (!editing && (tool === 'horn' || isWord(tool))) {
+      // Aimed at whoever the cursor is keeping up with, where they are now.
+      applyTool(tool, found ? tileOf(found) : cursor, secondary, true);
       return;
     }
     if (tool === 'dig' && !secondary) digMode = isRock(tileAt(state.grid, cursor.x, cursor.y)) ? !isMarked(state.grid, cursor.x, cursor.y) : true;
@@ -648,6 +753,7 @@ function main(): void {
     if (key === 'escape') {
       if (overlay.mode === 'confirm') dismissRestart();
       else if (paused) setPaused(false);
+      else if (isWord(toolbar.active)) toolbar.setActive(toolBefore);
       return;
     }
     if (key === 'r') {
@@ -727,7 +833,7 @@ function main(): void {
     applyTheme();
     if (editing) {
       fitBoardTo(editorPanel.grid.w, editorPanel.grid.h);
-      const preview = { ...state, grid: editorPanel.grid, entities: [], drops: [], traps: [], boulders: [], rubble: [], corpses: [], hunt: false };
+      const preview = { ...state, grid: editorPanel.grid, entities: [], hand: [], horn: null, darks: [], drops: [], traps: [], boulders: [], rubble: [], corpses: [], hunt: false };
       drawBoard(view, preview, now / 1000, hover, 1, null, false);
       requestAnimationFrame(frame);
       return;
@@ -744,20 +850,23 @@ function main(): void {
       return best;
     });
     const t = still === null ? now / 1000 : 0;
-    if (selectedId !== null && !heldCreature()) selectedId = null;
+    if (notice && now >= notice.until) {
+      notice = null;
+      if (!hover) tooltip.hide();
+    }
     if (byKeys) {
       const followed = state.entities.find((e) => e.id === followId);
       if (followed) cursor = tileOf(followed);
       else followId = null;
       showCursor(false);
     }
-    drawBoard(view, state, t, hover, alpha, selectedId);
+    drawBoard(view, state, t, hover, alpha, hover ? aimAt(hover) : null);
     profiler.mark('tiles', view.timings.tiles);
     profiler.mark('entities', view.timings.entities);
     profiler.mark('lighting', view.timings.lighting);
     const u0 = performance.now();
     hud.update(state, paused, speed);
-    toolbar.setGold(state.gold);
+    toolbar.update(state);
     log.update(state);
     manual.setEmissary(emissary(state) !== undefined, state.gold);
     const pk = JSON.stringify(state.pages);

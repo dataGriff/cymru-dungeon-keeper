@@ -48,6 +48,7 @@ export const ui = {
   heart: '#b4202c',
   heartBright: '#ff4a4a',
   gold: '#e3b341',
+  awen: '#7fd6c8',
   // The board's frame.
   frameHigh: '#5a4870',
   frameMid: '#2a2036',
@@ -84,6 +85,8 @@ export const board = {
   markHover: '#ffb070',
   ward: '#7fd0ff',
   held: '#c9d3e8',
+  awen: '#7fd6c8',
+  refuse: '#ff6a5e',
   crumb: '#cdbf96',
   hitFlash: '#ff3a3a',
   huntWash: '#cfe0ff',
@@ -190,6 +193,8 @@ export const board = {
     motes: ['#e8d0ff', '#a070ff', '#5a30a0'],
     embers: ['#ff8a2a', '#ffd07a'],
     mist: '#c8d7f0',
+    mend: ['#b8ffd8', '#4fd1a0'],
+    awen: ['#d8fff6', '#7fd6c8', '#4aa898'],
   },
 } as const;
 

@@ -92,6 +92,19 @@ export class Particles {
         case 'arrive':
           if (at.portal) this.burst(c(at.portal.x), c(at.portal.y), 16, { speed: 40, colors: B.fx.motes, life: 0.9, glow: true, drag: 0.9 });
           break;
+        case 'drop':
+          this.burst(c(ev.x), c(ev.y) + 8, 10, { speed: 30, up: 6, colors: B.fx.dust.map((c) => alpha(c, 0.6)), life: 0.6, size: 2, drag: 0.88 });
+          break;
+        case 'horn':
+          this.burst(c(ev.x), c(ev.y) - 6, 14, { speed: 60, colors: B.fx.gold, life: 0.7, glow: true, drag: 0.9 });
+          break;
+        case 'word':
+          if (ev.word === 'fall') {
+            this.burst(c(ev.x), c(ev.y), 22, { speed: 60, up: 10, colors: B.fx.chips, life: 0.8, size: 2, gravity: 220, drag: 0.92 });
+            this.burst(c(ev.x), c(ev.y), 16, { speed: 26, up: 8, colors: B.fx.dust.map((c) => alpha(c, 0.5)), life: 1.5, size: 3, drag: 0.92 });
+          } else if (ev.word === 'dark') this.burst(c(ev.x), c(ev.y), 30, { speed: 90, colors: B.fx.smoke, life: 1.2, size: 2, drag: 0.92 });
+          else this.burst(c(ev.x), c(ev.y) - 4, 18, { speed: 34, up: 26, colors: ev.word === 'mend' ? B.fx.mend : B.fx.awen, life: 1, glow: true, drag: 0.94 });
+          break;
         default:
           break;
       }

@@ -5,11 +5,10 @@
  * which the page writes when it is hidden.
  */
 import { readFileSync } from 'node:fs';
-import { type BrowserContext, type CDPSession, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import type { SaveData } from '../../src/sim/save';
+import { AUTO, PHONE, SLOT1, button, finger, hall, open, openHallMenu, plant, slot, tilePoint } from './lib';
 
-const AUTO = 'annwn.autosave.v1';
-const SLOT1 = 'annwn.save.v1';
 const PROGRESS = 'annwn.campaign.v1';
 const Tile = { Floor: 2 };
 
@@ -17,46 +16,11 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
 });
 
-async function open(page: Page, query = 'start=cairn'): Promise<void> {
-  await page.goto(`/?${query}`);
-  await expect(page.locator('.hud-status')).toContainText(/Next wave|Mortals/);
-}
-
-/** The hall as it is now, by way of the autosave. */
-async function hall(page: Page): Promise<SaveData> {
-  const json = await page.evaluate((key) => {
-    window.dispatchEvent(new Event('pagehide'));
-    return localStorage.getItem(key);
-  }, AUTO);
-  return JSON.parse(json ?? 'null') as SaveData;
-}
-
-/** A save to start from: today's hall in the slot, changed by `edit`. */
-async function plant(page: Page, key: string, edit: (d: SaveData) => void): Promise<void> {
-  const data = await hall(page);
-  edit(data);
-  await page.evaluate(([k, v]) => localStorage.setItem(k as string, v as string), [key, JSON.stringify(data)]);
-}
-
-const button = (page: Page, name: string): ReturnType<Page['getByRole']> => page.getByRole('button', { name, exact: true });
-const slot = (page: Page, name: string): ReturnType<Page['getByRole']> => page.getByRole('group', { name, exact: true });
-const openHallMenu = (page: Page): Promise<void> => page.locator('summary', { hasText: 'Hall' }).click();
 const wait = async (page: Page): Promise<number> => Number(/(\d+)s/.exec(await page.locator('.hud-status').innerText())?.[1]);
 
 test.describe('touch', () => {
-  test.use({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.625, hasTouch: true, isMobile: true });
+  test.use(PHONE);
 
-  async function finger(page: Page, context: BrowserContext): Promise<{ down(x: number, y: number): Promise<void>; move(x: number, y: number): Promise<void>; up(): Promise<void> }> {
-    const cdp: CDPSession = await context.newCDPSession(page);
-    const box = (await page.locator('canvas.board').boundingBox())!;
-    const t = box.width / 24;
-    const at = (x: number, y: number): { x: number; y: number }[] => [{ x: box.x + (x + 0.5) * t, y: box.y + (y + 0.5) * t }];
-    return {
-      down: async (x, y) => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(x, y) })),
-      move: async (x, y) => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(x, y) })),
-      up: async () => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })),
-    };
-  }
   const gold = (page: Page): Promise<string> => page.locator('.hud-text').first().innerText();
 
   test('with a room tool: a long press on floor does nothing, a tap builds, a long press then sells', async ({ page, context }) => {
@@ -282,42 +246,6 @@ test('the mixer and the sound switch are remembered; sound waits for a click', a
   await open(page);
   await page.locator('.masthead').click();
   await expect(page.locator('[data-sound]')).toHaveAttribute('aria-label', 'Sound: off');
-});
-
-async function tilePoint(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  const box = (await page.locator('canvas.board').boundingBox())!;
-  const t = box.width / 24;
-  return { x: (x + 0.5) * t, y: (y + 0.5) * t };
-}
-
-test('keyboard only: find a creature, pick it up, send it, let it go', async ({ page }) => {
-  await open(page);
-  const voice = page.locator('.play > [aria-live]');
-  await page.keyboard.press('g');
-  await page.keyboard.press('c');
-  await expect(page.locator('canvas.board')).toBeFocused();
-  await expect(voice).toContainText(/^Coblyn · 12\/12.*Column \d+, row \d+\./);
-  await expect(page.locator('.tooltip')).toContainText('Coblyn');
-  await page.keyboard.press('Enter');
-  await expect(voice).toHaveText('Coblyn in hand.');
-  await expect(page.locator('.manual')).toContainText('Coblynau, the knockers of the mine.');
-  // To the bottom-right corner of the chamber (column 6, row 11), from wherever it was.
-  for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowLeft');
-  for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowUp');
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
-  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown');
-  await expect(voice).toContainText('Column 6, row 11.');
-  await page.keyboard.press('Enter');
-  await expect(voice).toHaveText('Coblyn sent.');
-  const target = { x: 5, y: 10 };
-  expect((await hall(page)).state.entities.filter((e) => e.task === 'nudge').map((e) => e.target)).toEqual([target]);
-  await page.keyboard.press('Backspace');
-  await expect(voice).toHaveText('Coblyn let go.');
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(async () => (await hall(page)).state.entities.some((e) => Math.round(e.x) === 5 && Math.round(e.y) === 10)).toBe(true);
-  await page.keyboard.press('m');
-  await expect(voice).toHaveText('No mortals in the hall.');
 });
 
 test('a trap says what it is, and that a room cannot go over it', async ({ page }) => {

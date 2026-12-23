@@ -4,7 +4,7 @@
  * RNG's internal state is saved so a resumed game continues exactly.
  */
 import { CAMPAIGN, type Level, levelById } from '../data/levels';
-import type { Entity } from './entities';
+import { type Entity, spawnEntity } from './entities';
 import { type GameState, type Pages, createGame } from './game';
 import { type Grid } from './grid';
 import { mulberry32 } from './rng';
@@ -59,6 +59,8 @@ export function deserialize(raw: SaveData): GameState {
   const rng = mulberry32(0);
   rng.state = rngState;
   const grid: Grid = { w: g.w, h: g.h, tiles: Uint8Array.from(g.tiles), marked: Uint8Array.from(g.marked) };
+  // Fields added since a save was written get the value a new creature or hall starts with.
+  const whole = (e: Entity): Entity => ({ ...spawnEntity(e.id, e.kind, e), ...structuredClone(e) });
   const s: GameState = {
     ...base,
     ...structuredClone(rest),
@@ -67,7 +69,8 @@ export function deserialize(raw: SaveData): GameState {
     level,
     schedule: level.schedule,
     events: [],
-    entities: rest.entities.map((e) => ({ ...e }) as Entity),
+    entities: rest.entities.map(whole),
+    hand: (rest.hand ?? []).map(whole),
   };
   return s;
 }

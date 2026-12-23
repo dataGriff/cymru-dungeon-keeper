@@ -2,7 +2,12 @@ import { BESTIARY, ENGINES } from '../data/bestiary';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
 import { type GameState, trapAt } from '../sim/game';
 import type { Entity } from '../sim/entities';
+import { isWord } from '../data/steward';
+import { wordBlock } from '../sim/awen';
+import { type DropBlock, dropBlock, groundBlock } from '../sim/hand';
+import { defiesHorn } from '../sim/horn';
 import { el } from './dom';
+import { DROP_SAYS, HORN_SAYS, NOBODY_SAYS, WORD_SAYS } from './refusals';
 import { TOOL_ROOM, type Tool } from './toolbar';
 
 const TILE_NAME: Record<Tile, string> = {
@@ -18,11 +23,26 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Pool]: 'Pool',
 };
 
+/** Why the active tool would do nothing on a tile, or '' if it would work or does not aim. */
+export function refusal(s: GameState, tile: Vec, tool: Tool): string {
+  if (tool === 'hand') {
+    const why: DropBlock | null = s.hand.length > 0 ? dropBlock(s, tile) : null;
+    return why ? DROP_SAYS[why] : '';
+  }
+  if (tool === 'horn') {
+    const why = s.hunt ? 'hunt' : groundBlock(s, tile);
+    return why ? HORN_SAYS[why] : '';
+  }
+  if (!isWord(tool)) return '';
+  const why = wordBlock(s, tool, tile);
+  return why === null ? '' : why === 'nobody' ? NOBODY_SAYS[tool] : WORD_SAYS[why];
+}
+
 /** What is on a tile, in one line: the creature if there is one, else the ground and what lies on it. */
 export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string {
   if (entity) {
     const st = BESTIARY[entity.kind];
-    return `${st.name} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '');
+    return `${st.name} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
   }
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];
@@ -33,6 +53,7 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
     text += ` · ${ENGINES[trap.kind].name}, ${trap.built ? 'armed' : 'planned'}`;
     if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
   }
+  if (s.horn?.x === tile.x && s.horn.y === tile.y) text += ' · The Horn';
   const drop = s.drops.find((d) => d.x === tile.x && d.y === tile.y);
   if (drop) text += ` · ${drop.gold} gold on the floor`;
   return text;

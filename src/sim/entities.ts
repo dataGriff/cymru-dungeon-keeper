@@ -16,7 +16,7 @@ export type Task =
   | 'toHeart'
   | 'strike'
   | 'hold'
-  | 'nudge'
+  | 'rally'
   | 'retreat'
   | 'leave'
   | 'build';
@@ -76,6 +76,10 @@ export interface Entity {
   held: number;
   /** Has this mortal already lost his nerve to the Afanc? */
   metAfanc: boolean;
+  /** Seconds left of standing dazed after the steward's hand has set it down. */
+  dazed: number;
+  /** Seconds before the hand can lift it again. */
+  settle: number;
 }
 
 /** A trap, planned or built. */
@@ -87,6 +91,26 @@ export interface Trap {
   /** 0..1 of a Coblyn's building time done. */
   progress: number;
   built: boolean;
+}
+
+/** The horn, planted. */
+export interface Horn {
+  /** New each time it is planted or moved, so creatures know to come again. */
+  id: number;
+  x: number;
+  y: number;
+  /** Sim time it was planted here. */
+  since: number;
+  /** Seconds left before it wants more gold. */
+  paid: number;
+}
+
+/** A patch of darkness the steward has spoken. */
+export interface Dark {
+  x: number;
+  y: number;
+  /** Sim time it lifts. */
+  until: number;
 }
 
 /** A boulder in flight. */
@@ -147,6 +171,8 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     slow: 0,
     held: 0,
     metAfanc: false,
+    dazed: 0,
+    settle: 0,
   };
 }
 
