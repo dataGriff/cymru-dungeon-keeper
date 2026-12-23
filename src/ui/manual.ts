@@ -46,6 +46,8 @@ export interface Manual {
 export interface ManualHandlers {
   onTrade(kind: TradeKind): void;
   onPrisoner(id: number, plan: Plan): void;
+  /** Put it away, on a screen where it covers the hall. */
+  onClose(): void;
 }
 
 const APPETITE_LABEL: Record<string, string> = {
@@ -143,7 +145,10 @@ export function createManual(h: ManualHandlers): Manual {
     notesFaded,
     footnote,
   ]);
-  const root = el('aside', { className: 'manual' }, [page]);
+  const close = el('button', { className: 'btn btn--primary manual-close', text: 'Back to the hall' });
+  close.addEventListener('click', h.onClose);
+  const root = el('aside', { className: 'manual' }, [close, page]);
+  root.setAttribute('aria-label', 'The manual');
 
   const tabButtons = new Map<BeastKind, HTMLButtonElement>();
   let current: BeastKind = BESTIARY_ORDER[0] ?? 'coblyn';

@@ -96,7 +96,7 @@ describe('design tokens', () => {
   it('the stylesheet declares its layers in order before anything else', () => {
     const css = read('src/styles/tokens.css');
     const first = css.split('\n').find((l) => l.startsWith('@'));
-    expect(first).toBe('@layer tokens, base, layout, components, screens, utilities;');
+    expect(first).toBe('@layer tokens, base, layout, components, screens, compact, utilities;');
     expect(read('src/styles/index.css').indexOf("@import './tokens.css'")).toBeLessThan(read('src/styles/index.css').indexOf("@import './base.css'"));
   });
 });

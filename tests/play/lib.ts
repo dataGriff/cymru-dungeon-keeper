@@ -12,10 +12,17 @@ export async function open(page: Page, query = 'start=cairn'): Promise<void> {
 
 /** The hall as it is now, by way of the autosave. */
 export async function hall(page: Page): Promise<SaveData> {
-  const json = await page.evaluate((key) => {
-    window.dispatchEvent(new Event('pagehide'));
-    return localStorage.getItem(key);
-  }, AUTO);
+  let json: string | null = null;
+  // Nothing is kept of a hall that has not yet had its first moment.
+  await expect
+    .poll(async () => {
+      json = await page.evaluate((key) => {
+        window.dispatchEvent(new Event('pagehide'));
+        return localStorage.getItem(key);
+      }, AUTO);
+      return json;
+    })
+    .not.toBeNull();
   return JSON.parse(json ?? 'null') as SaveData;
 }
 
@@ -37,7 +44,7 @@ export async function tilePoint(page: Page, x: number, y: number): Promise<{ x: 
 }
 
 /** A finger on the board, in tiles. */
-export async function finger(page: Page, context: BrowserContext): Promise<{ down(x: number, y: number): Promise<void>; move(x: number, y: number): Promise<void>; up(): Promise<void> }> {
+export async function finger(page: Page, context: BrowserContext): Promise<{ down(x: number, y: number): Promise<void>; move(x: number, y: number): Promise<void>; up(): Promise<void>; two(a: readonly [number, number], b: readonly [number, number], type?: 'touchStart' | 'touchMove'): Promise<void> }> {
   const cdp: CDPSession = await context.newCDPSession(page);
   const box = (await page.locator('canvas.board').boundingBox())!;
   const t = box.width / 24;
@@ -45,6 +52,12 @@ export async function finger(page: Page, context: BrowserContext): Promise<{ dow
   return {
     down: async (x, y) => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(x, y) })),
     move: async (x, y) => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(x, y) })),
+    /** Two at once, in CSS pixels from the middle of the window the board is seen through. */
+    two: async (a, b, type = 'touchMove') => {
+      const w = (await page.locator('.board-wrap').boundingBox())!;
+      const touchPoints = [a, b].map(([x, y], id) => ({ id, x: w.x + w.width / 2 + x, y: w.y + w.height / 2 + y }));
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    },
     up: async () => void (await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })),
   };
 }

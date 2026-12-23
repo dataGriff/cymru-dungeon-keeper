@@ -1,4 +1,4 @@
-import { BESTIARY } from './data/bestiary';
+import { BESTIARY, type BeastKind } from './data/bestiary';
 import { isDoor } from './data/doors';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
 import type { YearKey } from './data/years';
@@ -10,6 +10,7 @@ import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
 import { HONOURS, huntLightFor, titleFor } from './data/tasks';
 import { inWords, reportOn } from './sim/book';
+import { type Stroke, canUndo, undo } from './sim/undo';
 import { inFigures, scoreOf, shareText, weathered } from './sim/score';
 import { taskDone } from './sim/tasks';
 import { adviceFor } from './sim/advice';
@@ -20,7 +21,7 @@ import { plantHorn } from './sim/horn';
 import { planDoor, sellDoor } from './sim/doors';
 import { planTrap } from './sim/engines';
 import { decide } from './sim/cells';
-import { type GameState, type Pages, createGame, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, takeEvents, trade } from './sim/game';
+import { type GameState, type Pages, createGame, doorAt, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, takeEvents, trade, trapAt } from './sim/game';
 import { type Entity, entityOnTile, fullName, isHero, nextEntity, tileOf } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
@@ -33,6 +34,7 @@ import { type LessonView, beginLesson, endLesson, lessonFor } from './sim/lesson
 import { createNotice } from './ui/notice';
 import { createLog } from './ui/log';
 import { createManual } from './ui/manual';
+import { createCamera } from './ui/camera';
 import { type EndExtras, createOverlay } from './ui/overlay';
 import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } from './ui/toolbar';
 import { showBriefing } from './ui/briefing';
@@ -116,7 +118,16 @@ function main(): void {
    * Fit takes the largest such size the column allows; a chosen scale is
    * snapped to one. Runs on resize, zoom (a new devicePixelRatio) and a new map.
    */
+  /** A phone, or any screen worked by a finger: everything on one screen, and the board seen through a window. */
+  const small = window.matchMedia('(max-width: 720px), (max-height: 520px), ((pointer: coarse) and (max-width: 1400px))');
+  const compact = (): boolean => document.documentElement.dataset['compact'] === 'true';
   const sizeBoard = (): void => {
+    document.documentElement.dataset['compact'] = String(small.matches && !editing);
+    if (compact()) {
+      camera.layout();
+      return;
+    }
+    canvas.style.left = canvas.style.top = '';
     const dpr = window.devicePixelRatio || 1;
     if (settings.scale > 0) {
       canvas.style.width = `${fixedBoard(canvas.width, settings.scale, dpr).width}px`;
@@ -138,6 +149,11 @@ function main(): void {
       sizeBoard();
     }
   };
+  /** A hall has just been entered: look at its Heart. */
+  const lookIn = (): void => {
+    sizeBoard();
+    if (compact()) camera.layout(heartOf(state));
+  };
   const call = (): void => {
     if (started && !editing && overlay.mode !== 'confirm') callWave(state);
   };
@@ -150,7 +166,27 @@ function main(): void {
     onPrisoner: (id, plan) => {
       decide(state, id, plan);
     },
+    onClose: () => showManual(false),
   });
+  /** On a small screen the manual is laid over the hall, which waits while it is read. */
+  let reading = false;
+  const showManual = (open: boolean): void => {
+    if (open && !compact()) return;
+    reading = open;
+    manual.root.classList.toggle('is-open', open);
+    manualButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      manual.root.scrollTop = 0;
+      manual.root.querySelector<HTMLElement>('.manual-close')?.focus({ preventScroll: true });
+    } else manualButton.focus({ preventScroll: true });
+  };
+  /** Somebody asked about this beast in particular. */
+  const readAbout = (kind: BeastKind): void => {
+    manual.open(kind);
+    showManual(true);
+  };
+  const manualButton = el('button', { className: 'btn btn--menu manual-button', text: 'Manual' });
+  manualButton.addEventListener('click', () => showManual(!reading));
   manual.setPages(state.pages);
   const tooltip = createTooltip();
   const audio = createCaveAudio();
@@ -235,6 +271,8 @@ function main(): void {
     overlay.hide();
     lastStatus = 'playing';
     lastWaveActive = false;
+    stroke = null;
+    lookIn();
   };
   /** Brief the steward for a campaign hall, and go down. */
   const descend = async (index: number): Promise<void> => {
@@ -262,6 +300,8 @@ function main(): void {
     overlay.hide();
     lastStatus = 'playing'; // so a hall saved after its end shows how it ended
     lastWaveActive = state.waveActive;
+    stroke = null;
+    lookIn();
   };
   /** Keep the hall in the autosave. True if there was nothing worth keeping, or it was kept. */
   const autosave = (): boolean => {
@@ -312,6 +352,7 @@ function main(): void {
     onPause: () => setPaused(!paused),
     onSpeed: setSpeed,
     onRestart: askRestart,
+    onUndo: () => takeBack(),
   });
 
   // The sound was on last time: the first click or key brings it back. The Sound button speaks for itself.
@@ -375,7 +416,12 @@ function main(): void {
     lessonOver();
     canvas.focus();
   });
-  const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, overlay.root]);
+  const wholeButton = el('button', { className: 'btn btn--small board-zoom', text: 'Whole hall' });
+  wholeButton.addEventListener('click', () => camera.toggle());
+  const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, wholeButton, overlay.root]);
+  const camera = createCamera(canvas, boardWrap, () => {
+    wholeButton.textContent = camera.whole ? 'Closer' : 'Whole hall';
+  });
   // Mixer: three sliders behind a disclosure.
   const slider = (label: string, key: 'master' | 'ambient' | 'sfx'): HTMLElement => {
     const input = el('input');
@@ -476,18 +522,26 @@ function main(): void {
   for (const m of menus) m.addEventListener('toggle', () => {
     if (m.open) for (const o of menus) if (o !== m) o.open = false;
   });
-  const desk = el('div', { className: 'desk' }, [...menus, hallMenu.note]);
+  const desk = el('div', { className: 'desk' }, [...menus, manualButton, hallMenu.note]);
   /** Says what is under the keyboard cursor, for a screen reader. */
   const boardVoice = el('div', { className: 'sr-only' });
   boardVoice.setAttribute('aria-live', 'polite');
   const left = el('section', { className: 'play' }, [title, hud.root, el('div', { className: 'board-stage' }, [boardWrap, adviceBar.root]), boardVoice, toolbar.root, editorPanel.root, log.root, desk]);
   boardWrap.append(profiler.root);
   app.append(el('div', { className: 'layout' }, [left, manual.root]));
-  new ResizeObserver(sizeBoard).observe(left);
+  const resized = new ResizeObserver(sizeBoard);
+  resized.observe(left);
+  resized.observe(boardWrap);
+  small.addEventListener('change', () => {
+    showManual(false);
+    lookIn();
+  });
   window.addEventListener('resize', sizeBoard);
   sizeBoard();
 
   // ---------- input ----------
+  /** A second finger this soon after the first means both came down to move the board. */
+  const SECOND_FINGER_MS = 300;
   let hover: Vec | null = null;
   /** Keyboard cursor on the board, for playing without a mouse. Kept while focus is elsewhere. */
   let cursor: Vec | null = null;
@@ -496,6 +550,8 @@ function main(): void {
   /** The creature the cursor is keeping up with, after C or M. */
   let followId: number | null = null;
   let painting = false;
+  /** When the press in progress began, by the wall clock. */
+  let pressedAt = 0;
   let digMode = true;
   /**
    * The press in progress: where it started, whether it has become a drag,
@@ -528,7 +584,7 @@ function main(): void {
   const NOTICE_MS = 1800;
   /** Put the tooltip on a tile. */
   const tipAt = (text: string, p: Vec): void =>
-    tooltip.show(text, (p.x + 0.5) * (canvas.clientWidth / state.grid.w), (p.y + 0.5) * (canvas.clientHeight / state.grid.h));
+    tooltip.show(text, canvas.offsetLeft + (p.x + 0.5) * (canvas.clientWidth / state.grid.w), canvas.offsetTop + (p.y + 0.5) * (canvas.clientHeight / state.grid.h));
   /** Say how an action went. A refusal is also shown on the board, where the steward is looking. */
   const say = (text: string, refusedAt: Vec | null = null): void => {
     boardVoice.textContent = text;
@@ -547,6 +603,7 @@ function main(): void {
         return;
       }
       if (state.hand.length === 0) {
+        if (isHero(e)) showManual(true);
         say(isHero(e) ? `The manual is open at the ${BESTIARY[e.kind].name}.` : LIFT_SAYS[why], isHero(e) ? null : p);
         return;
       }
@@ -592,11 +649,15 @@ function main(): void {
       return;
     }
     if (tool === 'dig') {
-      markDig(state, p.x, p.y, secondary ? false : digMode);
+      const on = secondary ? false : digMode;
+      if (markDig(state, p.x, p.y, on)) stroke?.steps.push({ ...p, did: 'mark', on });
       return;
     }
     if (isTrapTool(tool)) {
-      if (firstClick) planTrap(state, p.x, p.y, tool);
+      if (!firstClick) return;
+      const was = trapAt(state, p.x, p.y)?.kind ?? tool;
+      const how = planTrap(state, p.x, p.y, tool);
+      if (how === 'planned' || how === 'cancelled') stroke?.steps.push({ ...p, did: 'engine', engine: was, how });
       return;
     }
     if (isDoor(tool)) {
@@ -606,32 +667,98 @@ function main(): void {
         if (gold !== null) say(`The door is taken down for ${gold} gold.`);
         return;
       }
+      const was = doorAt(state, p.x, p.y)?.kind ?? tool;
       const how = planDoor(state, p.x, p.y, tool);
+      if (how === 'planned' || how === 'cancelled') stroke?.steps.push({ ...p, did: 'door', door: was, how });
       say(DOOR_SAYS[how], how === 'poor' || how === 'blocked' || how === 'gap' ? p : null);
       return;
     }
     const room = TOOL_ROOM[tool];
     if (tool === 'cauldron' && !firstClick) return;
-    if (secondary) {
-      if (t === room) paintRoom(state, p.x, p.y, room);
-    } else if (t === Tile.Floor || (firstClick && t === room)) paintRoom(state, p.x, p.y, room);
+    if (secondary ? t !== room : t !== Tile.Floor && !(firstClick && t === room)) return;
+    const how = paintRoom(state, p.x, p.y, room);
+    if (how === 'built' || how === 'sold') stroke?.steps.push({ ...p, did: 'room', room, how });
   };
 
+  /** The last stroke that did anything, or one just begun. */
+  let stroke: Stroke | null = null;
+  const beginStroke = (): void => {
+    stroke = { at: state.time, steps: [] };
+  };
+  const takeBack = (): void => {
+    if (!started || editing || overlay.mode === 'confirm') return;
+    const n = undo(state, stroke);
+    stroke = null;
+    say(n > 0 ? `Taken back: ${n} ${n === 1 ? 'tile' : 'tiles'}.` : 'There is nothing to take back.');
+  };
   const beginPaint = (p: Vec, secondary: boolean): void => {
     painting = true;
+    beginStroke();
     if (toolbar.active === 'dig' && !secondary) {
       digMode = isRock(tileAt(state.grid, p.x, p.y)) ? !isMarked(state.grid, p.x, p.y) : true;
     }
     applyTool(toolbar.active, p, secondary, true);
   };
 
+  // Two fingers move the board and pinch it. Whatever the first had begun is not what was meant.
+  const fingers = new Map<number, Vec>();
+  /** Where the two were when they came down; null when there are not two. */
+  let pinch: { mid: Vec; apart: number } | null = null;
+  /** There have been two: what is left of them does nothing until they are all up. */
+  let gesturing = false;
+  const spread = (): { mid: Vec; apart: number } => {
+    const [a, b] = [...fingers.values()] as [Vec, Vec];
+    const frame = boardWrap.getBoundingClientRect();
+    return { mid: { x: (a.x + b.x) / 2 - frame.left, y: (a.y + b.y) / 2 - frame.top }, apart: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  boardWrap.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'touch' || !compact()) return;
+    if (ev.isPrimary) {
+      fingers.clear();
+      gesturing = false;
+    }
+    fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (fingers.size !== 2) return;
+    if (painting && stroke && performance.now() - pressedAt < SECOND_FINGER_MS) undo(state, stroke);
+    endPress();
+    tooltip.hide();
+    gesturing = true;
+    pinch = spread();
+    camera.hold();
+  }, true);
+  boardWrap.addEventListener('pointermove', (ev) => {
+    if (!fingers.has(ev.pointerId)) return;
+    fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!gesturing) return;
+    ev.stopPropagation();
+    if (!pinch) return;
+    const now = spread();
+    camera.gesture({ x: now.mid.x - pinch.mid.x, y: now.mid.y - pinch.mid.y }, now.apart / pinch.apart, now.mid);
+  }, true);
+  const lifted = (ev: PointerEvent): void => {
+    if (!fingers.delete(ev.pointerId)) return;
+    pinch = null;
+    if (gesturing) ev.stopPropagation();
+  };
+  boardWrap.addEventListener('pointerup', lifted, true);
+  boardWrap.addEventListener('pointercancel', lifted, true);
+  boardWrap.addEventListener('wheel', (ev) => {
+    if (!compact()) return;
+    ev.preventDefault();
+    const frame = boardWrap.getBoundingClientRect();
+    camera.step(ev.deltaY < 0 ? 1 : -1, { x: ev.clientX - frame.left, y: ev.clientY - frame.top });
+  }, { passive: false });
+
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  // A stroke is not a scroll. If the browser takes it for one, it swallows the next tap, which may well be on Undo.
+  canvas.addEventListener('touchmove', (ev) => ev.preventDefault(), { passive: false });
   canvas.addEventListener('pointerdown', (ev) => {
     if ((ev.button !== 0 && ev.button !== 2) || !ev.isPrimary) return;
     const { bx, by } = boardPoint(ev);
     const p = tileAtPoint(bx, by);
     if (!inBounds(state.grid, p.x, p.y)) return;
     canvas.setPointerCapture(ev.pointerId);
+    pressedAt = performance.now();
     cursor = p; // the keyboard takes over from where the pointer was
     byKeys = false;
     followId = null;
@@ -673,7 +800,7 @@ function main(): void {
     followId = null;
     if (notice) {
       // Leave it up for its moment.
-    } else if (hover && !painting) tooltip.show(tipText(hover, entityAt(state, bx, by)), cx, cy);
+    } else if (hover && !painting) tooltip.show(tipText(hover, entityAt(state, bx, by)), canvas.offsetLeft + cx, canvas.offsetTop + cy);
     else tooltip.hide();
     if (!press) return;
     if (!press.dragging && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > DRAG_PX) {
@@ -703,7 +830,7 @@ function main(): void {
     if (press?.creature && !press.dragging) {
       const e = press.creature;
       if (toolbar.active === 'hand') useHand(press.tile, state.entities.includes(e) ? e : null, false);
-      else manual.open(e.kind);
+      else readAbout(e.kind);
     } else if (press?.carrying) {
       const { bx, by } = boardPoint(ev);
       useHand(tileAtPoint(bx, by), null, false);
@@ -742,6 +869,7 @@ function main(): void {
     if (!cursor || editing) return;
     hover = cursor;
     if (aloud) notice = null;
+    if (aloud && compact()) camera.see(cursor);
     const text = tipText(cursor, cursorCreature());
     tipAt(notice?.text ?? text, cursor);
     if (aloud) boardVoice.textContent = `${text}. Column ${cursor.x + 1}, row ${cursor.y + 1}.`;
@@ -752,7 +880,7 @@ function main(): void {
     const found = editing || secondary ? null : cursorCreature();
     const tool = toolbar.active;
     if (!editing && tool === 'dig' && found && !isRock(tileAt(state.grid, cursor.x, cursor.y))) {
-      manual.open(found.kind);
+      readAbout(found.kind);
       followId = null;
       boardVoice.textContent = `The manual is open at the ${BESTIARY[found.kind].name}.`;
       return;
@@ -768,6 +896,7 @@ function main(): void {
       return;
     }
     if (tool === 'dig' && !secondary) digMode = isRock(tileAt(state.grid, cursor.x, cursor.y)) ? !isMarked(state.grid, cursor.x, cursor.y) : true;
+    beginStroke();
     applyTool(tool, cursor, secondary, true);
     showCursor(true);
   };
@@ -836,8 +965,13 @@ function main(): void {
       setPaused(!paused);
       return;
     }
+    if (key === 'z') {
+      takeBack();
+      return;
+    }
     if (key === 'escape') {
-      if (overlay.mode === 'confirm') dismissRestart();
+      if (reading) showManual(false);
+      else if (overlay.mode === 'confirm') dismissRestart();
       else if (paused) setPaused(false);
       else if (isWord(toolbar.active)) toolbar.setActive(toolBefore);
       return;
@@ -911,6 +1045,7 @@ function main(): void {
       editorPanel.load(generateSandbox(Math.floor(Math.random() * 100000)), false);
       editorPanel.root.classList.remove('hidden');
       toolbar.root.classList.add('hidden');
+      sizeBoard();
     }
     started = true;
     last = performance.now();
@@ -943,7 +1078,7 @@ function main(): void {
       return;
     }
     // The restart dialog holds the hall as a pause does.
-    const holding = paused || !started || still !== null || overlay.mode === 'confirm';
+    const holding = paused || reading || !started || still !== null || overlay.mode === 'confirm';
     const alpha = holding ? Math.min(1, clock.acc / TICK) : advance(state, clock, elapsed, speed);
     profiler.mark('sim', performance.now() - f0);
     const events = takeEvents(state);
@@ -973,11 +1108,23 @@ function main(): void {
     const u0 = performance.now();
     hud.update(state, paused, speed);
     toolbar.update(state);
+    toolbar.setUndo(canUndo(state, stroke));
+    const waiting = emissary(state) !== undefined || state.prisoners.some((p) => !p.plan);
+    if (manualButton.classList.contains('is-wanted') !== waiting) {
+      manualButton.classList.toggle('is-wanted', waiting);
+      manualButton.textContent = waiting ? 'Manual!' : 'Manual';
+      if (waiting) manualButton.setAttribute('aria-label', 'Manual: somebody is waiting for your word');
+      else manualButton.removeAttribute('aria-label');
+    }
     log.update(state);
     tasksMenu.update(state);
     const advice = started ? adviceFor(state) : null;
     if (lesson && advice?.key !== 'novault') {
-      if (pointedOut?.key !== lesson.key) pointedOut = { key: lesson.key, where: whereabouts(lesson) };
+      if (pointedOut?.key !== lesson.key) {
+        pointedOut = { key: lesson.key, where: whereabouts(lesson) };
+        const at = lesson.at.at(-1);
+        if (at && compact()) camera.see(at);
+      }
       adviceBar.say(lesson.text, { where: pointedOut.where, low: lesson.at.some((p) => p.y < 4), skip: true });
     } else adviceBar.say(advice?.text ?? null, { skip: lesson !== null });
     toolbar.setWanted(lesson ? LESSON_TOOL[lesson.key] ?? null : null);
@@ -1028,6 +1175,8 @@ function main(): void {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  // Keep the game for when there is no network. Nothing is lost if the browser will not.
+  if (import.meta.env.PROD && 'serviceWorker' in navigator && still === null) void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
   void loadSpriteSheet(import.meta.env.BASE_URL);
 }
 

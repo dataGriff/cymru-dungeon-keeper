@@ -65,6 +65,13 @@ tasks:
     sources: [art/figures.json, scripts/build-sprites.mjs]
     generates: [public/sprites.png, public/sprites.json]
 
+  icons:
+    desc: Render the Heart as the home-screen icons (public/icon-*.png)
+    cmds:
+      - npm run icons
+    sources: [art/pixels.json, scripts/build-icons.mjs]
+    generates: [public/icon-192.png, public/icon-512.png]
+
   box:
     desc: Render the box front, back, spine, 3D mock (docs/box) and public/box-front.svg
     cmds:

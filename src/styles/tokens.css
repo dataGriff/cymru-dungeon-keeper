@@ -1,6 +1,6 @@
 /* Generated from src/design/tokens.ts, themes.ts and fonts.ts by `task tokens`. Do not edit by hand. */
 
-@layer tokens, base, layout, components, screens, utilities;
+@layer tokens, base, layout, components, screens, compact, utilities;
 
 @font-face {
   font-family: 'Metamorphous';

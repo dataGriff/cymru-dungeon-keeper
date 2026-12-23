@@ -630,6 +630,12 @@
     list-style: none;
     border: 1px solid var(--line-strong);
   }
+  /* These are for a small screen (compact.css). */
+  .board-zoom,
+  .manual-button,
+  .manual-close {
+    display: none;
+  }
   .overlay-buttons {
     display: flex;
     flex-wrap: wrap;

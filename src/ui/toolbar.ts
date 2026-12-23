@@ -122,6 +122,7 @@ export interface ToolbarHandlers {
   onPause(): void;
   onSpeed(speed: number): void;
   onRestart(): void;
+  onUndo(): void;
 }
 
 export interface Toolbar {
@@ -131,6 +132,8 @@ export interface Toolbar {
   /** Point at a tool, or at none. */
   setWanted(tool: Tool | null): void;
   setSound(on: boolean): void;
+  /** Whether there is a stroke to take back. */
+  setUndo(can: boolean): void;
   setPaused(paused: boolean): void;
   setSpeed(speed: number): void;
   /** Grey out what the purse or the awen cannot pay for, count down resting words, and show only the words this level allows. */
@@ -194,6 +197,11 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   restart.setAttribute('aria-label', 'Restart, key R');
   restart.setAttribute('aria-keyshortcuts', 'R');
   restart.addEventListener('click', h.onRestart);
+  const undo = el('button', { className: 'btn btn--square', title: 'Take back the last stroke (Z)' }, [iconCanvas('undo', 2)]);
+  undo.setAttribute('aria-label', 'Undo the last stroke, key Z');
+  undo.setAttribute('aria-keyshortcuts', 'Z');
+  undo.disabled = true;
+  undo.addEventListener('click', h.onUndo);
   const soundIcon = iconCanvas('horn', 2);
   const soundLabel = el('span', { className: 'tool-label', text: 'Off' });
   const sound = el('button', { className: 'btn btn--tool', title: 'Sound: three drones and a dripping roof.' }, [soundIcon, soundLabel]);
@@ -201,6 +209,7 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   sound.setAttribute('aria-label', 'Sound: off');
   sound.addEventListener('click', h.onSound);
   // Beside the Steward's own tools: on screen on a phone, and clear of the Mixer when that is open.
+  root.children[0]!.querySelector('.tool-group-row')!.append(undo);
   root.children[0]!.after(group('Time', [pause, ...speedButtons, restart]), group('Sound', [sound]));
   const bar: Toolbar = {
     root,
@@ -220,6 +229,9 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
       sound.classList.toggle('active', on);
       sound.setAttribute('aria-pressed', String(on));
       sound.setAttribute('aria-label', `Sound: ${on ? 'on' : 'off'}`);
+    },
+    setUndo(can) {
+      if (undo.disabled === can) undo.disabled = !can;
     },
     setPaused(paused) {
       setIcon(pauseIcon, paused ? 'play' : 'pause', 2);

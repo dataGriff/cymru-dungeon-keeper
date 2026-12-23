@@ -94,11 +94,11 @@ test('it can be passed by, does not come back, and can be asked for again', asyn
 
 test.describe('on a phone', () => {
   test.use(PHONE);
-  test('with a finger: the words are under the board and not over it', async ({ page, context }) => {
+  test('with a finger: the words are above the board and not over it', async ({ page, context }) => {
     await begin(page);
-    const board = (await page.locator('canvas.board').boundingBox())!;
+    const board = (await page.locator('.board-wrap').boundingBox())!;
     const words = (await page.locator('.notice').boundingBox())!;
-    expect(words.y).toBeGreaterThanOrEqual(board.y + board.height);
+    expect(words.y + words.height).toBeLessThanOrEqual(board.y);
     expect(words.x + words.width).toBeLessThanOrEqual(412);
     const f = await finger(page, context);
     for (const p of way(await place(page))) {

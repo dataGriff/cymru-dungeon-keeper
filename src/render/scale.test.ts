@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crispSize, fitBoard, fixedBoard } from './scale';
+import { FINGER, crispSize, fitBoard, fixedBoard, panWithin, zoomsFor } from './scale';
 
 const BOARD = 672; // 24 tiles of 28 canvas pixels: 336 art pixels
 
@@ -37,5 +37,26 @@ describe('pixel-perfect board sizing', () => {
   it('sizes icons and portraits on whole device pixels', () => {
     expect(crispSize(112, 7, 112, 1)).toBe(112);
     expect(whole((crispSize(24, 2, 24, 1.5) * 1.5) / 12)).toBe(true);
+  });
+});
+
+describe('the board through a window', () => {
+  const H = 448; // 16 tiles
+  it('has a zoom with tiles a finger can hit, on every phone, and the whole hall in the other', () => {
+    for (const dpr of [1, 1.5, 2, 2.625, 3]) {
+      for (const [w, h] of [[352, 260], [404, 500], [540, 290], [812, 900]] as const) {
+        const z = zoomsFor(BOARD, H, w, h, dpr);
+        expect((z.close * 14) / dpr, `${w}x${h} @${dpr}`).toBeGreaterThanOrEqual(FINGER);
+        expect(z.fit).toBeLessThanOrEqual(z.close);
+        expect(z.close).toBeLessThanOrEqual(z.most);
+        if (z.fit > 1) expect([(z.fit * 336) / dpr <= w, (z.fit * 224) / dpr <= h]).toEqual([true, true]);
+      }
+    }
+  });
+  it('is never moved off the window, and always sits on a whole device pixel', () => {
+    expect(panWithin(40, 800, 400, 2)).toBe(0);
+    expect(panWithin(-900, 800, 400, 2)).toBe(-400);
+    expect(panWithin(-10, 200, 400, 2)).toBe(100);
+    expect(whole(panWithin(-33.3, 800, 400, 2.625) * 2.625)).toBe(true);
   });
 });
