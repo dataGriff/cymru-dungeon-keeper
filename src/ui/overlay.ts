@@ -1,24 +1,13 @@
-import type { Status } from '../sim/game';
+import type { Report } from '../sim/book';
 import { el } from './dom';
-
-const TEXT: Record<Exclude<Status, 'playing'>, { title: string; body: string }> = {
-  won: {
-    title: 'The hall stands.',
-    body: 'The third wave is bones on the stair and the Heart still beats. When Arawn rides home he will find the fires lit, the hounds fed, and a steward who has learned not to count the Treasury.',
-  },
-  lost: {
-    title: 'The Heart is struck.',
-    body: 'Steel found the Heart and the long winter above ends. Below, the torches gutter one by one. The mortals will tell this as a brave tale. The manual records it as a lesson in corridors.',
-  },
-};
 
 export type OverlayMode = 'hidden' | 'won' | 'lost' | 'paused' | 'confirm';
 
 export interface Overlay {
   root: HTMLElement;
   mode: OverlayMode;
-  /** `next` is the label of a second button (e.g. the next level), if any. */
-  show(status: Status, next?: { label: string; onNext: () => void }): void;
+  /** How it ended. `next` is the label of a second button (e.g. the next level), if any. */
+  show(status: 'won' | 'lost', report: Report, next?: { label: string; onNext: () => void }): void;
   pause(): void;
   confirmRestart(): void;
   /** Say that the hall could not be saved, and let a second press leave anyway. */
@@ -28,6 +17,32 @@ export interface Overlay {
 
 const TO_TITLE = 'Back to the title';
 
+/** The verdict or the blame, the figures, and the names. */
+function accountOf(r: Report): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  if (r.verdict) {
+    out.push(
+      el('ul', { className: 'account-noticed' }, r.verdict.noticed.map((text) => el('li', { text }))),
+      el('p', { className: 'overlay-body', text: r.verdict.text }),
+      el('p', { className: 'account-rank', text: r.verdict.rank }),
+    );
+  }
+  if (r.blame) {
+    out.push(
+      el('p', { className: 'account-blame' }, [el('strong', { text: 'What went wrong. ' }), r.blame.why]),
+      el('p', { className: 'account-blame' }, [el('strong', { text: 'Something to try. ' }), r.blame.try]),
+    );
+  }
+  out.push(el('dl', { className: 'account-figures' }, r.lines.flatMap(({ what, is }) => [el('dt', { text: what }), el('dd', { text: is })])));
+  if (r.gone.length > 0) {
+    const names = el('ul', { className: 'account-gone' }, r.gone.map((text) => el('li', { text })));
+    names.setAttribute('aria-label', 'Creatures lost');
+    names.tabIndex = 0; // a long list scrolls inside itself, by keyboard too
+    out.push(names);
+  }
+  return out;
+}
+
 export function createOverlay(handlers: { onRestart: () => void; onResume: () => void; onTitle: () => void }): Overlay {
   const title = el('h2', { className: 'overlay-title' });
   const body = el('p', { className: 'overlay-body' });
@@ -35,28 +50,33 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
   const secondary = el('button', { className: 'btn btn--ghost' });
   const toTitle = el('button', { className: 'btn btn--ghost', text: TO_TITLE });
   toTitle.addEventListener('click', handlers.onTitle);
+  const account = el('div', { className: 'overlay-account hidden' });
   const buttons = el('div', { className: 'overlay-buttons' }, [primary, secondary, toTitle]);
-  const card = el('div', { className: 'overlay-card' }, [title, body, buttons]);
+  const card = el('div', { className: 'overlay-card' }, [title, body, account, buttons]);
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'overlay-title');
   title.id = 'overlay-title';
   const root = el('div', { className: 'overlay hidden' }, [card]);
 
+  const noAccount = (): void => {
+    account.classList.add('hidden');
+    root.classList.remove('overlay--end');
+  };
+
   const overlay: Overlay = {
     root,
     mode: 'hidden',
-    show(status, next) {
-      if (status === 'playing') {
-        overlay.hide();
-        return;
-      }
+    show(status, report, next) {
       overlay.mode = status;
       toTitle.textContent = TO_TITLE;
       toTitle.title = '';
       root.classList.remove('overlay-pause');
-      title.textContent = TEXT[status].title;
-      body.textContent = TEXT[status].body;
+      title.textContent = report.title;
+      body.textContent = report.text;
+      account.replaceChildren(...accountOf(report));
+      account.classList.remove('hidden');
+      root.classList.add('overlay--end');
       toTitle.classList.remove('hidden');
       if (next) {
         primary.textContent = next.label;
@@ -64,6 +84,14 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
         secondary.textContent = 'Play this hall again';
         secondary.onclick = handlers.onRestart;
         secondary.classList.remove('hidden');
+      } else if (report.verdict) {
+        // The end of the campaign: nothing follows but the title.
+        primary.textContent = TO_TITLE;
+        primary.onclick = handlers.onTitle;
+        secondary.textContent = 'Play this hall again';
+        secondary.onclick = handlers.onRestart;
+        secondary.classList.remove('hidden');
+        toTitle.classList.add('hidden');
       } else {
         primary.textContent = 'Take up the keys again';
         primary.onclick = handlers.onRestart;
@@ -71,10 +99,12 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
       }
       root.classList.toggle('overlay-lost', status === 'lost');
       root.classList.remove('hidden');
-      primary.focus();
+      primary.focus({ preventScroll: true }); // the account is read from the top
+      root.scrollTop = 0;
     },
     pause() {
       overlay.mode = 'paused';
+      noAccount();
       title.textContent = 'The hall holds its breath.';
       body.textContent = 'Nothing moves below while the steward thinks, but marks and rooms may still be laid. The torches, being torches, carry on.';
       primary.textContent = 'Resume (Space)';
@@ -89,6 +119,7 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
     },
     confirmRestart() {
       overlay.mode = 'confirm';
+      noAccount();
       root.classList.remove('overlay-pause');
       title.textContent = 'Give up the keys?';
       body.textContent = 'The hall as it stands will be forgotten and the stair will be quiet again. The manual does not record attempts.';

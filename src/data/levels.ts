@@ -6,6 +6,7 @@
  *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor   C Cells   K Cauldron
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
+import { type Ending, PLAIN } from './endings.ts';
 import type { RoomKey } from './rooms';
 import type { BeastKind, HeroKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
@@ -40,6 +41,8 @@ export interface Level {
   /** Who else is in every wave but the first in a bad year (see years.ts). */
   worse?: readonly HeroKind[];
   win: WinCondition;
+  /** What is said at the end. A hall without its own gets the plain words in endings.ts. */
+  ending?: { won: Ending; lost: Ending };
 }
 
 export const LEGEND = {
@@ -123,6 +126,16 @@ export const THE_CAIRN: Level = {
   words: ['mend'],
   schedule: CAIRN,
   win: { kind: 'waves' },
+  ending: {
+    won: {
+      title: 'The hall stands.',
+      text: 'The third wave has broken on the hounds and the stair is quiet. It was a small war in a small hall, and both are still yours. When Arawn sends to ask, say that the fires are lit.',
+    },
+    lost: {
+      title: 'The Heart is struck.',
+      text: 'It was a small hall under a small hill, and a few farmers and a knight have put it out. The manual has known better stewards do worse on their first night, and has the goodness not to say who.',
+    },
+  },
 };
 
 export const THE_SEAM: Level = {
@@ -165,6 +178,16 @@ export const THE_SEAM: Level = {
     ],
   },
   win: { kind: 'waves' },
+  ending: {
+    won: {
+      title: 'Every coin counted.',
+      text: 'The last of them is gone, and what is in the vault is yours, less what the Pwca counted for itself. The old Coblynau said there was nothing left here worth digging. Somebody should tell them.',
+    },
+    lost: {
+      title: 'The lamps go out.',
+      text: 'There was never much gold in this rock, and now there is nobody to dig it. The mortals had expected more, and have said so to each other all the way up the stair.',
+    },
+  },
 };
 
 export const THE_POOL: Level = {
@@ -212,6 +235,16 @@ export const THE_POOL: Level = {
     ],
   },
   win: { kind: 'waves' },
+  ending: {
+    won: {
+      title: 'The water is still.',
+      text: 'The lord of the cantref came about the noise, and there is no more noise. Whatever is at the bottom of the deeper pool has asked that it be kept that way.',
+    },
+    lost: {
+      title: 'The water keeps it.',
+      text: 'Steel found the Heart, and the pools have come up over the floor to cover what is left. The Afanc is composing something about it, and it does not come out of it badly.',
+    },
+  },
 };
 
 export const THE_FAIR_COURT: Level = {
@@ -259,6 +292,16 @@ export const THE_FAIR_COURT: Level = {
     ],
   },
   win: { kind: 'waves' },
+  ending: {
+    won: {
+      title: 'The terms are met.',
+      text: 'The box and the harp have both stopped, and the cantref is out of lords for this year. The Fair Folk thought it very well done, and will say so for ever, which is the difficulty with them.',
+    },
+    lost: {
+      title: 'The Court rises.',
+      text: 'The Heart went out in the middle of a verse. The Fair Folk had left some time before, as they do, and taken the good weather with them.',
+    },
+  },
 };
 
 export const THE_HUNT_RETURNS: Level = {
@@ -305,6 +348,16 @@ export const THE_HUNT_RETURNS: Level = {
     ],
   },
   win: { kind: 'hunt', at: 285 },
+  ending: {
+    won: {
+      title: 'Arawn is home.',
+      text: 'The horns stop. The last of the mortals is somewhere up the stair with the hounds behind him, and Arawn, lord of Annwn, comes down with the frost still on him and looks round his hall.',
+    },
+    lost: {
+      title: 'He came home to this.',
+      text: 'The horns were already on the road when the Heart went out. Arawn stood at the Gate for a while, and then took the hounds round by another hill.',
+    },
+  },
 };
 
 export const CAMPAIGN: readonly Level[] = [THE_CAIRN, THE_SEAM, THE_POOL, THE_FAIR_COURT, THE_HUNT_RETURNS];
@@ -322,7 +375,7 @@ export function campaignIndexOf(level: Level): number | null {
 }
 
 /** A siege on the Pool map, for free play. */
-export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER };
+export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER, ending: PLAIN };
 
 /** The waves a sandbox keeps throwing: the classic shape, growing, forever. */
 export function endlessSchedule(waves = 12): WaveSchedule {

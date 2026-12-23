@@ -1,5 +1,6 @@
 /** The Pair Dadeni: the hall's dead are carried to it, and come back without their voices. */
 import { CAULDRON } from '../data/cauldron';
+import { strikeOut } from './book';
 import { type Entity, distBetween, fullName, isCreature, isThreat } from './entities';
 import { type GameState, addLog, doorAt, emit, trapAt } from './game';
 import { Tile, type Vec, inBounds, tileAt, tilesOf } from './grid';
@@ -74,6 +75,7 @@ function rise(s: GameState, who: Entity, p: Vec): void {
     task: 'idle', timer: 0, path: [], pathGoal: null, target: null, targetId: null,
   } satisfies Partial<Entity>);
   s.entities.push(who);
+  strikeOut(s, who);
   emit(s, { kind: 'whole', x: p.x, y: p.y });
   addLog(s, `${fullName(who)} climbs out of the Cauldron as good as ever, and says nothing about it.`);
 }

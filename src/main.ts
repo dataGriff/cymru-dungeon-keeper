@@ -8,6 +8,7 @@ import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entit
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
+import { reportOn } from './sim/book';
 import { adviceFor } from './sim/advice';
 import { callWave } from './sim/calling';
 import { type Veteran, veteransOf } from './sim/veterans';
@@ -976,7 +977,7 @@ function main(): void {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         setVeteransFor(nextIndex, veteransOf(state));
-        overlay.show('won', {
+        overlay.show('won', reportOn(state)!, {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
@@ -985,7 +986,8 @@ function main(): void {
         });
       } else {
         if (state.status === 'won' && campaignIndex !== null) setCampaignProgress(campaignIndex);
-        overlay.show(state.status);
+        const report = reportOn(state);
+        if (state.status !== 'playing' && report) overlay.show(state.status, report);
       }
     }
     requestAnimationFrame(frame);
