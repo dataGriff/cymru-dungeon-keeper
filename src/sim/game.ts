@@ -12,6 +12,7 @@ import {
 } from '../data/bestiary';
 import { type Level, THE_CAIRN } from '../data/levels';
 import { AWEN, type WordKind } from '../data/steward';
+import { TRAIT } from '../data/veterans';
 import type { WaveSchedule } from '../data/waves';
 import {
   GOLD_SEAM_PAYOUT,
@@ -24,7 +25,7 @@ import {
   UNPAID_TOLERANCE,
   sellPrice,
 } from './economy';
-import { type Boulder, type Dark, type Drop, type Entity, type Horn, type Trap, isCreature, isFair, isHero, spawnEntity } from './entities';
+import { type Boulder, type Dark, type Drop, type Entity, type Horn, type Trap, fullName, hasTrait, isCreature, isFair, isHero, spawnEntity } from './entities';
 import {
   GATE_POS,
   type Grid,
@@ -49,6 +50,7 @@ import {
   tilesOf,
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
+import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
 import { WAVE_STAGGER } from './waves';
 
 export type Status = 'playing' | 'won' | 'lost';
@@ -91,7 +93,7 @@ export type SimEvent =
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
-  | { kind: 'lift' | 'drop' | 'horn'; x: number; y: number }
+  | { kind: 'lift' | 'drop' | 'horn' | 'rank'; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
 
 export interface MapChange {
@@ -168,6 +170,8 @@ export interface GameState {
   corpses: { kind: BeastKind; x: number; y: number; facing: -1 | 1; t: number }[];
   /** Events since the consumer last drained them (see takeEvents). */
   events: SimEvent[];
+  /** Who followed the steward down from the last level; they come again if the hall is started over. */
+  brought: Veteran[];
   /** The seed this hall was dug with. */
   seed: number;
   /** The Hunt has returned: the hounds are Arawn's and the mortals are prey. */
@@ -182,9 +186,10 @@ export const finalWave = (s: GameState): number => s.schedule.waves.length;
 
 /**
  * A new hall. The default level is the Cairn; a schedule may be passed on
- * its own for tests. Pages carry bestiary unlocks across games.
+ * its own for tests. Pages carry bestiary unlocks across games, and
+ * `brought` are the creatures that come along from the last level.
  */
-export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshPages(), levelOrSchedule: Level | WaveSchedule = THE_CAIRN): GameState {
+export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshPages(), levelOrSchedule: Level | WaveSchedule = THE_CAIRN, brought: readonly Veteran[] = []): GameState {
   const level: Level = 'rows' in levelOrSchedule ? levelOrSchedule : { ...THE_CAIRN, schedule: levelOrSchedule };
   const schedule = level.schedule;
   const rng = mulberry32(seed);
@@ -196,6 +201,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     schedule,
     rng,
     seed,
+    brought: [...brought],
     hunt: false,
     time: 0,
     gold: level.startGold,
@@ -242,6 +248,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     .map((x) => x.p);
   for (let i = 0; i < 3; i++) spawn(s, 'coblyn', spots[Math.min(spots.length - 1, i * 2)] ?? heart);
   addLog(s, 'Arawn rides with the Hunt. The hall is yours to keep until he returns.');
+  welcome(s, brought, [spots[Math.min(spots.length - 1, 1)] ?? heart, spots[Math.min(spots.length - 1, 3)] ?? heart]);
   return s;
 }
 
@@ -257,6 +264,7 @@ export function addLog(s: GameState, text: string): void {
 
 export function spawn(s: GameState, kind: BeastKind, at: Vec): Entity {
   const e = spawnEntity(s.nextId++, kind, at);
+  e.name = nameFor(s, kind, e.id);
   s.entities.push(e);
   if (s.pages[kind] === 'unseen') {
     s.pages[kind] = 'seen';
@@ -448,7 +456,7 @@ export const hasRoom = (t: Tile): t is RoomTile => isRoom(t);
 
 export function damage(s: GameState, target: Entity, amount: number): void {
   // The Gwyllgi holds the road: half damage while it stands in a corridor.
-  if (target.kind === 'gwyllgi' && isCorridor(s.grid, Math.round(target.x), Math.round(target.y))) amount *= 0.5;
+  if (target.kind === 'gwyllgi' && isCorridor(s.grid, Math.round(target.x), Math.round(target.y))) amount *= hasTrait(target) ? TRAIT.gwyllgi : 0.5;
   target.hp -= amount;
   target.flash = 0.25;
   emit(s, { kind: 'hit', x: target.x, y: target.y });
@@ -479,7 +487,7 @@ export function damage(s: GameState, target: Entity, amount: number): void {
     }
   } else {
     dropGold(s, at, target.carrying);
-    addLog(s, `The hall is quieter. A ${BESTIARY[target.kind].name} has been slain.`);
+    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.`);
   }
 }
 
@@ -589,7 +597,7 @@ function tickArrivals(s: GameState, dt: number): void {
   const e = spawn(s, kind, portalOf(s));
   if (kind === 'teg') e.stay = TEG_STAY;
   emit(s, { kind: 'arrive', beast: kind });
-  addLog(s, ARRIVAL_LOG[kind]);
+  addLog(s, ARRIVAL_LOG[kind] + (e.name ? ` It answers to ${e.name}.` : ''));
 }
 
 // ---------- wages ----------
@@ -614,7 +622,7 @@ export function payWages(s: GameState): void {
     e.unpaid += 1;
     if (e.unpaid >= UNPAID_TOLERANCE) {
       removeEntity(s, e);
-      addLog(s, `Twice unpaid, the ${BESTIARY[e.kind].name} has gone to find a hall that keeps its word.`);
+      addLog(s, `Twice unpaid, ${fullName(e)} has gone to find a hall that keeps its word.`);
     }
   }
   if (paid === 0 && owed === 0) return;
@@ -693,6 +701,7 @@ function checkWaveCleared(s: GameState): void {
   if (!s.waveActive || s.pendingHeroes.length > 0 || heroCount(s) > 0) return;
   s.waveActive = false;
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
+  learnFromWave(s);
   if (s.wave < finalWave(s)) addLog(s, 'The stair is quiet again. The hall counts its wounds and its gold.');
   if (s.horn) addLog(s, 'The horn is still sounding, and still wants paying.');
 }

@@ -20,7 +20,7 @@ async function stage(page: Page, who: [Ent['kind'], number, number, Partial<Ent>
   await open(page);
   const d = await hall(page);
   const like = d.state.entities[0] as Ent;
-  d.state.entities = who.map(([kind, x, y, more], i) => ({ ...like, id: 900 + i, kind, x, y, px: x, py: y, hp: 30, maxHp: 34, task: 'idle', path: [], target: null, targetId: null, dazed: 1e6, ...more }));
+  d.state.entities = who.map(([kind, x, y, more], i) => ({ ...like, id: 900 + i, kind, x, y, px: x, py: y, name: '', hp: 30, maxHp: 34, task: 'idle', path: [], target: null, targetId: null, dazed: 1e6, ...more }));
   d.state.nextId = 950;
   d.state.nextWaveAt = 1e6;
   edit(d.state);
@@ -166,16 +166,16 @@ test.describe('touch', () => {
 });
 
 test('keyboard only: find a creature, lift it, set it down, plant the horn, mend', async ({ page }) => {
-  await stage(page, [['cwn', 2, 10, { hp: 10 }], ['knight', 1, 7]], (s) => (s.awen = 100));
+  await stage(page, [['cwn', 2, 10, { hp: 10, name: 'Drudwyn' }], ['knight', 1, 7]], (s) => (s.awen = 100));
   await page.keyboard.press('g');
   await page.keyboard.press('c');
   await expect(page.locator('canvas.board')).toBeFocused();
-  await expect(voice(page)).toHaveText('Cŵn Annwn · 10/34 · dazed. Column 3, row 11.');
+  await expect(voice(page)).toHaveText('Drudwyn the Cŵn Annwn · Newcome · 10/34 · dazed. Column 3, row 11.');
   await page.keyboard.press('q');
   await page.keyboard.press('Enter');
   await expect(voice(page)).toHaveText('Iachâd. Mend spoken.');
   await page.keyboard.press('Enter');
-  await expect(voice(page)).toHaveText('Cŵn Annwn in hand.');
+  await expect(voice(page)).toHaveText('Drudwyn the Cŵn Annwn in hand.');
   await expect(page.locator('.manual-name')).toHaveText('Cŵn Annwn');
   // Beside the knight, then to the bottom-right corner of the chamber.
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowUp');
@@ -187,7 +187,7 @@ test('keyboard only: find a creature, lift it, set it down, plant the horn, mend
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
   await expect(voice(page)).toContainText('Column 6, row 11.');
   await page.keyboard.press('Backspace');
-  await expect(voice(page)).toHaveText('Cŵn Annwn set down.');
+  await expect(voice(page)).toHaveText('Drudwyn the Cŵn Annwn set down.');
   expect(await where(page, 'cwn')).toEqual([[5, 10]]);
   await page.keyboard.press('Backspace');
   await expect(voice(page)).toHaveText('Nothing in hand.');

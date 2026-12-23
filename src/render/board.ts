@@ -1,6 +1,6 @@
 import { BESTIARY } from '../data/bestiary';
 import { DARK, HORN } from '../data/steward';
-import type { Entity } from '../sim/entities';
+import { type Entity, isCreature, rankOf } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
 import { defiesHorn } from '../sim/horn';
 import { GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
@@ -70,6 +70,7 @@ function place(e: Entity, alpha: number): Placed {
 function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' {
   if (e.task === 'sleep') return 'sleep';
   if (e.task === 'eat') return 'eat';
+  if (e.task === 'spar') return e.timer % 1 > 0.6 ? 'attack' : 'idle';
   if ((e.task === 'chase' || e.task === 'strike') && e.cooldown > 0.55) return 'attack';
   return e.path.length > 0 ? 'walk' : 'idle';
 }
@@ -144,6 +145,18 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
       ctx.fillRect(x, y, Math.round(w * frac), 1);
     }
   }
+}
+
+/** Rank, as a row of pips at the feet: one for Blooded, four for an Old Hand. Counted, not coloured. */
+function drawPips(ctx: CanvasRenderingContext2D, p: Placed): void {
+  const n = isCreature(p.e) ? rankOf(p.e) : 0;
+  if (n === 0) return;
+  const w = (n * 3 + 1) * PX;
+  const x = Math.round(p.cx - w / 2);
+  ctx.fillStyle = B.ink;
+  ctx.fillRect(x, p.baseY - 2 * PX, w, 4 * PX);
+  ctx.fillStyle = B.bone;
+  for (let i = 0; i < n; i++) ctx.fillRect(x + (i * 3 + 1) * PX, p.baseY - PX, 2 * PX, 2 * PX);
 }
 
 function drawDrop(ctx: CanvasRenderingContext2D, x: number, y: number, gold: number): void {
@@ -259,7 +272,10 @@ export function drawBoard(
 
   const t3 = performance.now();
   for (const i of animated) drawEmissiveTile(ctx, g, i % g.w, Math.floor(i / g.w), t, reduced, s.heartHp);
-  for (const p of placed) drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e));
+  for (const p of placed) {
+    drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e));
+    drawPips(ctx, p);
+  }
   if (warded(s)) {
     // The emissary's ward: a cold ring on the Gate.
     const gx = (GATE_POS.x + 0.5) * TILE;
@@ -318,5 +334,3 @@ export function entityAt(s: GameState, px: number, py: number): Entity | null {
   }
   return best;
 }
-
-export const beastName = (e: Entity): string => BESTIARY[e.kind].name;

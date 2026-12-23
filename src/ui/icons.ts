@@ -13,6 +13,7 @@ export const ICON_NAMES = [
   'hatchery',
   'treasury',
   'pool',
+  'sparring',
   'pause',
   'play',
   'restart',

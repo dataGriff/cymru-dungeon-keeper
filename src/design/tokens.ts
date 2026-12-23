@@ -145,6 +145,15 @@ export const board = {
     caustic: '#2f7896',
     ripple: '#96d2e6',
   },
+  sparring: {
+    sand: ['#5e4c38', '#6a563e'],
+    raked: '#54432f',
+    chalk: '#b0a48c',
+    post: '#3a281c',
+    straw: ['#a8844a', '#7a5e36'],
+    edge: '#7a6248',
+    edgeDark: '#1e1612',
+  },
   portal: {
     pit: '#06040a',
     rim: '#120a1c',

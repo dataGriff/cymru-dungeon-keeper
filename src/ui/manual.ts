@@ -12,7 +12,9 @@ import {
   type TradeKind,
 } from '../data/bestiary';
 import { MANUAL_MEANS_FIRST_PAGE, MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
+import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
+import { type Entity, isCreature, rankOf } from '../sim/entities';
 import { crispSize } from '../render/scale';
 import { drawBeast, drawEngine } from '../render/sprites';
 import type { Pages } from '../sim/game';
@@ -26,6 +28,8 @@ export interface Manual {
   openEngine(kind: EngineKind): void;
   /** Turn to the hand, the horn or a word of power. */
   openMeans(kind: MeansKind): void;
+  /** Who is in the hall, for the names on their kind's page. */
+  setHall(entities: readonly Entity[]): void;
   /** Unlock state per page; re-renders the open page when it changes. */
   setPages(pages: Pages): void;
   /** Show (or hide) the emissary's trade card. */
@@ -90,6 +94,10 @@ export function createManual(h: ManualHandlers): Manual {
   const gloss = el('p', { className: 'manual-gloss' });
   const flavour = el('p', { className: 'manual-flavour' });
   const stats = el('dl', { className: 'manual-stats' });
+  /** Those of this kind in the hall, by name. It changes as they come and go, so it is not read out each time. */
+  const roll = el('p', { className: 'manual-roll hidden' });
+  roll.setAttribute('aria-live', 'off');
+  const trait = el('p', { className: 'manual-roll hidden' });
   const notesTitle = el('h3', { className: 'manual-notes-title', text: 'Field notes' });
   const notes = el('ul', { className: 'manual-notes' });
   const footnote = el('p', { className: 'manual-footnote', text: MANUAL_FOOTNOTE });
@@ -104,8 +112,10 @@ export function createManual(h: ManualHandlers): Manual {
     faded,
     flavour,
     stats,
+    roll,
     notesTitle,
     notes,
+    trait,
     notesFaded,
     footnote,
   ]);
@@ -128,6 +138,8 @@ export function createManual(h: ManualHandlers): Manual {
 
   /** An engine or a means: always legible, with its own table of figures. */
   const openPlain = (section: string, pageNo: number, entry: { name: string; gloss: string; flavour: string; notes: readonly string[] }, rows: readonly (readonly [string, string])[]): void => {
+    roll.classList.add('hidden');
+    trait.classList.add('hidden');
     header.textContent = `${section.toUpperCase()} · p. ${pageNo}`;
     sectionLabel.textContent = section;
     faded.classList.add('hidden');
@@ -209,6 +221,22 @@ export function createManual(h: ManualHandlers): Manual {
       stats.append(el('dt', { text: k }), el('dd', { text: v }));
     }
     notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
+    const learns = traitOf(kind);
+    trait.classList.toggle('hidden', state !== 'studied' || learns === null);
+    trait.replaceChildren(el('strong', { text: `${RANKS[TRAIT_RANK]?.name ?? ''}. ` }), learns ?? '');
+    callRoll();
+  };
+
+  let hall: readonly Entity[] = [];
+  let rollKey = '';
+  const callRoll = (): void => {
+    if (engine !== null || means !== null) return;
+    const here = hall.filter((e) => e.kind === current && e.name !== '').map((e) => (isCreature(e) ? `${e.name}, ${RANKS[rankOf(e)]?.name ?? ''}` : e.name));
+    const key = here.join(' · ');
+    roll.classList.toggle('hidden', key === '');
+    if (key === rollKey) return;
+    rollKey = key;
+    roll.replaceChildren(el('strong', { text: 'In the hall. ' }), key);
   };
 
   for (const kind of BESTIARY_ORDER) {
@@ -270,6 +298,10 @@ export function createManual(h: ManualHandlers): Manual {
       for (const [k, b] of tabButtons) b.classList.toggle('is-unseen', stateOf(k) === 'unseen');
       // A page unlocked elsewhere does not turn the steward away from the one being read.
       if (engine === null && means === null) open(current);
+    },
+    setHall(entities) {
+      hall = entities;
+      callRoll();
     },
     setEmissary(present, gold) {
       const key = `${present}:${gold}`;

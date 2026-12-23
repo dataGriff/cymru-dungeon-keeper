@@ -7,6 +7,7 @@ export const ROOM_COST: Record<RoomTile, number> = {
   [Tile.Hatchery]: roomCost('hatchery'),
   [Tile.Treasury]: roomCost('treasury'),
   [Tile.Pool]: roomCost('pool'),
+  [Tile.Sparring]: roomCost('sparring'),
 };
 
 export const GOLD_SEAM_PAYOUT = 25;

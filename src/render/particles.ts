@@ -98,6 +98,9 @@ export class Particles {
         case 'horn':
           this.burst(c(ev.x), c(ev.y) - 6, 14, { speed: 60, colors: B.fx.gold, life: 0.7, glow: true, drag: 0.9 });
           break;
+        case 'rank':
+          this.burst(c(ev.x), c(ev.y) - 8, 16, { speed: 40, up: 30, colors: B.fx.gold, life: 1, glow: true, drag: 0.93 });
+          break;
         case 'word':
           if (ev.word === 'fall') {
             this.burst(c(ev.x), c(ev.y), 22, { speed: 60, up: 10, colors: B.fx.chips, life: 0.8, size: 2, gravity: 220, drag: 0.92 });

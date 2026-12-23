@@ -3,7 +3,7 @@
  * may answer the portal, the wave schedule, and how the level is won.
  *
  * Map legend:  # rock   * gold seam   . floor   H Heart   P Portal   G Gate
- *              L Lair   F Hatchery    T Treasury   W Pool
+ *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
 import type { BeastKind } from './bestiary';
@@ -48,6 +48,7 @@ export const LEGEND = {
   F: 'hatchery',
   T: 'treasury',
   W: 'pool',
+  S: 'sparring',
 } as const;
 export type LegendChar = keyof typeof LEGEND;
 

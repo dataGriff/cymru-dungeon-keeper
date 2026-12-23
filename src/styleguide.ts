@@ -239,6 +239,7 @@ function tiles(): HTMLElement {
     [Tile.Hatchery, 'hatchery'],
     [Tile.Treasury, 'treasury'],
     [Tile.Pool, 'pool'],
+    [Tile.Sparring, 'sparring floor'],
     [Tile.Portal, 'portal'],
     [Tile.Heart, 'heart'],
     [Tile.Gate, 'gate'],

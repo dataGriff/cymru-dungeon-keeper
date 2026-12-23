@@ -69,6 +69,24 @@
     "g.gg.gg.gg.g"
    ]
   },
+  "icon.sparring": {
+   "note": "A straw man on a post, in a knight's hat.",
+   "palette": {"y": "#6a6a78", "Y": "#aab0c0", "h": "#8a8f9e", "s": "#94743f", "S": "#c8a45a", "r": "#7a2a24", "p": "#5e462a"},
+   "rows": [
+    "....yyyy....",
+    "...yYYYYy...",
+    "..hhhhhhhh..",
+    "....sSSs....",
+    "....SSSS....",
+    "SSSSrSSrSSSS",
+    "....SrrS....",
+    "....SrrS....",
+    "....rSSr....",
+    ".....pp.....",
+    ".....pp.....",
+    "...pppppp..."
+   ]
+  },
   "icon.treasury": {
    "palette": {"o": "#4a3410", "d": "#9a7120", "y": "#e3b341", "Y": "#ffe08a"},
    "rows": [

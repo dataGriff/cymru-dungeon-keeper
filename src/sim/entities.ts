@@ -1,4 +1,5 @@
 import { APPETITE_RATE, BESTIARY, type BeastKind } from '../data/bestiary';
+import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
 import type { Vec } from './grid';
 
 export type Task =
@@ -19,6 +20,8 @@ export type Task =
   | 'rally'
   | 'retreat'
   | 'leave'
+  | 'toSpar'
+  | 'spar'
   | 'build';
 
 /** How a creature feels, derived each tick and shown as a glyph. */
@@ -27,6 +30,10 @@ export type Mood = 'content' | 'hungry' | 'tired' | 'angry' | 'afraid';
 export interface Entity {
   id: number;
   kind: BeastKind;
+  /** What it answers to; empty for mortals and the emissary. */
+  name: string;
+  /** Experience. Its rank follows from this (see data/veterans.ts). */
+  xp: number;
   /** Tile coordinates; integers mean "centred on that tile". */
   x: number;
   y: number;
@@ -134,14 +141,22 @@ export const isFair = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance 
 /** The hall's fighting denizens: not workers, not mortals, not the Fair Folk. */
 export const isCreature = (e: Entity): boolean => !isHero(e) && !isWorker(e) && !isFair(e);
 export const hungerRate = (e: Entity): number => APPETITE_RATE[BESTIARY[e.kind].stats.appetite];
-export const speedOf = (e: Entity): number => BESTIARY[e.kind].stats.speed;
-export const attackOf = (e: Entity): number => BESTIARY[e.kind].stats.attack;
+/** Index into RANKS. */
+export const rankOf = (e: Entity): number => rankAt(e.xp);
+/** Has it the rank that brings its kind's trait? */
+export const hasTrait = (e: Entity): boolean => isCreature(e) && rankOf(e) >= TRAIT_RANK;
+export const speedOf = (e: Entity): number => BESTIARY[e.kind].stats.speed * (e.kind === 'cwn' && hasTrait(e) ? TRAIT.cwn : 1);
+export const attackOf = (e: Entity): number => BESTIARY[e.kind].stats.attack * (RANKS[rankOf(e)] as Rank).blow;
+/** "Drudwyn the Cŵn Annwn", or "Mortal Knight" for those without a name. */
+export const fullName = (e: Entity): string => (e.name ? `${e.name} the ${BESTIARY[e.kind].name}` : BESTIARY[e.kind].name);
 
 export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
   const { hp } = BESTIARY[kind].stats;
   return {
     id,
     kind,
+    name: '',
+    xp: 0,
     x: at.x,
     y: at.y,
     hp,

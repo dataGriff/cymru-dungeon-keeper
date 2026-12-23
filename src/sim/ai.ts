@@ -4,6 +4,7 @@
  */
 import { BESTIARY, ENGINES, RELIC_RADIUS, dislikes } from '../data/bestiary';
 import { HASTE, HORN } from '../data/steward';
+import { SPARRING, TRAIT } from '../data/veterans';
 import { hasted } from './awen';
 import { DIG_SECONDS } from './economy';
 import {
@@ -12,11 +13,14 @@ import {
   type Mood,
   attackOf,
   distBetween,
+  fullName,
+  hasTrait,
   hungerRate,
   isCreature,
   isFair,
   isHero,
   nearest,
+  rankOf,
   speedOf,
   tileOf,
 } from './entities';
@@ -57,6 +61,7 @@ import {
 import { heedsHorn, hornPost } from './horn';
 import { type Mover, dijkstra, findPath, pathTouches } from './path';
 import { randInt, randRange } from './rng';
+import { gainXp, learnFromBlow } from './veterans';
 
 export const HUNGER_EAT = 18;
 export const HUNGER_LEAVE = 40;
@@ -213,7 +218,9 @@ export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: 
     if (foe.x !== e.x) e.facing = foe.x < e.x ? -1 : 1;
     if (e.cooldown <= 0) {
       e.cooldown = SWING_SECONDS;
+      const before = foe.hp;
       damage(s, foe, attackOf(e));
+      if (isHero(foe)) learnFromBlow(s, e, before - Math.max(0, foe.hp));
     }
     return;
   }
@@ -273,7 +280,7 @@ function squabble(s: GameState, e: Entity, dt: number): void {
     if (s.time - s.squabbleLogAt >= SQUABBLE_LOG_GAP) {
       s.squabbleLogAt = s.time;
       const room = t === Tile.Lair ? 'Lair' : 'Pool';
-      addLog(s, `Growling in the ${room}: the ${BESTIARY[e.kind].name} and the ${BESTIARY[o.kind].name} are not getting on. Build them separate rooms.`);
+      addLog(s, `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`);
     }
   }
 }
@@ -447,6 +454,47 @@ function rally(s: GameState, e: Entity, horn: Horn, dt: number): boolean {
   return true;
 }
 
+/** Practise on a Sparring Floor, one creature to a tile. False if there is nothing to do there. */
+function spar(s: GameState, e: Entity, dt: number): boolean {
+  const at = e.task === 'toSpar' || e.task === 'spar' ? e.target : null;
+  const stop = (): false => {
+    if (at) idle(e, 0.3);
+    return false;
+  };
+  if (rankOf(e) >= SPARRING.upTo || e.mood !== 'content') return stop();
+  if (at && tileAt(s.grid, at.x, at.y) !== Tile.Sparring) return stop();
+  if (e.task === 'spar') {
+    e.timer -= dt;
+    if (e.timer > 0) return true;
+    gainXp(s, e, SPARRING.xp);
+    if (rankOf(e) >= SPARRING.upTo) return stop();
+  }
+  // The next bout, or the way to the first one, needs paying for.
+  if (s.gold < SPARRING.reserve + SPARRING.cost) return stop();
+  if (e.task === 'toSpar') {
+    if (!walk(s, e, dt)) return true;
+    if (!at || e.x !== at.x || e.y !== at.y) return stop();
+  } else if (e.task !== 'spar') {
+    if (e.repath > 0) return false;
+    const taken = s.entities.filter((o) => o !== e && (o.task === 'toSpar' || o.task === 'spar')).map((o) => o.target);
+    const free = tilesOf(s.grid, Tile.Sparring)
+      .filter((p) => !taken.some((o) => o?.x === p.x && o.y === p.y))
+      .sort((a, b) => distBetween(e, a) - distBetween(e, b))[0];
+    if (!free || !setPath(s, e, free, 'floor')) {
+      e.repath = 1; // full, or cut off: look again in a while
+      return false;
+    }
+    e.task = 'toSpar';
+    e.target = free;
+    e.targetId = null;
+    return true;
+  }
+  spend(s, SPARRING.cost);
+  e.task = 'spar';
+  e.timer = SPARRING.seconds;
+  return true;
+}
+
 export function updateCreature(s: GameState, e: Entity, dt: number): void {
   if (e.task !== 'sleep') {
     e.hunger += hungerRate(e) * dt;
@@ -457,7 +505,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e.hp = Math.min(e.maxHp, e.hp + REGEN * dt);
   }
   squabble(s, e, dt);
-  if (e.kind === 'pwca' && s.gold > 0 && s.rng() < dt / 12) spend(s, 1);
+  if (e.kind === 'pwca' && !hasTrait(e) && s.gold > 0 && s.rng() < dt / 12) spend(s, 1);
   if (e.kind === 'pwca') {
     const mark = nearest(e, s.entities, 2, isFair);
     if (mark && s.rng() < dt / 6) offendEmissary(s, mark, 'robbed');
@@ -504,7 +552,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     if (e.kind === 'ceffyl' && foe.hp < hpBefore) {
       e.task = 'retreat';
       e.targetId = foe.id;
-      e.stay = CEFFYL_RETREAT;
+      e.stay = CEFFYL_RETREAT * (hasTrait(e) ? TRAIT.ceffyl : 1);
       e.path = [];
       e.pathGoal = null;
     }
@@ -544,7 +592,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     }
     if (e.hunger > HUNGER_LEAVE) {
       removeEntity(s, e);
-      addLog(s, `Unfed, the ${BESTIARY[e.kind].name} has left for the hunt. It will not return.`);
+      addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`);
       return;
     }
   }
@@ -558,6 +606,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
       return;
     }
   }
+  if (spar(s, e, dt)) return;
   wander(s, e, dt);
 }
 
@@ -604,9 +653,10 @@ function traps(s: GameState, e: Entity): void {
 function morale(s: GameState, e: Entity, dt: number): void {
   const here = tileOf(e);
   if (isCorridor(s.grid, here.x, here.y)) e.morale -= CORRIDOR_DREAD * dt;
-  if (!e.metAfanc && nearest(e, s.entities, 4, (o) => o.kind === 'afanc')) {
+  const afanc = e.metAfanc ? null : nearest(e, s.entities, 4, (o) => o.kind === 'afanc');
+  if (afanc) {
     e.metAfanc = true;
-    e.morale -= AFANC_DREAD;
+    e.morale -= AFANC_DREAD * (hasTrait(afanc) ? TRAIT.afanc : 1);
   }
   if (e.kind !== 'priest' && nearest(e, s.entities, 2.5, (o) => o.kind === 'priest')) e.morale += PRIEST_COURAGE * dt;
   e.morale = Math.max(0, Math.min(100, e.morale));

@@ -151,6 +151,10 @@
   .manual-notes li {
     margin-bottom: 3px;
   }
+  .manual-roll {
+    margin: 0 0 var(--sp-6);
+    font-size: 15.5px;
+  }
   .manual-footnote {
     margin: 0;
     padding-top: var(--sp-4);

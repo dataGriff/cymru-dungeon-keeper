@@ -2,7 +2,7 @@
  * The rooms a steward can paint, in toolbar order, with what they cost and
  * what the manual says about them. The sim's ROOM_COST is derived from this.
  */
-export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool';
+export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring';
 
 export interface RoomEntry {
   key: RoomKey;
@@ -35,6 +35,12 @@ export const ROOMS: readonly RoomEntry[] = [
     name: 'Pool',
     cost: 40,
     text: 'Cold water in a cut stone basin for the beasts that came out of lakes; the Afanc and the Ceffyl Dŵr both want it, and would rather not share.',
+  },
+  {
+    key: 'sparring',
+    name: 'Sparring Floor',
+    cost: 10,
+    text: 'Sand, a chalk ring and a straw man in a knight’s hat. Creatures with nothing better to do practise here, one to a tile, at a gold piece a bout. It teaches them as far as Proven and no further; the straw man does not hit back.',
   },
 ];
 

@@ -262,6 +262,10 @@ export function createCaveAudio(): CaveAudio {
             noise(0.1, 0.35, 260);
             tone('sine', 180, 90, 0.16, 0.14);
             break;
+          case 'rank':
+            tone('triangle', 392, 392, 0.18, 0.1);
+            tone('triangle', 587, 590, 0.5, 0.12);
+            break;
           case 'horn':
             tone('sawtooth', 196, 194, 1.6, 0.1);
             tone('triangle', 294, 292, 1.4, 0.14);
