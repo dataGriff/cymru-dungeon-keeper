@@ -104,12 +104,16 @@ describe('the new mortals', () => {
     expect(knight2.hp).toBeLessThan(knight2.maxHp);
   });
 
-  it('the reliquary bearer never strikes the Heart', () => {
-    const s = createGame(86);
-    s.entities = [];
-    spawn(s, 'relic', { x: 4, y: 8 });
-    run(s, 3);
-    expect(s.heartHp).toBe(100);
+  it('a mortal who re-plans the same way does not stop short of the Heart', () => {
+    for (let x = 6; x <= 14; x++) {
+      const s = createGame(86);
+      s.entities = [];
+      s.arrivalTimer = 1e6;
+      for (let i = 6; i <= 14; i++) setTile(s.grid, i, 8, Tile.Floor);
+      const knight = spawn(s, 'knight', { x, y: 8 });
+      run(s, 9);
+      expect([x, knight.task]).toEqual([x, 'strike']);
+    }
   });
 });
 

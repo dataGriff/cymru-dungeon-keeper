@@ -52,6 +52,13 @@ function spendTrap(s: GameState, t: Trap): void {
   emit(s, { kind: 'spring', engine: t.kind, x: t.x, y: t.y });
 }
 
+/** A sapper takes an engine to pieces without setting it off. */
+export function smashTrap(s: GameState, t: Trap): void {
+  Object.assign(t, { progress: 0, built: false, spent: true, until: 0 } satisfies Partial<Trap>);
+  emit(s, { kind: 'smash', x: t.x, y: t.y });
+  addLog(s, `The sapper has had the ${ENGINES[t.kind].name.toLowerCase()} to pieces. It wants setting again.`);
+}
+
 /** Down to the waist: hurt first, then slowed, so the pit's own blow is an ordinary one. */
 function intoPit(s: GameState, e: Entity): void {
   damage(s, e, ENGINES.pit.stats.damage);
@@ -91,7 +98,7 @@ export const hearsBell = (s: GameState, e: Entity): boolean => s.alarm !== null 
 
 // ---------- the false hoard ----------
 
-const isGreedy = (e: Entity): boolean => e.kind === 'knight' || e.kind === 'levy' || e.kind === 'lord';
+const isGreedy = (e: Entity): boolean => e.kind === 'knight' || e.kind === 'levy' || e.kind === 'lord' || e.kind === 'robber';
 
 /** The hoard that has caught this mortal's eye, if any. Nobody falls for one twice. */
 export function hoardFor(s: GameState, e: Entity): Trap | null {

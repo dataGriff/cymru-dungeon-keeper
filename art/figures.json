@@ -256,6 +256,69 @@
     "..rRRRRRRRRrw...",
     "...ss....ss.w..."
    ]
+  },
+  "robber": {
+   "palette": {"k": "#2a2a34", "K": "#444452", "s": "#d6ab7e", "S": "#a77c55", "e": "#0b0a12", "g": "#3f5a48", "G": "#557a60", "n": "#a8894e", "N": "#cbb06c", "m": "#7d6236", "y": "#e2c25e", "l": "#34303c", "f": "#5a3a2a"},
+   "rows": [
+    "................",
+    "......KKKK......",
+    ".....KKkkkk.....",
+    "....KkkkkkkkS...",
+    "..NN.sSsesS.....",
+    ".NNNn.ggggg.....",
+    "NNNnnmgGGg......",
+    "NNynnmGGGGs.....",
+    "NNNnnmsGGGGs....",
+    "NnnnmsSGGGg.s...",
+    ".nnmmGGGGGg.....",
+    "..mm.ggggg......",
+    ".....lllll......",
+    ".....ll.lll.....",
+    "....ll...ll.....",
+    "....fff..fff...."
+   ]
+  },
+  "sapper": {
+   "palette": {"h": "#c9a24a", "H": "#e6c875", "c": "#fff2b0", "b": "#4a3426", "B": "#6b4a34", "s": "#d6ab7e", "S": "#a77c55", "e": "#0b0a12", "v": "#54616e", "V": "#72818f", "y": "#2e2620", "l": "#3c3a44", "f": "#241c18", "w": "#7a5230", "i": "#aab2bc", "I": "#6b7380"},
+   "rows": [
+    "................",
+    "......HHHh......",
+    ".....HHhhhc.....",
+    "....hhhhhhhc....",
+    ".....Ssses......",
+    "....bbsss..Iii..",
+    "....bBBBb.w..ii.",
+    "...VVbBbvw....i.",
+    "..VVVVvvws......",
+    "..VvVVVwvs......",
+    "..svVVwvvv......",
+    "...syywyyy......",
+    "....lwllll......",
+    "....ll..ll......",
+    "....ll..ll......",
+    "...fff.fff......"
+   ]
+  },
+  "harper": {
+   "palette": {"r": "#8a5a2e", "R": "#b07a42", "s": "#d6ab7e", "S": "#a77c55", "e": "#0b0a12", "t": "#2f6a5e", "T": "#43907f", "u": "#1f4a42", "g": "#e2c25e", "W": "#c99a4a", "w": "#8a6428", "i": "#f0e6c8", "f": "#4a3426"},
+   "rows": [
+    "................",
+    ".....rRRr.......",
+    "....rRRRRr......",
+    "....rRsssS......",
+    "....rsSses......",
+    "....rrsss.....w.",
+    ".....gggg...WWw.",
+    "....TTTTt.WWi.w.",
+    "...TTTTTTWi.i.w.",
+    "...TtTTTssi.i.w.",
+    "...TtTTTtWi.i.w.",
+    "...Ttgggg.WWi.w.",
+    "...TTTTTt...WWw.",
+    "...uTTuTTu......",
+    "..uuTTuTTuu.....",
+    "....ff..ff......"
+   ]
   }
  }
 }

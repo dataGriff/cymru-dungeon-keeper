@@ -101,6 +101,15 @@ export class Particles {
         case 'rank':
           this.burst(c(ev.x), c(ev.y) - 8, 16, { speed: 40, up: 30, colors: B.fx.gold, life: 1, glow: true, drag: 0.93 });
           break;
+        case 'rob':
+          this.burst(c(ev.x), c(ev.y), 12, { speed: 45, up: 30, colors: B.fx.gold, life: 0.8, glow: true, gravity: 90 });
+          break;
+        case 'smash':
+          this.burst(c(ev.x), c(ev.y), 16, { speed: 50, up: 16, colors: B.fx.chips, life: 0.6, gravity: 180, drag: 0.92 });
+          break;
+        case 'song':
+          this.burst(c(ev.x), c(ev.y) - 6, 9, { speed: 46, colors: B.fx.motes, life: 1.4, glow: true, drag: 0.95 });
+          break;
         case 'door':
           if (ev.what === 'key') break;
           this.burst(c(ev.x), c(ev.y), ev.what === 'break' ? 24 : 5, { speed: ev.what === 'break' ? 60 : 30, up: 14, colors: ev.door === 'iron' && ev.what === 'knock' ? B.fx.sparks : B.fx.dust, life: 0.6, size: ev.what === 'break' ? 2 : 1, gravity: 180, drag: 0.92 });

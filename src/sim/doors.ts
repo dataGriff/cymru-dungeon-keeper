@@ -3,6 +3,7 @@
  * grid's `bars`, which is all that pathfinding knows of it: what it costs a
  * mortal to come through, and whether it is locked to everyone else.
  */
+import { SAPPER } from '../data/bestiary';
 import { DOOR, DOORS, type DoorKind } from '../data/doors';
 import { RESET_CLEAR } from '../data/engines';
 import { type Door, type Entity, attackOf, distBetween, isHero } from './entities';
@@ -121,7 +122,7 @@ export function workOnDoor(s: GameState, d: Door, dt: number): boolean {
 /** A mortal lays into a door in his way. */
 export function strikeDoor(s: GameState, d: Door, e: Entity): void {
   if (d.hp === DOORS[d.kind].stats.hp) addLog(s, `Axes on the ${DOORS[d.kind].name.toLowerCase()}.`);
-  hurtDoor(s, d, Math.max(DOOR.shove, attackOf(e)));
+  hurtDoor(s, d, e.kind === 'sapper' ? SAPPER.door : Math.max(DOOR.shove, attackOf(e)));
 }
 
 export function hurtDoor(s: GameState, d: Door, amount: number): void {

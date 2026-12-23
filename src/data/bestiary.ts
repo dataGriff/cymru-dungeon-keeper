@@ -15,7 +15,10 @@ export type BeastKind =
   | 'priest'
   | 'lord'
   | 'levy'
-  | 'relic';
+  | 'relic'
+  | 'robber'
+  | 'sapper'
+  | 'harper';
 
 export type Appetite = 'none' | 'low' | 'high' | 'ruinous';
 /** The hall's own, the mortals who come for the Heart, or the Fair Folk who come for terms. */
@@ -204,15 +207,54 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     flavour:
       "The box is silver and the bone is a saint's, or so the man was told, and it makes no difference to the hall whether it is true: near the relic, the hall's creatures cannot bring themselves to bite. The bearer has no weapon and does not need one. He walks to the Heart with his eyes shut, and everything that should stop him stands aside and watches.",
     notes: [
-      'No attack, but no creature within two and a half tiles of him will fight.',
-      "Kill the bearer first, from outside the circle: the Ceffyl Dŵr's charge, or a boulder.",
-      'The relic drops with him. 20 gold and a lesson.',
+      'No creature within two and a half tiles of him will fight. An engine is not a creature.',
+      'If he reaches the Heart he prays there for fifteen seconds, which costs it fifteen, and goes home satisfied.',
+      "Kill the bearer first, from outside the circle: the Ceffyl Dŵr's charge, or a boulder. He carries 20 gold.",
     ],
     stats: { hp: 30, attack: 0, speed: 1.8, wage: 0, appetite: 'none', allegiance: 'mortal' },
   },
+  robber: {
+    kind: 'robber',
+    name: 'Tomb-robber',
+    gloss: 'He has done this before, to better graves.',
+    flavour:
+      'He has a sack, a good pair of shoes, and no quarrel with anyone. Prophecy bores him. The Heart is somebody else\'s business; he has asked which way the vault is, and he listened to the answer. While the knights are being heroic at one end of the hall he is at the other end, counting quietly, and by the time the shouting stops he is halfway up the stair with your payday over his shoulder.',
+    notes: [
+      'Goes for the Treasury and not the Heart. Takes up to 60 gold and runs for the Gate.',
+      'He does not stop to fight. Kill him and everything he took falls where he does.',
+      'With nothing in the vault he makes do with the Heart. A false hoard fools him too.',
+    ],
+    stats: { hp: 24, attack: 2, speed: 2.5, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
+  sapper: {
+    kind: 'sapper',
+    name: 'Sapper',
+    gloss: 'A miner, hired by the yard.',
+    flavour:
+      'He learned his trade in the lead mines, where the roof was also trying to kill him, and he does not see why he should use your corridor. He puts his ear to the rock, nods, and goes through it at a walk. He has taken apart better engines than yours, and he will do yours on the way, whistling. The Coblynau watch him with something close to longing.',
+    notes: [
+      'Walks through rock as fast as floor, straight for the Heart. He leaves a tunnel, and the others will use it.',
+      'Goes out of his way to break any door or engine within three tiles. A broken engine must be set again.',
+      'He is a poor fighter with his back turned. Keep something by the Heart.',
+    ],
+    stats: { hp: 28, attack: 4, speed: 1.5, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
+  harper: {
+    kind: 'harper',
+    name: 'Harper',
+    gloss: 'Three strains: one to weep, one to laugh, one to sleep.',
+    flavour:
+      'Every lord keeps a harper and most of them are sorry. This one is good. He plays the men down the stair and they forget that they are frightened, and he plays the hounds down on to their paws, one after another, with their eyes still open. He carries no weapon. He has noticed that nobody who has heard him right through has ever raised the matter.',
+    notes: [
+      'No mortal within four tiles of him loses his nerve, and one who has lost it finds it again.',
+      'Your creatures within four tiles fall asleep if they are tired. One that has had its nap does not hear him; a blow wakes one that has not.',
+      'Keeps to the back of the crowd. Alone, he goes home.',
+    ],
+    stats: { hp: 20, attack: 0, speed: 2, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
 };
 
-/** Manual page order: the six tabs, left to right. */
+/** Manual page order: the tabs, left to right. */
 export const BESTIARY_ORDER: readonly BeastKind[] = [
   'coblyn',
   'cwn',
@@ -226,10 +268,13 @@ export const BESTIARY_ORDER: readonly BeastKind[] = [
   'lord',
   'levy',
   'relic',
+  'robber',
+  'sapper',
+  'harper',
 ];
 
 /** Mortal kinds, for wave schedules. */
-export type HeroKind = 'knight' | 'priest' | 'lord' | 'levy' | 'relic';
+export type HeroKind = 'knight' | 'priest' | 'lord' | 'levy' | 'relic' | 'robber' | 'sapper' | 'harper';
 
 /** The running header starts at this page and increments per entry. */
 export const MANUAL_FIRST_PAGE = 14;
@@ -258,7 +303,18 @@ export type TradeKind = keyof typeof TRADES;
 export const WARD_SECONDS = 30;
 
 /** Gold a dead hero leaves on the floor. */
-export const HERO_DROP: Record<HeroKind, number> = { knight: 30, priest: 12, lord: 60, levy: 6, relic: 20 };
+export const HERO_DROP: Record<HeroKind, number> = { knight: 30, priest: 12, lord: 60, levy: 6, relic: 20, robber: 15, sapper: 18, harper: 15 };
 
 /** How far the relic's hush reaches: no creature inside it will fight. */
 export const RELIC_RADIUS = 2.5;
+/** How long the bearer prays at the Heart, and what each second of it does. */
+export const PRAYER = { seconds: 15, hurt: 1 } as const;
+
+/** The tomb-robber: how much he carries, and how long he is at the vault. */
+export const ROBBER = { sack: 60, seconds: 1.5 } as const;
+
+/** The sapper: how far he looks for engines and doors, how long an engine takes him, and what he does to a door. */
+export const SAPPER = { range: 3, seconds: 2, door: 12 } as const;
+
+/** The harper: how far he is heard, the nerve he holds others to, and how tired a creature must be (of the 20 that sends it to bed). */
+export const HARPER = { range: 4, nerve: 40, tired: 12, seconds: 5 } as const;

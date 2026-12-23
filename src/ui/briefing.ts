@@ -2,6 +2,7 @@
 import { CAMPAIGN, type Level } from '../data/levels';
 import { MEANS } from '../data/steward';
 import { BESTIARY } from '../data/bestiary';
+import { HERO_ROLES } from '../data/waves';
 import { FOLLOWERS, RANKS, rankAt } from '../data/veterans';
 import { wordsOf } from '../sim/awen';
 import type { Veteran } from '../sim/veterans';
@@ -20,6 +21,10 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
         `, a word of power. ${MEANS[w].short} Key ${TOOL_KEYS[w].toUpperCase()}, paid for in awen.`,
       ]),
     );
+    // Mortals who have business the campaign has not shown before.
+    const met = new Set(CAMPAIGN.slice(0, index ?? 0).flatMap((l) => l.schedule.waves.flatMap((w) => w.heroes)));
+    const strangers = (index ? [...new Set(level.schedule.waves.flatMap((w) => w.heroes))] : []).filter((k) => !met.has(k));
+    const comers = strangers.map((k) => el('p', { className: 'overlay-body briefing-word briefing-comer' }, [el('strong', { text: BESTIARY[k].name }), `, new on the stair. ${HERO_ROLES[k]}`]));
     const picks = veterans.map((who, i) => {
       const box = el('input');
       box.type = 'checkbox';
@@ -42,6 +47,7 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
       el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : `Level ${index + 1} of 5 · ${level.lesson}` }),
       el('h2', { className: 'overlay-title', text: level.name }),
       el('p', { className: 'overlay-body briefing-body', text: level.briefing }),
+      ...comers,
       ...taught,
       ...(picks.length > 0 ? [roster] : []),
       go,

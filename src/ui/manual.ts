@@ -7,9 +7,10 @@ import {
   TRADES,
   type TradeKind,
 } from '../data/bestiary';
-import { DOORS, DOOR_ORDER, type DoorKind, MANUAL_DOORS_FIRST_PAGE, isDoor } from '../data/doors';
-import { ENGINES, ENGINE_ORDER, type EngineKind, MANUAL_ENGINES_FIRST_PAGE } from '../data/engines';
-import { MANUAL_MEANS_FIRST_PAGE, MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
+import { DOORS, DOOR_ORDER, type DoorKind, isDoor } from '../data/doors';
+import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
+import { MANUAL_DOORS_FIRST_PAGE, MANUAL_ENGINES_FIRST_PAGE, MANUAL_MEANS_FIRST_PAGE } from '../data/pages';
+import { MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
 import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
 import { type Entity, isCreature, rankOf } from '../sim/entities';

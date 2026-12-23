@@ -24,6 +24,7 @@ export const ICON_NAMES = [
   'heart',
   'wave',
   'paw',
+  'song',
   'vault',
   'floor',
   'pit',
