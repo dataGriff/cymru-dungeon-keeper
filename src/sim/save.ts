@@ -73,6 +73,7 @@ export function deserialize(raw: SaveData): GameState {
     events: [],
     entities: rest.entities.map(whole),
     hand: (rest.hand ?? []).map(whole),
+    prisoners: (rest.prisoners ?? []).map((p) => ({ ...p, who: whole(p.who) })),
     traps: rest.traps.map((t) => ({ ...t, spent: t.spent ?? false, until: t.until ?? 0 })),
     doors: rest.doors ?? [],
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),

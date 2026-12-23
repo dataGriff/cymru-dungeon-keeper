@@ -5,10 +5,12 @@
  * will walk. It is what the engines are priced with: the same opening, then
  * the same gold spent on more rooms, on engines, or kept for wages.
  */
+import type { Plan } from '../data/cells';
 import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
 import { digPlan } from './bot';
+import { decide } from './cells';
 import { ROOM_COST } from './economy';
 import { gapAt, planDoor } from './doors';
 import { planTrap } from './engines';
@@ -170,8 +172,8 @@ export interface Planner {
   done(): number;
 }
 
-/** Build the opening, then work through `then` in order as the gold comes in. */
-export function createPlanner(then: readonly Buy[]): Planner {
+/** Build the opening, then work through `then` in order as the gold comes in. Anybody taken alive is dealt with the same way. */
+export function createPlanner(then: readonly Buy[], prisoners: Plan = 'ransom'): Planner {
   let plan: readonly Buy[] = [];
   let opening = 0;
   let started = false;
@@ -190,6 +192,7 @@ export function createPlanner(then: readonly Buy[]): Planner {
     }
     if (s.time - lastAct < 0.5) return;
     lastAct = s.time;
+    for (const p of s.prisoners) if (!p.plan && !decide(s, p.who.id, prisoners)) decide(s, p.who.id, 'ransom');
     const buy = plan[next];
     if (!buy) return;
     const spare = s.gold - (next >= opening ? FLOAT : 0);

@@ -107,6 +107,7 @@ export class Particles {
         case 'smash':
           this.burst(c(ev.x), c(ev.y), 16, { speed: 50, up: 16, colors: B.fx.chips, life: 0.6, gravity: 180, drag: 0.92 });
           break;
+        case 'jail':
         case 'fell':
           this.burst(c(ev.x), c(ev.y), 18, { speed: 40, up: 10, colors: B.fx.dust, life: 0.8, size: 2, drag: 0.9 });
           break;

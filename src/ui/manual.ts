@@ -1,4 +1,7 @@
 import { GUESTS, TERMS } from '../data/arrivals';
+import { CELLS, PLANS, PLAN_ORDER, type Plan, RANSOM } from '../data/cells';
+import type { GameState } from '../sim/game';
+import { guarded, refusesTo, secondsFor } from '../sim/cells';
 import {
   BESTIARY,
   BESTIARY_ORDER,
@@ -6,8 +9,7 @@ import {
   MANUAL_FIRST_PAGE,
   MANUAL_FOOTNOTE,
   TRADES,
-  type TradeKind,
-} from '../data/bestiary';
+  type TradeKind, type HeroKind } from '../data/bestiary';
 import { DOORS, DOOR_ORDER, type DoorKind, isDoor } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
 import { MANUAL_DOORS_FIRST_PAGE, MANUAL_ENGINES_FIRST_PAGE, MANUAL_MEANS_FIRST_PAGE } from '../data/pages';
@@ -33,6 +35,8 @@ export interface Manual {
   /** Unlock state per page; re-renders the open page when it changes. */
   setPages(pages: Pages): void;
   /** Show (or hide) the emissary's trade card. */
+  /** Whoever is in the cells, and how far along each is. */
+  setPrisoners(s: GameState): void;
   setEmissary(present: boolean, gold: number): void;
   /** Call each frame so the portrait can breathe. */
   tick(t: number): void;
@@ -40,6 +44,7 @@ export interface Manual {
 
 export interface ManualHandlers {
   onTrade(kind: TradeKind): void;
+  onPrisoner(id: number, plan: Plan): void;
 }
 
 const APPETITE_LABEL: Record<string, string> = {
@@ -81,6 +86,12 @@ export function createManual(h: ManualHandlers): Manual {
     return b;
   });
   const trade = el('div', { className: 'manual-trade hidden' }, [tradeTitle, tradeText, el('div', { className: 'manual-trade-buttons' }, tradeButtons)]);
+  // Whoever is in the cells, and what is to be done with them.
+  const cellRows = el('div', { className: 'manual-cells' });
+  const cells = el('div', { className: 'manual-trade hidden' }, [el('div', { className: 'manual-trade-title', text: 'IN THE CELLS' }), cellRows]);
+  cells.setAttribute('role', 'group');
+  cells.setAttribute('aria-label', 'In the cells');
+  let cellsKey = '';
   const tabs = el('div', { className: 'manual-tabs' });
   tabs.setAttribute('role', 'tablist');
   tabs.setAttribute('aria-label', 'Bestiary entries');
@@ -108,6 +119,7 @@ export function createManual(h: ManualHandlers): Manual {
   const page = el('div', { className: 'manual-page' }, [
     header,
     trade,
+    cells,
     sectionLabel,
     tabs,
     engineTabs,
@@ -319,6 +331,40 @@ export function createManual(h: ManualHandlers): Manual {
     setHall(entities) {
       hall = entities;
       callRoll();
+    },
+    setPrisoners(s) {
+      cells.classList.toggle('hidden', s.prisoners.length === 0);
+      const key = s.prisoners.map((p) => `${p.who.id}${p.plan}${PLAN_ORDER.map((plan) => refusesTo(s, p, plan)).join()}${secondsFor(s, p, 'ransom')}`).join('|');
+      if (key !== cellsKey) {
+        cellsKey = key;
+        // Whichever button was in use keeps the focus when the rows are drawn again.
+        const focused = (document.activeElement as HTMLElement | null)?.dataset['plan'];
+        cellRows.replaceChildren(
+          ...s.prisoners.map((p) => {
+            const who = BESTIARY[p.who.kind].name;
+            const buttons = PLAN_ORDER.map((plan) => {
+              const why = refusesTo(s, p, plan);
+              const pay = plan === 'ransom' ? ` · ${RANSOM[p.who.kind as HeroKind] ?? 0}g` : '';
+              const b = el('button', { className: 'btn btn--ink', text: `${PLANS[plan].label}${pay}`, title: why || `${PLANS[plan].text} ${Math.round(secondsFor(s, p, plan))}s.` });
+              b.dataset['plan'] = `${p.who.id}:${plan}`;
+              b.disabled = why !== '';
+              b.classList.toggle('active', p.plan === plan);
+              b.setAttribute('aria-pressed', String(p.plan === plan));
+              b.setAttribute('aria-label', `${PLANS[plan].label} the ${who}${pay}`);
+              b.addEventListener('click', () => h.onPrisoner(p.who.id, plan));
+              return b;
+            });
+            return el('div', { className: 'manual-cell' }, [el('p', { className: 'manual-trade-text' }), el('div', { className: 'manual-trade-buttons' }, buttons)]);
+          }),
+        );
+        if (focused) cellRows.querySelector<HTMLElement>(`[data-plan="${focused}"]`)?.focus();
+      }
+      s.prisoners.forEach((p, i) => {
+        const line = cellRows.children[i]?.firstElementChild;
+        const doing = p.plan ? `${PLANS[p.plan].doing}, ${Math.ceil(p.left)}s.` : 'Nothing decided.';
+        const text = `${BESTIARY[p.who.kind].name}. ${doing}${p.hungry > CELLS.eats ? ' He is starving.' : ''}${guarded(s, p) ? '' : ' Nobody is guarding him.'}`;
+        if (line && line.textContent !== text) line.textContent = text;
+      });
     },
     setEmissary(present, gold) {
       const key = `${present}:${gold}`;

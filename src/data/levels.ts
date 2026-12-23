@@ -3,9 +3,10 @@
  * may answer the portal, the wave schedule, and how the level is won.
  *
  * Map legend:  # rock   * gold seam   . floor   H Heart   P Portal   G Gate
- *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor
+ *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor   C Cells
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
+import type { RoomKey } from './rooms';
 import type { BeastKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
 import { CAIRN, SIEGE, type WaveSchedule, waveComposition, waveTime } from './waves';
@@ -31,6 +32,8 @@ export interface Level {
   goldFraction: number;
   /** Denizens the portal may send. Coblynau always come. */
   allowed: BeastKind[];
+  /** Rooms the steward may not build here yet. */
+  without?: readonly RoomKey[];
   /** Words of power the steward may speak here; all of them if left out. */
   words?: readonly WordKind[];
   schedule: WaveSchedule;
@@ -49,6 +52,7 @@ export const LEGEND = {
   T: 'treasury',
   W: 'pool',
   S: 'sparring',
+  C: 'cells',
 } as const;
 export type LegendChar = keyof typeof LEGEND;
 
@@ -112,6 +116,7 @@ export const THE_CAIRN: Level = {
   startGold: 150,
   goldFraction: 0.09,
   allowed: ['cwn', 'gwyllgi', 'teg'],
+  without: ['cells'],
   words: ['mend'],
   schedule: CAIRN,
   win: { kind: 'waves' },
@@ -146,6 +151,7 @@ export const THE_SEAM: Level = {
   startGold: 90,
   goldFraction: 0,
   allowed: ['cwn', 'pwca', 'gwyllgi', 'teg'],
+  without: ['cells'],
   words: ['mend', 'haste'],
   schedule: {
     name: 'The Seam',

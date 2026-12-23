@@ -154,6 +154,13 @@ export const board = {
     edge: '#7a6248',
     edgeDark: '#1e1612',
   },
+  cells: {
+    stone: ['#2c2c36', '#24242e'],
+    damp: '#1c2028',
+    straw: ['#8a713e', '#6a5632'],
+    edge: '#5e6270',
+    edgeDark: '#101016',
+  },
   portal: {
     pit: '#06040a',
     rim: '#120a1c',
@@ -183,6 +190,7 @@ export const board = {
     hatchery: '#ffaa50',
     treasury: '#ffc85a',
     pool: '#5aaaff',
+    cells: '#9ab0d0',
     coblyn: '#ffb45a',
     mortal: '#ffdca0',
     pwca: '#ffe650',

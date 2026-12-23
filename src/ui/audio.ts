@@ -281,6 +281,12 @@ export function createCaveAudio(): CaveAudio {
             noise(0.2, 0.4, 700);
             tone('square', 420, 140, 0.15, 0.07);
             break;
+          case 'jail':
+            // A door of bars, and the lock after it.
+            noise(0.12, 0.5, 900);
+            tone('square', 110, 82, 0.3, 0.09);
+            tone('square', 1400, 1200, 0.05, 0.05);
+            break;
           case 'fell':
             noise(0.35, 0.5, 180);
             tone('triangle', 196, 98, 1.2, 0.14);

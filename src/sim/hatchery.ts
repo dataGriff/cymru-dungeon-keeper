@@ -1,7 +1,7 @@
 /** Eggs: laid by the tile, eaten by the room, and sometimes gone. */
-import { BESTIARY, MEAL } from '../data/bestiary';
+import { MEAL } from '../data/bestiary';
 import { EGGS } from '../data/rooms';
-import { type Entity, distBetween, fullName, isCreature } from './entities';
+import { type Entity, appetiteOf, distBetween, fullName, isCreature } from './entities';
 import { type GameState, addLog } from './game';
 import { Tile, type Vec, regionsOf, tileAt, tilesOf } from './grid';
 
@@ -31,7 +31,7 @@ export function fullNests(s: GameState, e: Entity): Vec[] {
 
 /** Eat from the tile it stands on, and then from the rest of that room. Returns what part of a meal it was. */
 export function eatAt(s: GameState, e: Entity, at: Vec): number {
-  const { eggs: want } = MEAL[BESTIARY[e.kind].stats.appetite];
+  const { eggs: want } = MEAL[appetiteOf(e)];
   if (want === 0) return 1;
   const room = regionsOf(s.grid, Tile.Hatchery).find((r) => r.some((p) => p.x === at.x && p.y === at.y)) ?? [];
   let got = 0;
@@ -45,6 +45,16 @@ export function eatAt(s: GameState, e: Entity, at: Vec): number {
   }
   if (got > 0 && larder(s).eggs === 0) addLog(s, `${fullName(e)} has had the last egg in the hall.`);
   return got / want;
+}
+
+/** One egg from wherever there is one, for somebody who cannot come and get it. */
+export function takeEgg(s: GameState): boolean {
+  const p = tilesOf(s.grid, Tile.Hatchery).find((t) => eggsAt(s, t) > 0);
+  if (!p) return false;
+  const nest = nestAt(s, p);
+  if (nest) nest.eggs -= 1;
+  else s.nests.push({ x: p.x, y: p.y, eggs: EGGS.tile - 1 });
+  return true;
 }
 
 /** Seconds between one warning that the hall is hungry and the next. */

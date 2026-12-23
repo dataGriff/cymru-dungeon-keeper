@@ -3,6 +3,7 @@
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
 import { AMAETHON, BESTIARY, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
+import { CELLS } from '../data/cells';
 import { BELL, ENGINES } from '../data/engines';
 import { type RoomKey, isLarge } from '../data/rooms';
 import { HASTE, HORN } from '../data/steward';
@@ -21,10 +22,12 @@ import {
   distBetween,
   fullName,
   hasTrait,
+  appetiteOf,
   hungerRate,
   isCreature,
   isFair,
   isHero,
+  isThreat,
   isReal,
   nearest,
   rankOf,
@@ -68,6 +71,7 @@ import {
   tilesOf,
   regionSizeAt,
 } from './grid';
+import { dropCaptive, emptyCells, letOut, lockUp, nextToFetch, rescueFor, shoulder } from './cells';
 import { eatAt, eggsAt, foundBare, fullNests } from './hatchery';
 import { heedsHorn, hornPost } from './horn';
 import { type Mover, dijkstra, findPath, pathTouches } from './path';
@@ -351,7 +355,7 @@ function claimedTrap(s: GameState, id: number, self: Entity): boolean {
   return s.entities.some((o) => o !== self && o.task === 'build' && o.targetId === id);
 }
 
-/** Nearest pile (if the Treasury has room for it), else an engine to build or set again, else nearest unclaimed marked rock. */
+/** An engine to build or set again, else a beaten mortal to fetch, else the nearest pile (if the Treasury has room for it), else the nearest unclaimed marked rock. */
 function findWork(s: GameState, e: Entity): boolean {
   const here = tileOf(e);
   const field = dijkstra(s.grid, here, 'worker');
@@ -373,6 +377,13 @@ function findWork(s: GameState, e: Entity): boolean {
     e.task = 'build';
     e.target = { x: bestTrap.x, y: bestTrap.y };
     e.targetId = bestTrap.id;
+    return true;
+  }
+  // The engines come first. After them, gold will wait and a beaten mortal will not.
+  for (const who of nextToFetch(s, e)) {
+    const p = tileOf(who);
+    if (steps(p) === Infinity || !setPath(s, e, p, 'floor')) continue;
+    Object.assign(e, { task: 'toDowned', target: p, targetId: who.id } satisfies Partial<Entity>);
     return true;
   }
   let bestDrop: Vec | null = null;
@@ -412,7 +423,7 @@ function findWork(s: GameState, e: Entity): boolean {
 }
 
 export function updateWorker(s: GameState, e: Entity, dt: number): void {
-  const threat = nearest(e, s.entities, 2.5, isHero);
+  const threat = nearest(e, s.entities, 2.5, isThreat);
   if (threat) {
     flee(s, e, threat, dt);
     return;
@@ -455,6 +466,25 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
         armTrap(s, trap);
         idle(e, 0);
       }
+    }
+    return;
+  }
+  if (e.captive && isHero(e.captive)) {
+    const cell = emptyCells(s).sort((a, b) => distBetween(e, a) - distBetween(e, b))[0];
+    if (!cell) dropCaptive(s, e);
+    else if (seekTile(s, e, cell, 'toCell', dt)) {
+      lockUp(s, e.captive, cell);
+      e.captive = null;
+      idle(e, 0.3);
+    }
+    return;
+  }
+  if (e.task === 'toDowned') {
+    const who = s.entities.find((o) => o.id === e.targetId && o.task === 'downed');
+    if (!who) idle(e, 0);
+    else if (walk(s, e, dt)) {
+      shoulder(s, e, who);
+      idle(e, 0);
     }
     return;
   }
@@ -579,7 +609,7 @@ function spar(s: GameState, e: Entity, dt: number): boolean {
 
 /** The harper's song puts a tired creature down where it stands. A nap, or a blow, and it does not hear him again for a while. */
 function lulled(s: GameState, e: Entity, dt: number): boolean {
-  const song = nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper');
+  const song = nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper' && isThreat(o));
   if (e.task === 'lulled') {
     e.timer -= dt;
     if (song && e.timer > 0) return true;
@@ -610,7 +640,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     if (mark && s.rng() < dt / 6) offendEmissary(s, mark, 'robbed');
   }
 
-  const threat = nearest(e, s.entities, 4, isHero);
+  const threat = nearest(e, s.entities, 4, isThreat);
   e.mood = deriveMood(e, threat !== null);
 
   // Fear beats everything except the Gwyllgi's stubbornness.
@@ -631,7 +661,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
   }
 
   // The relic's hush: nothing near the bearer can bring itself to bite. Creatures back away from it.
-  const relic = nearest(e, s.entities, RELIC_RADIUS, (o) => o.kind === 'relic');
+  const relic = nearest(e, s.entities, RELIC_RADIUS, (o) => o.kind === 'relic' && isThreat(o));
   if (relic) {
     flee(s, e, relic, dt);
     e.task = 'hold';
@@ -644,7 +674,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e,
     s.entities,
     range,
-    (o) => isHero(o) && !(o.task === 'felled' && e.wise) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold) && (e.noFoe <= 0 || distBetween(e, o) <= REACH),
+    (o) => isThreat(o) && !(o.task === 'felled' && e.wise) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold) && (e.noFoe <= 0 || distBetween(e, o) <= REACH),
   );
   const hpBefore = foe?.hp ?? 0;
   if (foe && engage(s, e, foe, dt, 'floor')) {
@@ -667,7 +697,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     if (e.timer <= 0) {
       // Short commons mend and please by as much as there was, and it will be back.
       const part = eatAt(s, e, tileOf(e));
-      const { sates } = MEAL[BESTIARY[e.kind].stats.appetite];
+      const { sates } = MEAL[appetiteOf(e)];
       if (part > 0) e.hunger = (1 - part) * HUNGER_EAT - part * sates;
       e.hp = Math.min(e.maxHp, e.hp + part * EAT_HEAL * (inLarge(s, e) ? 2 : 1));
       e.temper = Math.max(0, e.temper - part * 20);
@@ -739,7 +769,7 @@ export function updateEmissary(s: GameState, e: Entity, dt: number): void {
     addLog(s, 'The emissary bows, and is not there. The terms, it says, stand until next time.');
     return;
   }
-  const threat = nearest(e, s.entities, 4, isHero);
+  const threat = nearest(e, s.entities, 4, isThreat);
   if (threat) {
     flee(s, e, threat, dt);
     return;
@@ -778,9 +808,9 @@ function morale(s: GameState, e: Entity, dt: number): void {
     e.metAfanc = true;
     e.morale -= AFANC_DREAD * (hasTrait(afanc) ? TRAIT.afanc : 1);
   }
-  if (e.kind !== 'priest' && nearest(e, s.entities, 2.5, (o) => o.kind === 'priest')) e.morale += PRIEST_COURAGE * dt;
+  if (e.kind !== 'priest' && nearest(e, s.entities, 2.5, (o) => o.kind === 'priest' && isThreat(o))) e.morale += PRIEST_COURAGE * dt;
   // The harper holds everyone near him to it, until the Hunt comes.
-  if (e.kind !== 'harper' && e.morale < HARPER.nerve && !s.hunt && nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper')) e.morale = HARPER.nerve;
+  if (e.kind !== 'harper' && e.morale < HARPER.nerve && !s.hunt && nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper' && isThreat(o))) e.morale = HARPER.nerve;
   e.morale = Math.max(0, Math.min(100, e.morale));
 }
 
@@ -895,7 +925,7 @@ function harp(s: GameState, e: Entity, dt: number): void {
     e.cooldown = 3;
     emit(s, { kind: 'song', x: e.x, y: e.y });
   }
-  const company = nearest(e, s.entities, Infinity, (o) => isHero(o) && !['harper', 'robber', 'sapper', 'relic'].includes(o.kind) && o.task !== 'flee');
+  const company = nearest(e, s.entities, Infinity, (o) => isThreat(o) && !['harper', 'robber', 'sapper', 'relic'].includes(o.kind) && o.task !== 'flee');
   if (!company) {
     if (s.pendingHeroes.length > 0) return;
     leave(s, e, 'escape', 'The harper looks round, finds nobody left to play for, and goes home.', dt);
@@ -983,7 +1013,7 @@ function reive(s: GameState, e: Entity, dt: number): void {
 }
 
 export function updateHero(s: GameState, e: Entity, dt: number): void {
-  if (e.task === 'felled') {
+  if (e.task === 'felled' || e.task === 'downed') {
     e.timer -= dt;
     if (e.timer <= 0) slay(s, e);
     return;
@@ -1000,7 +1030,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.kind === 'priest') {
-    const knight = nearest(e, s.entities, 2.5, (o) => o.kind === 'knight' || o.kind === 'lord' || o.kind === 'levy');
+    const knight = nearest(e, s.entities, 2.5, (o) => isThreat(o) && (o.kind === 'knight' || o.kind === 'lord' || o.kind === 'levy'));
     if (knight) knight.hp = Math.min(knight.maxHp, knight.hp + PRIEST_HEAL_PER_SECOND * dt);
     const afanc = nearest(e, s.entities, 3, (o) => o.kind === 'afanc');
     if (afanc) {
@@ -1051,6 +1081,25 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       walk(s, e, dt);
       return;
     }
+  }
+  const friend = rescueFor(s, e);
+  if (friend) {
+    if (distBetween(e, friend) > REACH) {
+      if (e.task !== 'toPrisoner' || e.path.length === 0 || e.repath <= 0) {
+        e.task = 'toPrisoner';
+        e.repath = 1.5;
+        setPath(s, e, { x: friend.x, y: friend.y }, 'hero');
+      }
+      walk(s, e, dt);
+      return;
+    }
+    if (e.task !== 'unlock') Object.assign(e, { task: 'unlock', timer: CELLS.open, path: [], pathGoal: null } satisfies Partial<Entity>);
+    e.timer -= dt;
+    if (e.timer <= 0) {
+      letOut(s, friend, e);
+      idle(e, 0);
+    }
+    return;
   }
   if (e.kind === 'relic' && e.stay >= PRAYER.seconds) {
     leave(s, e, 'escape', 'The bearer gets up, dusts his knees, and goes home satisfied.', dt);

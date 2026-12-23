@@ -1,4 +1,4 @@
-import { roomCost } from '../data/rooms';
+import { type RoomKey, roomCost } from '../data/rooms';
 import { Tile, type RoomTile } from './grid';
 
 /** Room prices come from src/data/rooms.ts, which the printed manual reads too. */
@@ -8,6 +8,17 @@ export const ROOM_COST: Record<RoomTile, number> = {
   [Tile.Treasury]: roomCost('treasury'),
   [Tile.Pool]: roomCost('pool'),
   [Tile.Sparring]: roomCost('sparring'),
+  [Tile.Cells]: roomCost('cells'),
+};
+
+/** The tile each room is painted with. */
+export const ROOM_TILE: Record<RoomKey, RoomTile> = {
+  lair: Tile.Lair,
+  hatchery: Tile.Hatchery,
+  treasury: Tile.Treasury,
+  pool: Tile.Pool,
+  sparring: Tile.Sparring,
+  cells: Tile.Cells,
 };
 
 export const GOLD_SEAM_PAYOUT = 25;

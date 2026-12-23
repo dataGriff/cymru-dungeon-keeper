@@ -275,6 +275,29 @@ Two tiles do not quite feed six creatures through the last waves. A third tile
 instead of the bell made no difference (37 of 60), so hunger does not explain
 all of the gap between engines and rooms. That gap is for the retuning in #73.
 
+## Cells (M11)
+
+Engines on the Hunt Returns, 48 seeds, with and without two cells (40 gold)
+bought before the engines. The first column is the seeds the numbers were tuned
+on, the second a fresh set:
+
+| Plan | Tuned on | Fresh |
+| --- | --- | --- |
+| No cells | 31 | 33 |
+| Two cells, everyone ransomed | 32 | 37 |
+| Two cells, everyone who will is persuaded | 35 | 33 |
+
+So they are worth about their price here, and do not decide a game. The first
+version halved the wins (38 of 60 to 19). Four things were wrong with it:
+
+- Mortals who saw a friend taken alive did not lose heart, as they do when one
+  dies, so half as many fled.
+- The purse was only paid with the ransom. It is now dropped at once, and the
+  ransom is extra.
+- Coblynau fetched men from the middle of a fight, and before they had set the
+  engines again.
+- Two knights came for a lord. One does now.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

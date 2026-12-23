@@ -1,4 +1,4 @@
-import { BESTIARY } from '../data/bestiary';
+import { BESTIARY, type HeroKind } from '../data/bestiary';
 import { AWEN } from '../data/steward';
 import { HERO_AFTER } from '../data/waves';
 import { crispSize } from '../render/scale';
@@ -52,28 +52,35 @@ export function createHud(): Hud {
   root.append(live);
   let lastLive = -Infinity;
   let previewKey = '';
+  const comer = (kind: HeroKind, n: number): HTMLElement => {
+    const c = el('canvas', { className: 'hud-icon' });
+    c.width = 32;
+    c.height = 32;
+    c.style.width = c.style.height = `${crispSize(32, 2, 32, window.devicePixelRatio || 1)}px`;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false;
+      drawBeast(ctx, kind, 16, 32, 2, { facing: -1 });
+    }
+    const sign = iconCanvas(HERO_AFTER[kind].sign, 2);
+    return el('span', { className: 'hud-comer', title: `${n} × ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}` }, [c, el('span', { className: 'hud-comer-n', text: `×${n}` }), sign]);
+  };
+  const byKind = (heroes: readonly HeroKind[]): { kind: HeroKind; n: number }[] => [...new Set(heroes)].map((kind) => ({ kind, n: heroes.filter((k) => k === kind).length }));
+  const inWords = (heroes: readonly HeroKind[]): string => byKind(heroes).map(({ kind, n }) => `${n} ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}`).join('; ');
   const renderPreview = (s: GameState): void => {
-    const heroes = s.wave < finalWave(s) ? nextWave(s) : [];
-    const key = heroes.join(',');
+    // The next wave, and whatever a prisoner has told of the ones after it.
+    const waves = s.wave < finalWave(s) ? [nextWave(s), ...s.schedule.waves.slice(s.wave + 1, s.known).map((w) => w.heroes)] : [];
+    const key = waves.map((w) => w.join(',')).join('|');
     if (key === previewKey) return;
     previewKey = key;
-    preview.replaceChildren();
-    const kinds = [...new Set(heroes)].map((kind) => ({ kind, n: heroes.filter((k) => k === kind).length }));
-    for (const { kind, n } of kinds) {
-      const c = el('canvas', { className: 'hud-icon' });
-      c.width = 32;
-      c.height = 32;
-      c.style.width = c.style.height = `${crispSize(32, 2, 32, window.devicePixelRatio || 1)}px`;
-      const ctx = c.getContext('2d');
-      if (ctx) {
-        ctx.imageSmoothingEnabled = false;
-        drawBeast(ctx, kind, 16, 32, 2, { facing: -1 });
-      }
-      const sign = iconCanvas(HERO_AFTER[kind].sign, 2);
-      const who = el('span', { className: 'hud-comer', title: `${n} × ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}` }, [c, el('span', { className: 'hud-comer-n', text: `×${n}` }), sign]);
-      preview.append(who);
-    }
-    preview.setAttribute('aria-label', kinds.length ? `Next wave: ${kinds.map(({ kind, n }) => `${n} ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}`).join('; ')}` : 'Next wave');
+    preview.replaceChildren(
+      ...waves.flatMap((heroes, i) => [
+        ...(i > 0 ? [el('span', { className: 'hud-later', text: `Wave ${s.wave + 1 + i}` })] : []),
+        ...byKind(heroes).map(({ kind, n }) => comer(kind, n)),
+      ]),
+    );
+    const said = waves.map((heroes, i) => `${i === 0 ? 'Next wave' : `Wave ${s.wave + 1 + i}`}: ${inWords(heroes)}`).join('. ');
+    preview.setAttribute('aria-label', said || 'Next wave');
   };
   return {
     root,
@@ -97,7 +104,7 @@ export function createHud(): Hud {
       creaturesCell.box.classList.toggle('hud-danger', beds.freeDry < 0);
       creaturesCell.box.title = `${kept} ${kept === 1 ? 'creature' : 'creatures'} in ${beds.used} of ${beds.all} beds. ${wageBill(s)} gold at the next payday.`;
       creatures.setAttribute('aria-label', `Creatures ${kept}. Beds ${beds.used} of ${beds.all}`);
-      tally.textContent = s.slain + s.fled > 0 ? `Slain ${s.slain} · Fled ${s.fled}` : '';
+      tally.textContent = s.slain + s.fled + s.taken > 0 ? `Slain ${s.slain} · Fled ${s.fled}${s.taken > 0 ? ` · Taken ${s.taken}` : ''}` : '';
       clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· seed ${s.seed}` : `· ${s.level.name}`);
       const mortals = heroCount(s) + s.pendingHeroes.length;
       if (mortals > 0) {

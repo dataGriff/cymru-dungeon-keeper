@@ -40,7 +40,7 @@ export function learnFromWave(s: GameState): void {
 /** Who has something to show for it, the most experienced first. */
 export function veteransOf(s: GameState): Veteran[] {
   return [...s.entities, ...s.hand]
-    .filter((e) => isCreature(e) && rankOf(e) >= 1)
+    .filter((e) => isCreature(e) && !e.turned && rankOf(e) >= 1)
     .sort((a, b) => b.xp - a.xp || a.id - b.id)
     .map(({ kind, name, xp }) => ({ kind, name, xp }));
 }
