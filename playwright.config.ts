@@ -1,5 +1,7 @@
 /**
- * Visual regression tests (task visual). They screenshot the built game in
+ * Browser tests, against the built game. tests/play uses it as a player
+ * would (task play): touch, keyboard, saves. tests/visual (task visual) is
+ * the visual regression: it screenshots the built game in
  * its ?still mode and the style guide, and compare with the baselines in
  * tests/visual/__screenshots__. After a deliberate visual change, run
  * `task visual:update` and commit the new baselines with the change.
@@ -10,8 +12,8 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4174;
 
 export default defineConfig({
-  testDir: 'tests/visual',
-  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  testDir: 'tests',
+  snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,

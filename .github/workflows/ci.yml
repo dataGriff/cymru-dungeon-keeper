@@ -22,11 +22,11 @@ jobs:
         run: npm ci
       - name: Lint, test, build
         run: task check
-      - name: Install Chromium for the visual tests
+      - name: Install Chromium for the browser tests
         run: npx playwright install --with-deps chromium
-      - name: Visual regression (the game in ?still mode and the style guide)
+      - name: Browser tests (playing the game, and visual regression)
         run: npx playwright test
-      - name: Upload the visual diff report
+      - name: Upload the browser test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:

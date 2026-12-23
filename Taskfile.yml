@@ -31,13 +31,19 @@ tasks:
     desc: Screenshot the built game (?still) and the style guide, and compare with tests/visual baselines
     deps: [build]
     cmds:
-      - npx playwright test
+      - npx playwright test tests/visual
+
+  play:
+    desc: Play the built game in a browser (touch, keyboard, saves; tests/play)
+    deps: [build]
+    cmds:
+      - npx playwright test tests/play
 
   visual:update:
     desc: Accept the current look as the new visual baselines (commit them with the change)
     deps: [build]
     cmds:
-      - npx playwright test --update-snapshots
+      - npx playwright test tests/visual --update-snapshots
 
   tokens:
     desc: Regenerate src/styles/tokens.css from src/design/tokens.ts

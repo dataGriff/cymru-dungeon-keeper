@@ -24,6 +24,8 @@ task dev            # serve with hot reload
 task check          # lint + test + bench + build (what CI runs)
 task sprites        # re-render art/figures.json into public/sprites.png
 task manual         # dist/manual.pdf and dist/reference-card.pdf from the game data
+task play           # play the built game in a browser: touch, keyboard, saves
+task visual         # compare screenshots with tests/visual
 task box            # box front/back/spine, 3D mock and the title art (docs/box)
 task desktop        # Tauri bundle for this platform (see docs/desktop.md)
 task release        # zip the web build and push to itch.io with butler
@@ -50,8 +52,9 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 | Pick up a creature | Hand tool: click it (opens its page), then click a tile to send it there. |
 | Read about a creature | Dig or Hand tool: click it. Or use the tabs on the manual page. |
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
-| Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. |
-| Save and load | Save / Load use the browser; Export / Import use a file. |
+| Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` picks a creature up, `Enter` on a tile sends it there and `Backspace` lets go. |
+| Touch | Tap to use the tool, drag to paint, press and hold for the right-click. |
+| Save and load | The hall saves itself after each wave and whenever you leave the page; any key on the title continues it. The Hall menu has three more slots, and Export / Import use a file. |
 | Fullscreen, timings | `F11`, `F3`. Settings has text size, board scale, reduced motion, steady torches and colour-blind safe bars. |
 | Sound | The "Sound" button, then the Mixer. It must be a click; browsers insist. |
 
@@ -80,7 +83,8 @@ src/main.ts   wiring and the game loop
 src/styleguide.ts  the living style guide (styleguide.html)
 ```
 
-Tests run against `src/sim` (with a coverage gate of 80%), the design
+`tests/play` plays the built game in a browser and `tests/visual` compares
+screenshots; both run in CI. The unit tests run against `src/sim` (with a coverage gate of 80%), the design
 system in `src/design` (tokens, contrast, fonts, art data) and board scaling, and a
 pathfinding budget enforced by `task bench`. `docs/balance.md` records the
 tuning passes; `src/sim/balance.test.ts` fails the build if the scripted
