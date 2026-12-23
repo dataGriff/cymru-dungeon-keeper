@@ -16,6 +16,7 @@ Five levels, from the Cairn to the night the Hunt comes home. A sandbox that doe
 - Nine denizens of Welsh myth, each with a page in the bestiary that fills in as you meet them.
 - Three raiders out of the Mabinogion and its neighbours, each beaten by knowing the story: Hafgan, Amaethon and Gwydion.
 - Mortals who tunnel through rock if you give them no corridor, lose their nerve, and loot the floor. Among them a tomb-robber who only wants the vault, a sapper who ignores your corridors, and a harper who sings your hounds to sleep.
+- Cells, for mortals taken alive: ransom them, question them, or talk them into working for you.
 - Gold that has to be carried, wages that have to be paid, and a Pwca who skims.
 - Pits, boulders and cold iron snares, built by Coblynau who complain.
 - The Tylwyth Teg, who will sell you a ward on the Gate at a price they consider fair.
@@ -23,7 +24,7 @@ Five levels, from the Cairn to the night the Hunt comes home. A sandbox that doe
 
 ## Controls
 
-Hand G · Dig D · Lair L · Hatchery H · Treasury T · Pool P · Sparring Floor A · Pit I · Boulder B · Snare S · Bell K · Hoard O · Oak door J · Iron door U · Horn N · Words Q W E F · Space pauses · 1/2/3 speed · R restart · F11 fullscreen. Right-click or long-press unmarks and sells. Click a creature with the Hand to lift it, and a tile to set it down; click one with the Dig tool to read its page.
+Hand G · Dig D · Lair L · Hatchery H · Treasury T · Pool P · Sparring Floor A · Cells X · Pit I · Boulder B · Snare S · Bell K · Hoard O · Oak door J · Iron door U · Horn N · Words Q W E F · Space pauses · 1/2/3 speed · R restart · F11 fullscreen. Right-click or long-press unmarks and sells. Click a creature with the Hand to lift it, and a tile to set it down; click one with the Dig tool to read its page.
 
 ## Downloads (from `release/downloads/`)
 

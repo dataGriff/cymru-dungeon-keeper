@@ -194,6 +194,16 @@
     gap: var(--sp-3);
   }
 
+  .manual-cell + .manual-cell {
+    margin-top: var(--sp-4);
+    padding-top: var(--sp-4);
+    border-top: 1px dotted rgb(var(--ink-rule-rgb) / 0.55);
+  }
+  .manual-cell .btn.active {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
   /* Turning a page. */
   .manual-turn {
     animation: manual-turn var(--dur-page) ease-out;

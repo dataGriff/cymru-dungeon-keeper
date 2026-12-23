@@ -11,6 +11,7 @@ export * from './engines';
 export * from './doors';
 export * from './horn';
 export * from './awen';
+export * from './cells';
 export * from './veterans';
 
 import { updateEntity } from './ai';

@@ -6,6 +6,9 @@ import { type Entity, fullName, isCreature, isReal, rankOf } from '../sim/entiti
 import { hidden } from '../sim/ai';
 import { eggsAt, larder } from '../sim/hatchery';
 import { EGGS } from '../data/rooms';
+import { BESTIARY } from '../data/bestiary';
+import type { Plan } from '../data/cells';
+import { guarded, prisonerAt } from '../sim/cells';
 import { portalSays } from '../sim/arrivals';
 import { isWord } from '../data/steward';
 import { RANKS } from '../data/veterans';
@@ -29,7 +32,10 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Gate]: 'The Gate',
   [Tile.Pool]: 'Pool',
   [Tile.Sparring]: 'Sparring Floor',
+  [Tile.Cells]: 'Cells',
 };
+
+const PLAN_SAYS: Record<Plan, string> = { ransom: 'ransomed', question: 'talking', persuade: 'one of yours' };
 
 /** Why the active tool would do nothing on a tile, or '' if it would work or does not aim. */
 export function refusal(s: GameState, tile: Vec, tool: Tool): string {
@@ -55,8 +61,9 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
   if (entity) {
     if (entity.kind === 'gwydion' && hidden(s)) return `A beast bridled in gold${isReal(entity) ? ' · leaves footprints' : ' · leaves no footprints'}`;
     if (entity.task === 'felled') return `${fullName(entity)} · down. Keep everyone off him for ${Math.ceil(entity.timer)}s`;
+    if (entity.task === 'downed') return `${fullName(entity)} · beaten. ${Math.ceil(entity.timer)}s for a Coblyn to carry him to a cell`;
     const rank = isCreature(entity) ? ` · ${RANKS[rankOf(entity)]?.name ?? ''}` : '';
-    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.captive ? ` · has ${fullName(entity.captive)}` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
+    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.turned ? ' · serves the hall' : '') + (entity.captive ? ` · has ${fullName(entity.captive)}` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
   }
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];
@@ -64,6 +71,12 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
   if (t === Tile.Hatchery) {
     const { eggs, most } = larder(s);
     text += ` · ${eggsAt(s, tile)} of ${EGGS.tile} eggs here, ${eggs} of ${most} in the hall`;
+  }
+  const held = prisonerAt(s, tile);
+  if (held) {
+    text += ` · ${BESTIARY[held.who.kind].name}`;
+    if (held.plan) text += `, ${PLAN_SAYS[held.plan]} in ${Math.ceil(held.left)}s`;
+    if (!guarded(s, tile)) text += ' · nobody is guarding him';
   }
   if (t === Tile.Portal) text += ` · ${portalSays(s)}`;
   if (isMarked(s.grid, tile.x, tile.y)) text += ' · marked';
@@ -103,9 +116,11 @@ export function createTooltip(): Tooltip {
         root.textContent = text;
         last = text;
       }
-      root.style.left = `${cx + 14}px`;
-      root.style.top = `${cy + 18}px`;
       root.classList.remove('hidden');
+      // Beside the pointer, or as far left of there as it takes to be read whole.
+      const room = (root.parentElement?.clientWidth ?? Infinity) - root.offsetWidth - 2;
+      root.style.left = `${Math.max(0, Math.min(cx + 14, room))}px`;
+      root.style.top = `${cy + 18}px`;
     },
     hide() {
       root.classList.add('hidden');

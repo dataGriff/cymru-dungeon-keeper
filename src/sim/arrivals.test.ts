@@ -174,9 +174,9 @@ describe('a hall that grows', () => {
   it('wages go up with the numbers past the sixth, for everybody', () => {
     const s = great(6);
     for (let i = 0; i < CROWD.over; i++) spawn(s, 'cwn', PORTAL_POS);
-    expect([wageOf(s, 'cwn'), wageBill(s)]).toEqual([8, 48]);
+    expect([wageOf(s, s.entities.at(-1)!), wageBill(s)]).toEqual([8, 48]);
     for (let i = 0; i < 6; i++) spawn(s, 'cwn', PORTAL_POS);
-    expect([wageOf(s, 'cwn'), wageBill(s)]).toEqual([13, 156]);
+    expect([wageOf(s, s.entities.at(-1)!), wageBill(s)]).toEqual([13, 156]);
     payWages(s);
     expect(s.gold).toBe(1844);
   });

@@ -1,12 +1,13 @@
 /** Who comes through the Portal, where they sleep, and what they cost by the head. */
 import { CROWD, GUESTS, type Guest, HALL, TERMS } from '../data/arrivals';
 import { BESTIARY, type BeastKind } from '../data/bestiary';
+import { CELLS } from '../data/cells';
 import { ROOMS, type RoomKey } from '../data/rooms';
+import { ROOM_TILE } from './economy';
 import { type Entity, fullName, isCreature } from './entities';
 import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
-import { type Grid, type RoomTile, Tile, tilesOf } from './grid';
+import { type Grid, Tile, tilesOf } from './grid';
 
-const TILE: Record<RoomKey, RoomTile> = { lair: Tile.Lair, hatchery: Tile.Hatchery, treasury: Tile.Treasury, pool: Tile.Pool, sparring: Tile.Sparring };
 const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
 
 /** Creatures of the hall's own, in the hand or over a ploughman's shoulder included. */
@@ -27,7 +28,7 @@ export function bedsOf(s: GameState): Beds {
   const pool = Math.min(HALL.mostBeds - lair, count(s.grid, Tile.Pool));
   let [dry, wet] = [0, 0];
   for (const e of kept(s)) {
-    const terms = TERMS[e.kind as Guest];
+    const terms = e.turned ? { beds: 1, wet: false } : TERMS[e.kind as Guest];
     if (terms.wet) wet += terms.beds;
     else dry += terms.beds;
   }
@@ -39,9 +40,9 @@ export function bedsOf(s: GameState): Beds {
 /** How many of a kind the rooms would draw, beds aside. */
 export function placesFor(s: GameState, kind: Guest): number {
   const t = TERMS[kind];
-  for (const [room, n] of Object.entries(t.rooms)) if (roomSize(s, TILE[room as RoomKey]) < n) return 0;
+  for (const [room, n] of Object.entries(t.rooms)) if (roomSize(s, ROOM_TILE[room as RoomKey]) < n) return 0;
   if (s.gold < (t.gold ?? 0)) return 0;
-  const n = Math.floor((roomSize(s, TILE[t.comesFor]) * t.many) / t.tiles);
+  const n = Math.floor((roomSize(s, ROOM_TILE[t.comesFor]) * t.many) / t.tiles);
   return t.only ? Math.min(1, n) : n;
 }
 
@@ -80,7 +81,7 @@ export function chooseArrival(s: GameState): BeastKind | null {
 export function lacking(s: GameState, kind: Guest): string {
   const t = TERMS[kind];
   const beds = bedsOf(s);
-  const short = Object.entries(t.rooms).filter(([room, n]) => roomSize(s, TILE[room as RoomKey]) < n);
+  const short = Object.entries(t.rooms).filter(([room, n]) => roomSize(s, ROOM_TILE[room as RoomKey]) < n);
   if (short.length > 0) return `wants a ${short.map(([room, n]) => `${roomName(room as RoomKey)} of ${n}`).join(' and a ')}`;
   if (s.gold < (t.gold ?? 0)) return `wants ${t.gold} gold in hand`;
   if (t.only && countKind(s, kind) > 0) return 'is here already, and there is only one';
@@ -103,10 +104,10 @@ export function portalSays(s: GameState): string {
 }
 
 /** What a wage has come to in a hall of this size. */
-export function wageOf(s: GameState, kind: BeastKind): number {
-  return Math.round(BESTIARY[kind].stats.wage * (1 + CROWD.each * Math.max(0, kept(s).length - CROWD.over)));
+export function wageOf(s: GameState, e: Pick<Entity, 'kind' | 'turned'>): number {
+  return Math.round((e.turned ? CELLS.wage : BESTIARY[e.kind].stats.wage) * (1 + CROWD.each * Math.max(0, kept(s).length - CROWD.over)));
 }
-export const wageBill = (s: GameState): number => s.entities.filter(isCreature).reduce((sum, e) => sum + wageOf(s, e.kind), 0);
+export const wageBill = (s: GameState): number => s.entities.filter(isCreature).reduce((sum, e) => sum + wageOf(s, e), 0);
 
 /** Too few beds, for too long, and the newest goes. */
 export function tickBeds(s: GameState, dt: number): void {

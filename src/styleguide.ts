@@ -242,6 +242,7 @@ function tiles(): HTMLElement {
     [Tile.Treasury, 'treasury'],
     [Tile.Pool, 'pool'],
     [Tile.Sparring, 'sparring floor'],
+    [Tile.Cells, 'cells'],
     [Tile.Portal, 'portal'],
     [Tile.Heart, 'heart'],
     [Tile.Gate, 'gate'],
@@ -330,7 +331,7 @@ function render(app: HTMLElement, theme: string): void {
   hud.update(state, false, 1);
   const log = createLog(3);
   log.update(state);
-  const manual = createManual({ onTrade: () => undefined });
+  const manual = createManual({ onTrade: () => undefined, onPrisoner: () => undefined });
   manual.setPages(allPages());
   manual.open('gwyllgi');
   manual.setEmissary(true, 40);

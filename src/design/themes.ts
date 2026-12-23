@@ -31,6 +31,7 @@ const allLights = (c: string): Widen<typeof board>['light'] => ({
   hatchery: c,
   treasury: c,
   pool: c,
+  cells: c,
   coblyn: c,
   mortal: c,
   pwca: c,

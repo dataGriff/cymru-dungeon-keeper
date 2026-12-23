@@ -784,6 +784,51 @@
     "......x.",
     "........"
    ]
+  },
+  "icon.cells": {
+   "palette": {"o": "#3a3e4a", "b": "#8a90a0", "B": "#c4cad6", "k": "#e3b341", "d": "#14141c"},
+   "rows": [
+    "..oooooooo..",
+    ".obdbddbdbo.",
+    ".oBdBddBdBo.",
+    ".oBdBddBdBo.",
+    ".obbbbbbbbo.",
+    ".oBdBddBdBo.",
+    ".oBdBddkkBo.",
+    ".oBdBddkkBo.",
+    ".obbbbbbbbo.",
+    ".oBdBddBdBo.",
+    ".oBdBddBdBo.",
+    ".obdbddbdbo."
+   ]
+  },
+  "tile.bars": {
+   "palette": {"b": "#6e7484", "B": "#a4aaba", "o": "#23252e", "k": "#e3b341"},
+   "rows": [
+    "bbbbbbbbbbbbbb",
+    "oboooboooboobo",
+    ".B...B...B..B.",
+    ".B...B...B..B.",
+    ".B...B...B..B.",
+    ".B...B...B..B.",
+    ".B...B...B..B.",
+    "bbbbbbbbbbbbbb",
+    "obooobooobkkbo",
+    ".B...B...Bkk..",
+    ".B...B...B..B.",
+    ".B...B...B..B.",
+    ".b...b...b..b.",
+    ".o...o...o..o."
+   ]
+  },
+  "glyph.turned": {
+   "palette": {"r": "#c8443c", "R": "#f08a70"},
+   "rows": [
+    ".r.r.",
+    "rRrrr",
+    ".rrr.",
+    "..r.."
+   ]
   }
  }
 }

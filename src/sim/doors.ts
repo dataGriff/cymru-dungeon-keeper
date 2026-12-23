@@ -6,7 +6,7 @@
 import { SAPPER } from '../data/bestiary';
 import { DOOR, DOORS, type DoorKind } from '../data/doors';
 import { RESET_CLEAR } from '../data/engines';
-import { type Door, type Entity, attackOf, distBetween, isHero } from './entities';
+import { type Door, type Entity, attackOf, distBetween, isHero, isThreat } from './entities';
 import { type GameState, addLog, doorAt, emit, refund, spend, touchMap, trapAt } from './game';
 import { type Grid, LOCKED, Tile, idx, inBounds, isWalkable, tileAt } from './grid';
 
@@ -96,7 +96,7 @@ export const mendCost = (d: Door): number => Math.ceil((DOORS[d.kind].stats.cost
 /** Is there work here for a Coblyn: a door to hang, or a battered one that is quiet enough and can be paid for? */
 export function doorWants(s: GameState, d: Door): boolean {
   if (!d.built) return true;
-  return d.hp < DOORS[d.kind].stats.hp && s.gold >= mendCost(d) && !s.entities.some((e) => isHero(e) && distBetween(e, d) <= RESET_CLEAR);
+  return d.hp < DOORS[d.kind].stats.hp && s.gold >= mendCost(d) && !s.entities.some((e) => isThreat(e) && distBetween(e, d) <= RESET_CLEAR);
 }
 
 /** A Coblyn puts `dt` seconds into a door. Returns true once there is no more to do. */

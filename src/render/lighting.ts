@@ -55,6 +55,9 @@ export function collectLights(g: Grid, entities: readonly Entity[], darks: reado
   tilesOf(g, Tile.Pool).forEach((p, i) => {
     if (i % 3 === 0) add(p.x, p.y, 48, alpha(B.light.pool, 0.8), i + 0.9, 0.02);
   });
+  tilesOf(g, Tile.Cells).forEach((p, i) => {
+    if (i % 2 === 0) add(p.x, p.y, 44, alpha(B.light.cells, 0.75), i + 0.3, 0.05);
+  });
   for (const e of entities) {
     if (e.kind === 'coblyn') add(e.x, e.y, 48, alpha(B.light.coblyn, 0.8), e.id);
     else if (isHero(e))

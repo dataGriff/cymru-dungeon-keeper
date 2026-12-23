@@ -1,4 +1,4 @@
-import { APPETITE_RATE, BESTIARY, type BeastKind } from '../data/bestiary';
+import { APPETITE_RATE, type Appetite, BESTIARY, type BeastKind } from '../data/bestiary';
 import type { DoorKind } from '../data/doors';
 import type { EngineKind } from '../data/engines';
 import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
@@ -25,6 +25,11 @@ export type Task =
   | 'smash'
   | 'lulled'
   | 'felled'
+  | 'downed'
+  | 'toDowned'
+  | 'toCell'
+  | 'toPrisoner'
+  | 'unlock'
   | 'toQuarry'
   | 'snatch'
   | 'strike'
@@ -109,7 +114,11 @@ export interface Entity {
   wise: boolean;
   /** One of Gwydion's images: how many blows before a creature sees through it. 0 for anything that is really there. */
   image: number;
-  /** Who is under Amaethon's arm. */
+  /** His purse is already on the floor. */
+  robbed: boolean;
+  /** A mortal who has come round to it, and serves the hall. */
+  turned: boolean;
+  /** Who is under Amaethon's arm, or over a Coblyn's shoulder. */
   captive: Entity | null;
 }
 
@@ -182,14 +191,18 @@ export interface Drop {
   gold: number;
 }
 
-export const isHero = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'mortal';
+export const isHero = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'mortal' && !e.turned;
+/** A mortal who is still a danger to anybody. */
+export const isThreat = (e: Entity): boolean => isHero(e) && e.task !== 'downed';
 /** Really there: not one of Gwydion's images. */
 export const isReal = (e: Entity): boolean => e.image === 0;
 export const isWorker = (e: Entity): boolean => e.kind === 'coblyn';
 export const isFair = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'fair';
 /** The hall's fighting denizens: not workers, not mortals, not the Fair Folk. */
 export const isCreature = (e: Entity): boolean => !isHero(e) && !isWorker(e) && !isFair(e);
-export const hungerRate = (e: Entity): number => APPETITE_RATE[BESTIARY[e.kind].stats.appetite];
+/** Mortals bring their own dinner, until they live here. */
+export const appetiteOf = (e: Entity): Appetite => (e.turned ? 'low' : BESTIARY[e.kind].stats.appetite);
+export const hungerRate = (e: Entity): number => APPETITE_RATE[appetiteOf(e)];
 /** Index into RANKS. */
 export const rankOf = (e: Entity): number => rankAt(e.xp);
 /** Has it the rank that brings its kind's trait? */
@@ -242,6 +255,8 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     noFoe: 0,
     wise: false,
     image: 0,
+    robbed: false,
+    turned: false,
     captive: null,
   };
 }

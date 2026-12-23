@@ -1,12 +1,14 @@
 import { BESTIARY, HAFGAN } from '../data/bestiary';
 import { hidden } from '../sim/ai';
 import { eggsAt } from '../sim/hatchery';
+import { CELLS } from '../data/cells';
+import { prisonerAt, secondsFor } from '../sim/cells';
 import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
 import { type Entity, isCreature, rankOf } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, PRINT_SECONDS, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
 import { defiesHorn } from '../sim/horn';
-import { GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
+import { Tile, tilesOf, GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
 import { type Light, type LightingOptions, collectLights, createLightMap, drawLighting, lightAt } from './lighting';
 import { alpha } from '../design/color';
 import { B, look } from './colors';
@@ -14,7 +16,7 @@ import { Particles } from './particles';
 import { drawPixels, mapSize } from './pixels';
 import { type BeastTint, drawBeast, drawDoor, drawEngine } from './sprites';
 import { TileLayer, createTileLayer, syncTileLayer } from './tilelayer';
-import { PX, TILE, drawAnimatedTile, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
+import { PX, TILE, drawAnimatedTile, drawBars, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
 
 export interface BoardView {
   canvas: HTMLCanvasElement;
@@ -71,7 +73,7 @@ function place(e: Entity, alpha: number): Placed {
 }
 
 function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' | 'dead' {
-  if (e.task === 'felled') return 'dead';
+  if (e.task === 'felled' || e.task === 'downed') return 'dead';
   if (e.task === 'sleep' || e.task === 'lulled') return 'sleep';
   if (e.task === 'eat') return 'eat';
   if (e.task === 'spar') return e.timer % 1 > 0.6 ? 'attack' : 'idle';
@@ -130,12 +132,13 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
   }
   if (e.dazed > 0) drawPixels(ctx, 'glyph.dazed', cx - 2 * PX, top - PX, PX, { color: B.gold });
   if (deaf) drawPixels(ctx, 'glyph.deaf', cx + 4 * PX, top, PX, { color: B.bone });
-  if (e.task === 'felled') {
-    // How long he has been let alone, out of how long he must be.
+  if (e.turned) drawPixels(ctx, 'glyph.turned', cx - 2 * PX, top - 3 * PX, PX);
+  if (e.task === 'felled' || e.task === 'downed') {
+    // How long he has been let alone, out of how long he must be; or how long he has left.
     ctx.fillStyle = B.ink;
     ctx.fillRect(Math.round(cx) - 9, top + 6 * PX - 1, 18, 5);
     ctx.fillStyle = B.mark;
-    ctx.fillRect(Math.round(cx) - 8, top + 6 * PX, Math.round(16 * (1 - e.timer / HAFGAN.down)), 3);
+    ctx.fillRect(Math.round(cx) - 8, top + 6 * PX, Math.round(16 * (e.task === 'downed' ? e.timer / CELLS.down : 1 - e.timer / HAFGAN.down)), 3);
     return;
   }
   if (e.hp < e.maxHp && !masked) {
@@ -283,6 +286,17 @@ export function drawBoard(
     drawPixels(ctx, 'horn.planted', (s.horn.x + 0.5) * TILE - (w / 2) * PX, (s.horn.y + 0.5) * TILE - (h / 2) * PX, PX);
   }
   for (const b of s.boulders) drawEngine(ctx, 'boulder', (b.x + 0.5) * TILE, (b.y + 0.5) * TILE, PX);
+  for (const c of tilesOf(g, Tile.Cells)) {
+    const held = prisonerAt(s, c);
+    if (held) drawBeast(ctx, held.who.kind, (c.x + 0.5) * TILE, (c.y + 1) * TILE - PX, SPRITE_PX, { t, facing: held.who.facing, action: 'idle' });
+    drawBars(ctx, c.x, c.y);
+    if (!held?.plan) continue;
+    const { x, y } = { x: c.x * TILE + 6, y: c.y * TILE + TILE - 5 };
+    ctx.fillStyle = B.hp.back;
+    ctx.fillRect(x, y, 16, 3);
+    ctx.fillStyle = B.mark;
+    ctx.fillRect(x, y, Math.round(16 * (1 - held.left / secondsFor(s, c, held.plan))), 3);
+  }
   const placed = [...s.entities].sort((a, b) => a.y - b.y).map((e) => place(e, alpha));
   for (const p of placed) drawGround(ctx, p);
 

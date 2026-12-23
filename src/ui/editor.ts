@@ -20,6 +20,7 @@ export const PALETTE: { tile: Tile; label: string; key: string }[] = [
   { tile: Tile.Treasury, label: 'Treasury', key: '9' },
   { tile: Tile.Pool, label: 'Pool', key: '0' },
   { tile: Tile.Sparring, label: 'Sparring Floor', key: '-' },
+  { tile: Tile.Cells, label: 'Cells', key: '=' },
 ];
 
 export interface Editor {

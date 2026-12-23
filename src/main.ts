@@ -11,6 +11,7 @@ import { lift, liftBlock, setDown } from './sim/hand';
 import { plantHorn } from './sim/horn';
 import { planDoor, sellDoor } from './sim/doors';
 import { planTrap } from './sim/engines';
+import { decide } from './sim/cells';
 import { type GameState, type Pages, createGame, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, takeEvents, trade } from './sim/game';
 import { type Entity, entityOnTile, fullName, isHero, nextEntity, tileOf } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
@@ -115,6 +116,9 @@ function main(): void {
   const manual = createManual({
     onTrade: (kind) => {
       trade(state, kind);
+    },
+    onPrisoner: (id, plan) => {
+      decide(state, id, plan);
     },
   });
   manual.setPages(state.pages);
@@ -883,6 +887,7 @@ function main(): void {
     toolbar.update(state);
     log.update(state);
     manual.setHall(state.entities);
+    manual.setPrisoners(state);
     manual.setEmissary(emissary(state) !== undefined, state.gold);
     const pk = JSON.stringify(state.pages);
     if (pk !== pagesKey) {

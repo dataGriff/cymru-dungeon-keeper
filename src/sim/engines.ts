@@ -5,7 +5,7 @@
  */
 import { BESTIARY } from '../data/bestiary';
 import { BELL, ENGINES, type EngineKind, HOARD, RESET_CLEAR } from '../data/engines';
-import { type Boulder, type Entity, type Trap, distBetween, isCreature, isFair, isHero, isReal } from './entities';
+import { type Boulder, type Entity, type Trap, distBetween, isCreature, isFair, isHero, isThreat, isReal } from './entities';
 import { type GameState, addLog, damage, doorAt, emit, offendEmissary, refund, spend, standingDoor, trapAt } from './game';
 import { Tile, type Vec, inBounds, isWalkable, tileAt } from './grid';
 
@@ -34,7 +34,7 @@ export function planTrap(s: GameState, x: number, y: number, kind: EngineKind): 
 
 /** Is there work here for a Coblyn: a planned engine, or a spent one that is quiet enough and can be paid for? */
 export const wantsCoblyn = (s: GameState, t: Trap): boolean =>
-  !t.built && (!t.spent || (s.gold >= ENGINES[t.kind].stats.reset && !s.entities.some((e) => isHero(e) && distBetween(e, t) <= RESET_CLEAR)));
+  !t.built && (!t.spent || (s.gold >= ENGINES[t.kind].stats.reset && !s.entities.some((e) => isThreat(e) && distBetween(e, t) <= RESET_CLEAR)));
 
 /** A Coblyn has finished with it. A spent engine is paid for now, and stays spent if the gold has gone. */
 export function armTrap(s: GameState, t: Trap): void {

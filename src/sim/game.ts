@@ -14,6 +14,7 @@ import {
 import type { DoorKind } from '../data/doors';
 import { EXPOSED, type EngineKind } from '../data/engines';
 import { type Level, THE_CAIRN } from '../data/levels';
+import { ROOMS, type RoomEntry } from '../data/rooms';
 import { AWEN, type WordKind } from '../data/steward';
 import { TRAIT } from '../data/veterans';
 import type { WaveSchedule } from '../data/waves';
@@ -23,6 +24,7 @@ import {
   FIRST_PAYDAY,
   PAY_INTERVAL,
   ROOM_COST,
+  ROOM_TILE,
   TREASURY_BASE_CAPACITY,
   TREASURY_REGION_BONUS,
   UNPAID_TOLERANCE,
@@ -53,6 +55,7 @@ import {
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
 import { chooseArrival, tickBeds, wageOf } from './arrivals';
+import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
 import { type Nest, tickHatchery } from './hatchery';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
 import { WAVE_STAGGER } from './waves';
@@ -97,7 +100,7 @@ export type SimEvent =
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
-  | { kind: 'lift' | 'drop' | 'horn' | 'rank' | 'rob' | 'smash' | 'song' | 'fell' | 'whole' | 'snatch' | 'glamour'; x: number; y: number }
+  | { kind: 'lift' | 'drop' | 'horn' | 'rank' | 'rob' | 'smash' | 'song' | 'fell' | 'whole' | 'snatch' | 'glamour' | 'jail'; x: number; y: number }
   | { kind: 'door'; what: 'key' | 'knock' | 'break'; door: DoorKind; x: number; y: number }
   | { kind: 'spring'; engine: EngineKind; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
@@ -173,6 +176,11 @@ export interface GameState {
   tegCooldown: number;
   /** Hatchery tiles that are not full. */
   nests: Nest[];
+  prisoners: Prisoner[];
+  /** Mortals taken alive. */
+  taken: number;
+  /** Waves up to this one have been told of by somebody who should know. */
+  known: number;
   /** When the steward was last told that the Hatchery was bare. */
   bareAt: number;
   /** Seconds the hall has been short of beds. */
@@ -255,6 +263,9 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     wardUntil: 0,
     tegCooldown: 0,
     nests: [],
+    prisoners: [],
+    taken: 0,
+    known: 0,
     bareAt: -1e6,
     bedless: 0,
     squabbleLogAt: -Infinity,
@@ -431,6 +442,7 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
   }
   // A trap or a door keeps its tile: a room over it would hide it, not remove it.
   if (t !== Tile.Floor || trapAt(s, x, y) || doorAt(s, x, y)) return 'blocked';
+  if (!roomsOf(s.level).some((r) => ROOM_TILE[r.key] === room)) return 'blocked';
   if (!spend(s, ROOM_COST[room])) return 'poor';
   setTile(s.grid, x, y, room);
   touchMap(s, x, y);
@@ -475,6 +487,9 @@ function leaveRubble(s: GameState, x: number, y: number): void {
   s.rubble.push({ x, y, t: s.time });
   if (s.rubble.length > 32) s.rubble.shift();
 }
+
+/** The rooms this level lets the steward build. */
+export const roomsOf = (level: Level): RoomEntry[] => ROOMS.filter((r) => !level.without?.includes(r.key));
 
 /** Largest contiguous region of a room. Arrival rules read this, not raw tile counts. */
 export const roomSize = (s: GameState, room: RoomTile): number => largestRegion(s.grid, room);
@@ -541,6 +556,10 @@ export function dispel(s: GameState): boolean {
 
 /** Dead, and this time he stays so. */
 export function slay(s: GameState, target: Entity): void {
+  if (takeDown(s, target)) {
+    loseHeart(s, target);
+    return;
+  }
   removeEntity(s, target);
   const at = { x: Math.round(target.x), y: Math.round(target.y) };
   s.corpses.push({ kind: target.kind, x: at.x, y: at.y, facing: target.facing, t: s.time });
@@ -551,20 +570,35 @@ export function slay(s: GameState, target: Entity): void {
     studyPage(s, kind);
     s.slain += 1;
     if (target.captive) letGo(s, target);
-    const gold = HERO_DROP[kind] + target.carrying;
-    dropGold(s, at, gold);
+    const gold = spillPurse(s, target);
     addLog(s, DEATH_LOG[kind](gold));
-    // The levy's nerve goes with the first of them to fall.
-    if (kind === 'levy') {
-      for (const o of s.entities) if (o.kind === 'levy') o.morale = 0;
-    }
-    // Allies who saw it lose heart.
-    for (const o of s.entities) {
-      if (isHero(o) && Math.hypot(o.x - target.x, o.y - target.y) <= 6) o.morale = Math.max(0, o.morale - 25);
-    }
+    // One who has lain there twenty seconds already has been grieved for.
+    if (target.task !== 'downed') loseHeart(s, target);
   } else {
     dropGold(s, at, target.carrying);
+    dropCaptive(s, target);
     addLog(s, `The hall is quieter. ${fullName(target)} has been slain.`);
+  }
+}
+
+/** His purse, once, and whatever he has picked up since. */
+export function spillPurse(s: GameState, e: Entity): number {
+  const gold = (e.robbed ? 0 : HERO_DROP[e.kind as HeroKind]) + e.carrying;
+  dropGold(s, { x: Math.round(e.x), y: Math.round(e.y) }, gold);
+  e.robbed = true;
+  e.carrying = 0;
+  return gold;
+}
+
+/** What the others make of seeing him go down. */
+function loseHeart(s: GameState, fallen: Entity): void {
+  // The levy's nerve goes with the first of them to fall.
+  if (fallen.kind === 'levy') {
+    for (const o of s.entities) if (o.kind === 'levy') o.morale = 0;
+  }
+  // Allies who saw it lose heart.
+  for (const o of s.entities) {
+    if (isHero(o) && Math.hypot(o.x - fallen.x, o.y - fallen.y) <= 6) o.morale = Math.max(0, o.morale - 25);
   }
 }
 
@@ -694,10 +728,10 @@ export function payWages(s: GameState): void {
   let paid = 0;
   let owed = 0;
   // Settled before anybody is paid, so that nobody's leaving changes it for the next in line.
-  const wages = new Map(s.entities.filter(isCreature).map((e) => [e.kind, wageOf(s, e.kind)]));
+  const wages = new Map(s.entities.filter(isCreature).map((e) => [e, wageOf(s, e)]));
   for (const e of [...s.entities]) {
     if (!isCreature(e)) continue;
-    const wage = wages.get(e.kind) ?? 0;
+    const wage = wages.get(e) ?? 0;
     if (wage <= 0) continue;
     if (spend(s, wage)) {
       paid += wage;
@@ -730,7 +764,10 @@ function tickWages(s: GameState, dt: number): void {
 // ---------- waves ----------
 
 /** The next wave's composition, for the HUD preview; empty after the last. */
-export const nextWave = (s: GameState): HeroKind[] => s.schedule.waves[s.wave]?.heroes ?? [];
+export const nextWave = (s: GameState): HeroKind[] => {
+  const spec = s.schedule.waves[s.wave];
+  return spec ? [...spec.heroes, ...partyToCome(s)] : [];
+};
 
 /** A raider with a name is announced a wave ahead, and the whole of his page can be read from then. */
 function announce(s: GameState): void {
@@ -746,7 +783,7 @@ function tickWaves(s: GameState, dt: number): void {
   if (spec && s.time >= spec.at) {
     s.wave += 1;
     s.nextWaveAt = s.schedule.waves[s.wave]?.at ?? Infinity;
-    s.pendingHeroes.push(...spec.heroes);
+    s.pendingHeroes.push(...spec.heroes, ...rescueParty(s));
     s.pendingGate = Math.min(spec.gate, Math.max(0, s.gates.length - 1));
     s.spawnTimer = 0;
     s.waveActive = true;
@@ -841,6 +878,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   while (s.corpses.length > 0 && s.time - (s.corpses[0] as { t: number }).t > CORPSE_SECONDS) s.corpses.shift();
   tickArrivals(s, dt);
   tickHatchery(s, dt);
+  tickCells(s, dt);
   tickBeds(s, dt);
   tickWages(s, dt);
   tickWaves(s, dt);

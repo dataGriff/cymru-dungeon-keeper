@@ -2,7 +2,7 @@
  * The rooms a steward can paint, in toolbar order, with what they cost and
  * what the manual says about them. The sim's ROOM_COST is derived from this.
  */
-export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring';
+export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells';
 
 export interface RoomEntry {
   key: RoomKey;
@@ -48,6 +48,13 @@ export const ROOMS: readonly RoomEntry[] = [
     cost: 10,
     text: 'Sand, a chalk ring and a straw man in a knight’s hat. Creatures with nothing better to do practise here, one to a tile, at a gold piece a bout. It teaches them as far as Proven and no further; the straw man does not hit back.',
     large: { tiles: 4, text: 'A Sparring Floor of 4 or more: each bout teaches half as much again.' },
+  },
+  {
+    key: 'cells',
+    name: 'Cells',
+    cost: 20,
+    text: 'Straw, a bucket and a good lock. With one free, the Coblynau bring in beaten mortals alive, one to a tile, to be ransomed, questioned or talked round.',
+    large: { tiles: 4, text: 'Cells of 4 or more: every one of those takes a third less time.' },
   },
 ];
 

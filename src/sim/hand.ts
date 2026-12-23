@@ -4,7 +4,7 @@
  * wounds, wages, a mortal's sword) can happen to it.
  */
 import { HAND } from '../data/steward';
-import { type Entity, isHero } from './entities';
+import { type Entity, isHero, isThreat } from './entities';
 import { type GameState, emit, heartOf, removeEntity } from './game';
 import { type Grid, Tile, type Vec, idx, inBounds, isRoom, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
 
@@ -64,7 +64,7 @@ export function dropBlock(s: GameState, p: Vec): DropBlock | null {
   if (s.hand.length === 0) return 'empty';
   const why = groundBlock(s, p);
   if (why) return why;
-  return s.entities.some((e) => isHero(e) && Math.hypot(e.x - p.x, e.y - p.y) <= HAND.gap) ? 'near' : null;
+  return s.entities.some((e) => isThreat(e) && Math.hypot(e.x - p.x, e.y - p.y) <= HAND.gap) ? 'near' : null;
 }
 
 /** Set down the last creature lifted, or with `all` everything in the hand. */

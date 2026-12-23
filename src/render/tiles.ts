@@ -302,6 +302,17 @@ function sparringGrid(g: Grid, x: number, y: number): TileGrid {
   return out;
 }
 
+function cellsGrid(g: Grid, x: number, y: number): TileGrid {
+  // Wet flags with a heap of straw in the corner. The bars go up in front of whoever is there: drawBars.
+  const out = floorGrid(g, x, y, (X, Y) => (Y % 5 === 0 || (X + (Math.floor(Y / 5) % 2) * 3) % 7 === 0 ? B.cells.damp : hash2(X, Y, 101) < 0.5 ? B.cells.stone[0] : B.cells.stone[1]));
+  for (let ly = 9; ly < 13; ly++) for (let lx = 1; lx < 9; lx++) if (hash2(x * LP + lx, y * LP + ly, 102) < 0.75) put(out, lx, ly, B.cells.straw[(lx * 2 + ly) % 2] as string);
+  roomEdges(out, g, x, y, B.cells.edge, B.cells.edgeDark);
+  return out;
+}
+
+/** The front of a cell, over whoever is in it. */
+export const drawBars = (ctx: CanvasRenderingContext2D, x: number, y: number): void => drawPixels(ctx, 'tile.bars', x * TILE, y * TILE, PX);
+
 // ---------- landmarks ----------
 
 function heartGrid(g: Grid, x: number, y: number): TileGrid {
@@ -375,6 +386,8 @@ export function tileGrid(g: Grid, x: number, y: number): TileGrid {
       return poolGrid(g, x, y);
     case Tile.Sparring:
       return sparringGrid(g, x, y);
+    case Tile.Cells:
+      return cellsGrid(g, x, y);
     case Tile.Heart:
       return heartGrid(g, x, y);
     case Tile.Portal:
