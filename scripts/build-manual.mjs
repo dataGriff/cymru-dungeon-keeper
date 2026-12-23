@@ -327,6 +327,7 @@ const CONTROLS = [
   ['Doors', 'J U', 'Oak and iron. Plan in a gap one tile wide. Click a hung one to turn the key; right-click to sell it.'],
   ['Horn', 'N', 'Plant it on floor. Click it again, or right-click anywhere, to take it up.'],
   ['Words', 'QWEF', 'Mend, Dark, Haste, Fall. Click where it is wanted; Haste needs no aiming. Right-click thinks better of it.'],
+  ['Call them', 'Y', 'Between waves: the next one comes at once, and Arawn pays for the time saved. The hall has twenty seconds first.'],
   ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
   ['Speed', '1 2 3', 'How fast the hall runs.'],
   ['Restart', 'R', 'Asks first.'],
@@ -340,8 +341,8 @@ const ENGINE_TOOLS = ['Pit', 'Boulder', 'Snare', 'Bell', 'Hoard'];
 const CARD_CONTROLS = CONTROLS.flatMap((row) => {
   if (row[0] === ROOM_TOOLS[0]) return [['Rooms', keysOf(ROOM_TOOLS), `Paint onto floor: ${ROOM_TOOLS.join(', ')}.`]];
   if (row[0] === ENGINE_TOOLS[0]) return [['Engines', keysOf(ENGINE_TOOLS), `Plan on floor: ${ENGINE_TOOLS.join(', ')}.`]];
-  if (row[0] === 'Pause') return [['Time', '—', 'Space pauses, 1 2 3 set the speed, R starts again, asking first.']];
-  return [...ROOM_TOOLS, ...ENGINE_TOOLS, 'Speed', 'Restart', 'Sound'].includes(row[0]) ? [] : [row];
+  if (row[0] === 'Pause') return [['Time', '—', 'Space pauses, 1 2 3 set the speed, Y calls the next wave early for gold, and R starts again, asking first.']];
+  return [...ROOM_TOOLS, ...ENGINE_TOOLS, 'Call them', 'Speed', 'Restart', 'Sound'].includes(row[0]) ? [] : [row];
 });
 
 const ARRIVALS = [

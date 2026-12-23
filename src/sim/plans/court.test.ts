@@ -7,4 +7,5 @@ playLevel('fair-court', {
   engines: [0.65, 1],
   mixed: [0.35, 0.95],
   person: [0.65, 1],
+  hasty: [0.7, 1],
 });

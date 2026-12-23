@@ -18,7 +18,7 @@ import { type Level, THE_CAIRN } from '../data/levels';
 import { ROOMS, type RoomEntry } from '../data/rooms';
 import { AWEN, type WordKind } from '../data/steward';
 import { TRAIT } from '../data/veterans';
-import type { WaveSchedule } from '../data/waves';
+import { BREATH, type WaveSchedule } from '../data/waves';
 import {
   GOLD_SEAM_PAYOUT,
   HEART_HP,
@@ -147,6 +147,10 @@ export interface GameState {
   wave: number;
   /** When the next wave is announced, or Infinity after the last. */
   nextWaveAt: number;
+  /** Sim time until which the hall is left in peace after a wave. */
+  graceUntil: number;
+  /** How far behind its time the latest wave came, in seconds. */
+  late: number;
   /** Heroes still queued to step through the Gate for the current wave. */
   pendingHeroes: HeroKind[];
   /** Which Gate the pending heroes use. */
@@ -248,6 +252,8 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     drops: [],
     wave: 0,
     nextWaveAt: schedule.waves[0]?.at ?? Infinity,
+    graceUntil: 0,
+    late: 0,
     pendingHeroes: [],
     pendingGate: 0,
     slain: 0,
@@ -793,11 +799,24 @@ function announce(s: GameState): void {
   }
 }
 
+/** How far behind its time the next wave is, or the last one was. */
+const lateness = (s: GameState): number => {
+  const spec = s.schedule.waves[s.wave];
+  return spec ? Math.max(0, s.time - spec.at, s.nextWaveAt - spec.at) : s.late;
+};
+
+/** When Arawn is home. Never sooner than he said, and if the mortals are late then so is he: he has the same stair to come down. */
+export const huntAt = (s: GameState): number => (s.level.win.kind === 'hunt' ? s.level.win.at + lateness(s) : Infinity);
+
 function tickWaves(s: GameState, dt: number): void {
   const spec = s.schedule.waves[s.wave];
-  if (spec && s.time >= spec.at) {
+  // One that is due waits for the hall to be done with the last, but not for ever. Nobody comes after the Hunt.
+  if (spec && !s.hunt && s.time >= s.nextWaveAt + (s.waveActive ? BREATH.patience : 0)) {
+    s.late = lateness(s);
     s.wave += 1;
-    s.nextWaveAt = s.schedule.waves[s.wave]?.at ?? Infinity;
+    const next = s.schedule.waves[s.wave];
+    // Called early, the rest come early too. Kept waiting, they make up the time.
+    s.nextWaveAt = next ? Math.min(next.at, s.time + next.at - spec.at) : Infinity;
     s.pendingHeroes.push(...spec.heroes, ...rescueParty(s));
     s.pendingGate = Math.min(spec.gate, Math.max(0, s.gates.length - 1));
     s.spawnTimer = 0;
@@ -826,7 +845,7 @@ export const HUNT_HOUNDS_PER_GATE = 4;
  * nerve breaks, and Arawn's own hounds come down through every Gate.
  */
 function tickHunt(s: GameState): void {
-  if (s.hunt || s.level.win.kind !== 'hunt' || s.time < s.level.win.at) return;
+  if (s.hunt || s.time < huntAt(s)) return;
   s.hunt = true;
   s.pendingHeroes = [];
   s.horn = null; // there is only one horn in the hall now, and it is not yours
@@ -848,6 +867,8 @@ function tickHunt(s: GameState): void {
 function checkWaveCleared(s: GameState): void {
   if (!s.waveActive || s.pendingHeroes.length > 0 || heroCount(s) > 0) return;
   s.waveActive = false;
+  s.graceUntil = s.time + BREATH.grace;
+  s.nextWaveAt = Math.max(s.nextWaveAt, s.graceUntil);
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
   learnFromWave(s);
   if (s.wave < finalWave(s)) addLog(s, 'The stair is quiet again. The hall counts its wounds and its gold.');

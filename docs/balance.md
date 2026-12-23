@@ -22,7 +22,8 @@ Treasury of 2; the vault first in a poor hall). After that:
 
 "Heart left", "creatures lost" and "gold unspent" are averages of every game,
 won or lost. "Quiet" is the share of the time with no mortal in the hall. 30
-games each, after M11 and before the campaign is retuned in #73:
+games each, after M11, before the breath between waves (#74) and before the
+campaign is retuned (#73):
 
 ### The Cairn
 
@@ -424,8 +425,27 @@ seeds, before and after:
 It was not worked out how much each change is worth. The campaign is retuned
 in #73, from here.
 
+## A breath after each wave (M12)
+
+A wave that is due now waits for the one before it to be cleared, for up to 45
+seconds, and the hall then has at least 20 seconds to itself. A wave can be
+called early, for half a gold a second, and the rest then come early too. 12
+games each, the same seeds, for the plans it changed most on the Hunt Returns:
+
+| Plan | Fixed clock | With a breath |
+| --- | --- | --- |
+| The opening, then nothing | 0 of 12 | 3 of 12 |
+| Engines, no more rooms | 1 of 12 | 4 of 12 |
+| More rooms | 10 of 12 | 12 of 12 |
+
+- **Arawn has to be late when the last wave is.** With the Hunt at a fixed time,
+  every plan won all 12: the breath put the fifth wave off until he was home,
+  so a hall that killed slowly never met it.
+- **Calling early is safe and pays a little.** The steward who calls every wave
+  after the first won all 60 of its games, against 59 of 60 for the same
+  steward who waits. The Cairn has the hall's gold up from 31 to 68.
+- The Pool and the Seam did not change.
+
 ## Still open
 
-- Waves currently arrive on a fixed clock. A short grace after a wave is
-  cleared (say, never less than 30s) would smooth the unlucky seeds.
 - Run `task balance` after any change to a stat or a wave.

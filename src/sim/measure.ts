@@ -17,6 +17,7 @@ export const STRATEGIES = {
   engines: { what: 'Engines, no more rooms', then: ENGINES_ONLY },
   mixed: { what: "The Gwyllgi's rooms and engines", then: MIXED },
   person: { what: 'The same, with the hand, Mend and trades', then: MIXED, opts: { inPerson: true } },
+  hasty: { what: 'The same, calling each wave early', then: MIXED, opts: { inPerson: true, calls: true } },
 } satisfies Record<string, Strategy>;
 export type StrategyKey = keyof typeof STRATEGIES;
 export const STRATEGY_KEYS = Object.keys(STRATEGIES) as StrategyKey[];

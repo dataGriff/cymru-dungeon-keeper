@@ -7,6 +7,7 @@ import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entit
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
+import { callWave } from './sim/calling';
 import { type Veteran, veteransOf } from './sim/veterans';
 import { lift, liftBlock, setDown } from './sim/hand';
 import { plantHorn } from './sim/horn';
@@ -112,7 +113,10 @@ function main(): void {
       sizeBoard();
     }
   };
-  const hud = createHud();
+  const call = (): void => {
+    if (started && !editing && overlay.mode !== 'confirm') callWave(state);
+  };
+  const hud = createHud(call);
   const log = createLog(3);
   const manual = createManual({
     onTrade: (kind) => {
@@ -782,6 +786,10 @@ function main(): void {
     if (key === 'r') {
       if (state.status === 'playing') askRestart();
       else restart();
+      return;
+    }
+    if (key === 'y') {
+      call();
       return;
     }
     if ((key === 'c' || key === 'm') && started && !editing && overlay.mode !== 'confirm') {

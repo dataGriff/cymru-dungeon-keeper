@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HERO_DROP } from '../data/bestiary';
-import { CAIRN, SIEGE } from '../data/waves';
+import { BREATH, CAIRN, SIEGE } from '../data/waves';
 import { AFANC_DREAD } from './ai';
 import { createGame, damage, finalWave, heroCount, nextWave, spawn } from './game';
 import { GATE_POS, Tile, setTile } from './grid';
@@ -25,9 +25,10 @@ describe('wave schedules', () => {
     expect(finalWave(s)).toBe(3);
     expect(nextWave(s)).toEqual(CAIRN.waves[0]?.heroes);
     s.entities = [];
+    s.heartHp = 1e6; // nobody stops the first wave, so the second gives it a while and then comes
     run(s, 41);
     expect(nextWave(s)).toEqual(CAIRN.waves[1]?.heroes);
-    run(s, 56);
+    run(s, 56 + BREATH.patience);
     expect(s.wave).toBe(2);
     run(s, 6);
     const kinds = s.entities
