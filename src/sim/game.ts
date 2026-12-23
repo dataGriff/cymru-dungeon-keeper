@@ -57,6 +57,7 @@ import {
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
 import { chooseArrival, tickBeds, wageOf } from './arrivals';
+import { type Book, countHeads, newBook, writeOff } from './book';
 import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
 import { type Nest, tickHatchery } from './hatchery';
@@ -196,6 +197,8 @@ export interface GameState {
   brews: Brew[];
   /** Mortals taken alive. */
   taken: number;
+  /** What is written down for the end. */
+  book: Book;
   /** Waves up to this one have been told of by somebody who should know. */
   known: number;
   /** When the steward was last told that the Hatchery was bare. */
@@ -290,6 +293,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     fallen: [],
     brews: [],
     taken: 0,
+    book: newBook(),
     known: 0,
     bareAt: -1e6,
     bedless: 0,
@@ -430,6 +434,7 @@ export const looseGold = (s: GameState): number => s.drops.reduce((n, d) => n + 
 export function depositGold(s: GameState, amount: number): number {
   const take = Math.min(amount, treasurySpace(s));
   s.gold += take;
+  s.book.earned += take;
   return amount - take;
 }
 
@@ -461,6 +466,7 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
     const over = Math.max(0, vaultGold(s) - treasuryCapacity(s.grid));
     if (over > 0) {
       s.gold -= over;
+      s.book.earned -= over; // it was, and will be again when somebody picks it up
       dropGold(s, { x, y }, over);
       addLog(s, `${over} gold spills from the broken vault. Someone should pick that up.`);
     }
@@ -602,6 +608,7 @@ export function slay(s: GameState, target: Entity): void {
     const kind = target.kind as HeroKind;
     studyPage(s, kind);
     s.slain += 1;
+    if (kind === 'hafgan') s.book.king = true;
     if (target.captive) letGo(s, target);
     const gold = spillPurse(s, target);
     addLog(s, DEATH_LOG[kind](gold));
@@ -610,6 +617,7 @@ export function slay(s: GameState, target: Entity): void {
   } else {
     dropGold(s, at, target.carrying);
     dropCaptive(s, target);
+    writeOff(s, target, 'slain');
     addLog(s, `The hall is quieter. ${fullName(target)} has been slain.${kept ? ' There is the Cauldron, if a Coblyn is quick.' : ''}`);
   }
 }
@@ -665,7 +673,9 @@ export function heroFlees(s: GameState, e: Entity): void {
   if (e.image > 0) return;
   if (e.kind === 'gwydion') dispel(s);
   s.fled += 1;
+  s.book.stolen += e.carrying;
   if (e.captive) {
+    writeOff(s, e.captive, 'taken');
     addLog(s, `Amaethon is gone up the stair with ${fullName(e.captive)} under his arm. There has been a war about less.`);
     return;
   }
@@ -673,7 +683,10 @@ export function heroFlees(s: GameState, e: Entity): void {
 }
 
 export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].stats.attack): void {
-  s.heartHp = Math.max(0, s.heartHp - blow);
+  const was = s.heartHp;
+  s.heartHp = Math.max(0, was - blow);
+  const kind = e.kind as HeroKind;
+  s.book.struck[kind] = (s.book.struck[kind] ?? 0) + was - s.heartHp;
   emit(s, { kind: 'heart' });
   if (!e.struckHeart) {
     e.struckHeart = true;
@@ -693,6 +706,7 @@ export const emissary = (s: GameState): Entity | undefined => s.entities.find(is
 export function offendEmissary(s: GameState, e: Entity, how: 'struck' | 'robbed'): void {
   removeEntity(s, e);
   s.tegCooldown = TEG_COOLDOWN * 2;
+  s.book.offended += 1;
   addLog(
     s,
     how === 'struck'
@@ -775,6 +789,7 @@ export function payWages(s: GameState): void {
     e.unpaid += 1;
     if (e.unpaid >= UNPAID_TOLERANCE) {
       removeEntity(s, e);
+      writeOff(s, e, 'unpaid');
       addLog(s, `Twice unpaid, ${fullName(e)} has gone to find a hall that keeps its word.`);
     }
   }
@@ -933,6 +948,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickLesson(s, dt);
   tickWaves(s, dt);
   tickHunt(s);
+  countHeads(s);
   for (const e of [...s.entities]) {
     if (!s.entities.includes(e)) continue;
     e.px = e.x;

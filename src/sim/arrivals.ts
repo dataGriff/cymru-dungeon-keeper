@@ -7,6 +7,7 @@ import { ROOM_TILE } from './economy';
 import { type Entity, fullName, isCreature, isWorker } from './entities';
 import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
 import { Tile, type Vec, idx, regionsOf, tilesOf } from './grid';
+import { writeOff } from './book';
 import { hallReach } from './hand';
 
 const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
@@ -133,5 +134,6 @@ export function tickBeds(s: GameState, dt: number): void {
   s.bedless = HALL.patience - HALL.again;
   if (!newest) return;
   removeEntity(s, newest);
+  writeOff(s, newest, 'homeless');
   addLog(s, `With nowhere to lie down, ${fullName(newest)} has gone.`);
 }

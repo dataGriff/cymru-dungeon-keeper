@@ -2,6 +2,7 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
+import { writeOff } from './book';
 import { poolsOf } from './arrivals';
 import { AMAETHON, BESTIARY, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
 import { CELLS } from '../data/cells';
@@ -774,6 +775,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     }
     if (e.hunger > HUNGER_LEAVE && (shut || !food)) {
       removeEntity(s, e);
+      writeOff(s, e, 'unfed');
       addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`);
       return;
     }
@@ -901,6 +903,7 @@ function rob(s: GameState, e: Entity, dt: number): boolean {
     if (e.timer > 0) return true;
     const take = Math.min(ROBBER.sack - e.carrying, vaultGold(s));
     s.gold -= take;
+    s.book.lifted += take;
     e.carrying += take;
     emit(s, { kind: 'rob', x: e.x, y: e.y });
     leave(s, e, 'escape', `The tomb-robber has ${e.carrying} gold in his sack and is running for the Gate.`, dt);

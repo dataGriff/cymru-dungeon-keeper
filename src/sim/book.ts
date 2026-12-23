@@ -1,0 +1,131 @@
+/** The hall's book: what is written down as it happens, and what it says at the end. */
+import { BESTIARY, type BeastKind, type HeroKind } from '../data/bestiary';
+import { BLAME, type BlameKey, type Ending, NOTICED, type NoticeKey, PLAIN, VERDICTS } from '../data/endings';
+import { type Entity, isCreature } from './entities';
+import type { GameState } from './game';
+
+export type Fate = 'slain' | 'unpaid' | 'unfed' | 'homeless' | 'taken';
+export interface Gone {
+  id: number;
+  name: string;
+  kind: BeastKind;
+  how: Fate;
+}
+
+export interface Book {
+  /** The hall's creatures who are gone for good, in the order they went. */
+  gone: Gone[];
+  /** Coblynau slain. There are always more. */
+  coblynau: number;
+  /** The most creatures the hall has had at once. */
+  most: number;
+  /** Gold banked, and paid by Arawn. */
+  earned: number;
+  /** Gold carried up the stair, and gold lifted out of the vault whether or not it got that far. */
+  stolen: number;
+  lifted: number;
+  /** What the Heart has lost, and to whom. */
+  struck: Partial<Record<HeroKind, number>>;
+  /** Times the emissary has been struck or robbed. */
+  offended: number;
+  /** Hafgan was killed. */
+  king: boolean;
+}
+
+export const newBook = (): Book => ({ gone: [], coblynau: 0, most: 0, earned: 0, stolen: 0, lifted: 0, struck: {}, offended: 0, king: false });
+
+/** Somebody of the hall's is not coming back, as far as anyone knows. */
+export function writeOff(s: GameState, e: Entity, how: Fate): void {
+  if (isCreature(e)) s.book.gone.push({ id: e.id, name: e.name, kind: e.kind, how });
+  else if (e.kind === 'coblyn') s.book.coblynau += 1;
+}
+/** And yet here they are. */
+export const strikeOut = (s: GameState, e: Entity): void => {
+  s.book.gone = s.book.gone.filter((g) => g.id !== e.id);
+};
+export function countHeads(s: GameState): void {
+  const n = s.entities.filter(isCreature).length + s.hand.filter(isCreature).length;
+  if (n > s.book.most) s.book.most = n;
+}
+
+const lostTo = (s: GameState, how: Fate): number => s.book.gone.filter((g) => g.how === how).length;
+/** What did for the hall: the first of these that is true, the plainest causes first. */
+export function blameFor(s: GameState): { key: BlameKey; n: number } {
+  const { book } = s;
+  const heart = Object.values(book.struck).reduce((a, b) => a + b, 0);
+  const slain = lostTo(s, 'slain');
+  const causes: [BlameKey, number, boolean][] = [
+    ['nobody', 0, book.most === 0],
+    ['unpaid', lostTo(s, 'unpaid'), lostTo(s, 'unpaid') >= 2],
+    ['unfed', lostTo(s, 'unfed'), lostTo(s, 'unfed') >= 2],
+    ['homeless', lostTo(s, 'homeless'), lostTo(s, 'homeless') >= 2],
+    ['prayed', 0, (book.struck.relic ?? 0) * 2 > heart],
+    ['robbed', book.stolen, book.stolen >= 60],
+    ['hoarded', Math.floor(s.gold), s.gold >= 100],
+    ['few', book.most, book.most <= 4],
+    ['slain', slain, slain >= 4],
+    ['broken', 0, true],
+  ];
+  const [key, n] = causes.find(([, , so]) => so)!;
+  return { key, n };
+}
+
+export const inWords = (seconds: number): string => {
+  const [m, sec] = [Math.floor(seconds / 60), Math.floor(seconds % 60)];
+  return m === 0 ? `${sec} seconds` : `${m} min ${String(sec).padStart(2, '0')} s`;
+};
+
+const FATE: Record<Fate, string> = { slain: 'slain', unpaid: 'left unpaid', unfed: 'left hungry', homeless: 'left for want of a bed', taken: 'carried off' };
+
+export interface Report {
+  title: string;
+  text: string;
+  /** What went wrong and one thing to try, if the Heart was lost. */
+  blame: { why: string; try: string } | null;
+  /** Arawn's verdict, at the end of the campaign. */
+  verdict: { rank: string; noticed: string[]; text: string } | null;
+  lines: { what: string; is: string }[];
+  /** Everybody lost, by name. */
+  gone: string[];
+}
+
+/** What Arawn sees when he comes in. Null where he does not come home. */
+export function verdictOn(s: GameState): Report['verdict'] {
+  if (s.level.win.kind !== 'hunt' || s.status !== 'won') return null;
+  const lost = s.book.gone.length;
+  const hafgan = s.schedule.waves.some((w) => w.heroes.includes('hafgan'));
+  const seen: [NoticeKey, boolean, number][] = [
+    ['heart', s.heartHp >= 70, 0],
+    ['hounds', lost <= 5, lost],
+    ['gold', s.book.stolen === 0, s.book.stolen],
+    ['court', s.book.offended === 0, 0],
+    ...(hafgan ? ([['king', s.book.king, 0]] as [NoticeKey, boolean, number][]) : []),
+  ];
+  const well = seen.filter(([, good]) => good).length;
+  const { rank, text } = VERDICTS.filter((v) => well >= v.from).at(-1)!;
+  return { rank, text, noticed: seen.map(([k, good, n]) => (good ? NOTICED[k].well : NOTICED[k].ill(n))) };
+}
+
+/** The card at the end. Null while the hall is still being played. */
+export function reportOn(s: GameState): Report | null {
+  if (s.status === 'playing') return null;
+  const words: Ending = (s.level.ending ?? PLAIN)[s.status];
+  const { book } = s;
+  const blame = s.status === 'lost' ? blameFor(s) : null;
+  return {
+    title: words.title,
+    text: words.text,
+    blame: blame && { why: BLAME[blame.key].why(blame.n), try: BLAME[blame.key].try },
+    verdict: verdictOn(s),
+    lines: [
+      { what: 'The hall was kept for', is: inWords(s.time) },
+      { what: 'Mortals slain', is: String(s.slain) },
+      { what: 'Mortals who fled', is: String(s.fled) },
+      { what: 'Mortals taken alive', is: String(s.taken) },
+      { what: 'Gold earned', is: String(book.earned) },
+      { what: 'Gold stolen', is: String(book.stolen) },
+      { what: 'Creatures lost', is: `${book.gone.length}${book.coblynau > 0 ? `, and ${book.coblynau} Coblyn${book.coblynau === 1 ? '' : 'au'}` : ''}` },
+    ],
+    gone: book.gone.map((g) => `${g.name ? `${g.name} the ${BESTIARY[g.kind].name}` : BESTIARY[g.kind].name}, ${FATE[g.how]}`),
+  };
+}

@@ -7,6 +7,7 @@ import { CAMPAIGN, type Level, levelById } from '../data/levels';
 import { isYear } from '../data/years';
 import { type Entity, spawnEntity } from './entities';
 import { hangDoors } from './doors';
+import { newBook } from './book';
 import { type GameState, type Pages, createGame } from './game';
 import { type Grid } from './grid';
 import { mulberry32 } from './rng';
@@ -86,6 +87,7 @@ export function deserialize(raw: SaveData): GameState {
     graceUntil: rest.graceUntil ?? 0,
     late: rest.late ?? 0,
     held: rest.held ?? 0,
+    book: rest.book ?? newBook(),
     lesson: rest.lesson ?? null,
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
