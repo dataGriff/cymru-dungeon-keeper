@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { figureRuns, loadFigures } from './lib/figures.mjs';
 import { deflateSync } from 'node:zlib';
 import { BESTIARY, BESTIARY_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
+import { DOORS, DOOR_ORDER } from '../src/data/doors.ts';
 import { ENGINES, ENGINE_ORDER, EXPOSED } from '../src/data/engines.ts';
 import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
@@ -318,6 +319,7 @@ const CONTROLS = [
   ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
   ['Bell', 'K', 'Plan on floor, far out. Click any spent engine to clear it.'],
   ['Hoard', 'O', 'Plan on floor, where mortals will see it.'],
+  ['Doors', 'J U', 'Oak and iron. Plan in a gap one tile wide. Click a hung one to turn the key; right-click to sell it.'],
   ['Horn', 'N', 'Plant it on floor. Click it again, or right-click anywhere, to take it up.'],
   ['Words', 'QWEF', 'Mend, Dark, Haste, Fall. Click where it is wanted; Haste needs no aiming. Right-click thinks better of it.'],
   ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
@@ -397,7 +399,7 @@ let contentsY;
   for (const [tool, key, text] of CONTROLS) {
     doc.text(M, y - 10, tool, 'F3', 10.5, INK);
     doc.text(M + 70, y - 10, key, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 3;
+    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 5.5;
   }
 }
 
@@ -516,6 +518,23 @@ sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
     doc.text(M, y - 9, figures.join('  ·  ').toUpperCase(), 'F4', 7, SOFT);
     y -= 14;
     for (const n of e.notes) {
+      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
+      y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) - 1;
+    }
+    y -= 10;
+  }
+if (y < 330) y = page('Engines of the Hall');
+  y = heading(y, 'Doors', 16);
+  y = body(y, 'Hung in a gap one tile wide, and opened by everyone who lives here. A mortal weighs what it would take to break one against walking round by another corridor, or tunnelling. The Coblynau mend a battered one, for up to half its price, when no mortal is near.', { font: 'F2', size: 10 }) - 6;
+  for (const k of DOOR_ORDER) {
+    const d = DOORS[k];
+    if (y < 170) y = page('Engines of the Hall');
+    doc.text(M, y - 14, d.name, 'F3', 15, INK);
+    doc.paragraph(M, y - 28, d.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
+    y = body(y - 42, d.flavour, { size: 10 }) - 2;
+    doc.text(M, y - 9, `${d.stats.cost} gold  ·  ${d.stats.build}s labour  ·  ${d.stats.hp} strength`.toUpperCase(), 'F4', 7, SOFT);
+    y -= 14;
+    for (const n of d.notes) {
       doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
       y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) - 1;
     }
@@ -758,6 +777,15 @@ card.newPage();
     card.text(cols[1] + 34, y, e.name, 'F3', 8, INK);
     y -= 9;
     y = card.paragraph(cols[1] + 34, y, `${e.short} ${e.stats.reset}g to set again.`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
+  }
+  y -= 6;
+  card.text(cols[1], y, 'DOORS', 'F4', 7.5, SOFT);
+  y -= 12;
+  for (const k of DOOR_ORDER) {
+    const d = DOORS[k];
+    card.text(cols[1], y, `${d.stats.cost}g`, 'F5', 8, INK);
+    card.text(cols[1] + 34, y, d.name, 'F3', 8, INK);
+    y = card.paragraph(cols[1] + 34, y - 9, d.short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
   }
   // Column 3: arrivals, waves, trades
   y = top;

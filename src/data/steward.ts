@@ -186,4 +186,4 @@ export const MEANS: Record<MeansKind, MeansEntry> = {
   },
 };
 
-export const MANUAL_MEANS_FIRST_PAGE = 34;
+export const MANUAL_MEANS_FIRST_PAGE = 38;

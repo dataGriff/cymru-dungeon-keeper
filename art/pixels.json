@@ -671,6 +671,96 @@
     ".x.x.",
     "x...x"
    ]
+  },
+  "door.oak": {
+   "note": "Seen from the front, across a corridor that runs up and down.",
+   "palette": {"o": "#3a2a1a", "W": "#8a5f34", "w": "#6b4826", "h": "#a87a48", "k": "#c89a3c"},
+   "rows": [
+    "oooooooooooooo",
+    "ohWwhWwhWwhWwo",
+    "ohWwhWwhWwhWwo",
+    "oWWwWWwWWwWWwo",
+    "oooooooooooooo",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwkkwo",
+    "oWWwWWwWWwkkwo",
+    "oooooooooooooo",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwWWwo",
+    "oooooooooooooo"
+   ]
+  },
+  "door.iron": {
+   "palette": {"o": "#26282e", "W": "#6b4826", "w": "#52371d", "I": "#9ea4ad", "i": "#6b7079", "k": "#e8edf3"},
+   "rows": [
+    "oooooooooooooo",
+    "oIIIIIIIIIIIIo",
+    "oikiikiikiikio",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwWWwo",
+    "oIIIIIIIIIIIIo",
+    "oikiikiikiikio",
+    "oWWwWWwWWwIIwo",
+    "oWWwWWwWWwIIwo",
+    "oIIIIIIIIIIIIo",
+    "oikiikiikiikio",
+    "oWWwWWwWWwWWwo",
+    "oWWwWWwWWwWWwo",
+    "oooooooooooooo"
+   ]
+  },
+  "doorside.oak": {
+   "note": "Seen edge on, across a corridor that runs left to right. A door standing open is drawn as the other view, against its jamb.",
+   "palette": {"o": "#3a2a1a", "W": "#8a5f34", "w": "#6b4826", "h": "#a87a48", "k": "#c89a3c"},
+   "rows": [
+    "....oooooo....",
+    "....ohhWwo....",
+    "....ohhWwo....",
+    "....ohhWwo....",
+    "....oooooo....",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "....oWWkkk....",
+    "....oWWkkk....",
+    "....oooooo....",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "....oooooo...."
+   ]
+  },
+  "doorside.iron": {
+   "palette": {"o": "#26282e", "W": "#6b4826", "w": "#52371d", "I": "#9ea4ad", "i": "#6b7079", "k": "#e8edf3"},
+   "rows": [
+    "....oooooo....",
+    "...oIIIIIIo...",
+    "...oikiikio...",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "...oIIIIIIo...",
+    "...oikiikio...",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "...oIIIIIIo...",
+    "...oikiikio...",
+    "....oWWWwo....",
+    "....oWWWwo....",
+    "....oooooo...."
+   ]
+  },
+  "glyph.lock": {
+   "note": "The key has been turned. Recoloured at draw time.",
+   "palette": {"x": "#ffffff"},
+   "rows": [
+    ".xxx.",
+    "x...x",
+    "x...x",
+    "xxxxx",
+    "xx.xx",
+    "xxxxx"
+   ]
   }
  }
 }

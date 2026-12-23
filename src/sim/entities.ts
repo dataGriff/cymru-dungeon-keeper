@@ -1,4 +1,5 @@
 import { APPETITE_RATE, BESTIARY, type BeastKind } from '../data/bestiary';
+import type { DoorKind } from '../data/doors';
 import type { EngineKind } from '../data/engines';
 import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
 import type { Vec } from './grid';
@@ -92,6 +93,10 @@ export interface Entity {
   settle: number;
   /** Has this mortal already filled his pockets at a false hoard? */
   fooled: boolean;
+  /** Seconds before it tries again for a bed, a meal or work it found no way to. */
+  noWay: number;
+  /** Seconds before it tries again for a mortal it found no way to. */
+  noFoe: number;
 }
 
 /** A trap, planned or built. */
@@ -107,6 +112,22 @@ export interface Trap {
   spent: boolean;
   /** A false hoard with hands in it: sim time the paint is noticed. 0 until then. */
   until: number;
+}
+
+/** A door, planned or hung. */
+export interface Door {
+  id: number;
+  kind: DoorKind;
+  x: number;
+  y: number;
+  hp: number;
+  /** 0..1 of the hanging or the mending done. */
+  progress: number;
+  built: boolean;
+  /** Locked to the hall's own as well as to mortals. */
+  locked: boolean;
+  /** The corridor runs left to right through it, so it is seen edge on. */
+  across: boolean;
 }
 
 /** The horn, planted. */
@@ -201,6 +222,8 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     dazed: 0,
     settle: 0,
     fooled: false,
+    noWay: 0,
+    noFoe: 0,
   };
 }
 

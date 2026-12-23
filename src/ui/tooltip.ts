@@ -1,14 +1,16 @@
+import { DOORS, isDoor } from '../data/doors';
 import { ENGINES } from '../data/engines';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
-import { type GameState, trapAt } from '../sim/game';
+import { type GameState, doorAt, trapAt } from '../sim/game';
 import { type Entity, fullName, isCreature, rankOf } from '../sim/entities';
 import { isWord } from '../data/steward';
 import { RANKS } from '../data/veterans';
 import { wordBlock } from '../sim/awen';
+import { doorBlock } from '../sim/doors';
 import { type DropBlock, dropBlock, groundBlock } from '../sim/hand';
 import { defiesHorn } from '../sim/horn';
 import { el } from './dom';
-import { DROP_SAYS, HORN_SAYS, NOBODY_SAYS, WORD_SAYS } from './refusals';
+import { DOOR_SAYS, DROP_SAYS, HORN_SAYS, NOBODY_SAYS, WORD_SAYS } from './refusals';
 import { TOOL_ROOM, type Tool } from './toolbar';
 
 const TILE_NAME: Record<Tile, string> = {
@@ -35,6 +37,10 @@ export function refusal(s: GameState, tile: Vec, tool: Tool): string {
     const why = s.hunt ? 'hunt' : groundBlock(s, tile);
     return why ? HORN_SAYS[why] : '';
   }
+  if (isDoor(tool)) {
+    const why = doorBlock(s, tile.x, tile.y);
+    return why ? DOOR_SAYS[why] : '';
+  }
   if (!isWord(tool)) return '';
   const why = wordBlock(s, tool, tile);
   return why === null ? '' : why === 'nobody' ? NOBODY_SAYS[tool] : WORD_SAYS[why];
@@ -54,6 +60,13 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
   if (trap) {
     text += ` · ${ENGINES[trap.kind].name}, ${trap.built ? 'armed' : trap.spent ? `spent; ${ENGINES[trap.kind].stats.reset}g to set again` : 'planned'}`;
     if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
+  }
+  const door = doorAt(s, tile.x, tile.y);
+  if (door) {
+    const { cost, hp } = DOORS[door.kind].stats;
+    text += ` · ${DOORS[door.kind].name}, ${door.built ? `${Math.ceil(door.hp)}/${hp}${door.locked ? ', locked' : ''}` : 'planned'}`;
+    if (isDoor(tool)) text += door.built ? ` · click to ${door.locked ? 'unlock' : 'lock'}, right-click to sell` : ` · click to cancel for ${cost}g`;
+    else if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
   }
   if (s.horn?.x === tile.x && s.horn.y === tile.y) text += ' · The Horn';
   const drop = s.drops.find((d) => d.x === tile.x && d.y === tile.y);

@@ -273,6 +273,14 @@ export function createCaveAudio(): CaveAudio {
           case 'word':
             WORD_SOUND[ev.word]();
             break;
+          case 'door':
+            if (ev.what === 'key') tone('square', 260, 180, 0.08, 0.08);
+            else if (ev.what === 'break') noise(0.45, 0.5, 260);
+            else {
+              noise(0.12, 0.22, ev.door === 'iron' ? 900 : 340);
+              if (ev.door === 'iron') tone('triangle', 340, 320, 0.25, 0.06);
+            }
+            break;
           case 'spring':
             if (ev.engine === 'bell') bell();
             else if (ev.engine === 'snare') tone('square', 900, 300, 0.12, 0.1);

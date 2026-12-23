@@ -1,12 +1,14 @@
-import { type Grid, type Tile, type Vec, idx, isRock, isWalkable } from './grid';
+import { type Grid, LOCKED, type Tile, type Vec, idx, isRock, isWalkable } from './grid';
 
 /**
  * Who is walking decides what a tile costs:
- *  - floor:  rooms and floor only.
- *  - hero:   may cross rock at cost 4 (they tunnel at quarter speed).
+ *  - floor:  rooms and floor only, and no locked doors.
+ *  - open:   like floor, but no doors at all: a mortal's idea of an easy detour.
+ *  - hero:   may cross rock at cost 4 (they tunnel at quarter speed), and a door at what it costs to break.
  *  - worker: like floor, but may step onto the goal tile even if it is rock.
+ * Any mover may be sent to a door itself, locked or not.
  */
-export type Mover = 'floor' | 'hero' | 'worker';
+export type Mover = 'floor' | 'open' | 'hero' | 'worker';
 
 export const ROCK_COST = 4;
 
@@ -101,6 +103,8 @@ export function dijkstra(g: Grid, from: Vec, mover: Mover, goal?: Vec): Distance
   done.fill(0, 0, n);
   heap.clear();
   const tiles = g.tiles;
+  const bars = g.bars;
+  const shy = mover === 'open';
   const heroWalk = mover === 'hero';
   const start = from.y * w + from.x;
   const goalIdx = goal ? goal.y * w + goal.x : -1;
@@ -129,6 +133,11 @@ export function dijkstra(g: Grid, from: Vec, mover: Mover, goal?: Vec): Distance
       else if (isWalkable(t)) c = 1;
       else if (heroWalk && isRock(t)) c = ROCK_COST;
       else continue;
+      const bar = bars[ni] as number;
+      if (bar > 0) {
+        if (heroWalk) c += bar & 127;
+        else if (ni !== goalIdx && (shy || bar >= LOCKED)) continue;
+      }
       const nd = base + c;
       if (nd < (dist[ni] as number)) {
         dist[ni] = nd;

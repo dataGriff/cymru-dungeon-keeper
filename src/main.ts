@@ -1,4 +1,5 @@
 import { BESTIARY } from './data/bestiary';
+import { isDoor } from './data/doors';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
 import { DARK, HORN, MEANS, type WordKind, isWord } from './data/steward';
 import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
@@ -8,6 +9,7 @@ import { speak, wordsOf } from './sim/awen';
 import { type Veteran, veteransOf } from './sim/veterans';
 import { lift, liftBlock, setDown } from './sim/hand';
 import { plantHorn } from './sim/horn';
+import { planDoor, sellDoor } from './sim/doors';
 import { planTrap } from './sim/engines';
 import { type GameState, type Pages, createGame, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, takeEvents, trade } from './sim/game';
 import { type Entity, entityOnTile, fullName, isHero, nextEntity, tileOf } from './sim/entities';
@@ -30,7 +32,7 @@ import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
 import { createTitleScreen } from './ui/title';
 import { fromJSON, toJSON } from './sim/save';
-import { DROP_SAYS, HORN_SAYS, LIFT_SAYS, NOBODY_SAYS, WORD_SAYS } from './ui/refusals';
+import { DOOR_SAYS, DROP_SAYS, HORN_SAYS, LIFT_SAYS, NOBODY_SAYS, WORD_SAYS } from './ui/refusals';
 import { createTooltip, describe, refusal } from './ui/tooltip';
 import { PICKABLE, THEMES } from './design/themes';
 import { setBoardTheme } from './render/colors';
@@ -244,7 +246,7 @@ function main(): void {
       if (!isWord(toolbar.active)) toolBefore = toolbar.active;
     } else if (tool === 'horn') manual.openMeans(tool);
     toolbar.setActive(tool);
-    if (isTrapTool(tool)) manual.openEngine(tool);
+    if (isTrapTool(tool) || isDoor(tool)) manual.openEngine(tool);
   };
   const toolbar = createToolbar({
     onTool: pickTool,
@@ -529,6 +531,17 @@ function main(): void {
       if (firstClick) planTrap(state, p.x, p.y, tool);
       return;
     }
+    if (isDoor(tool)) {
+      if (!firstClick) return;
+      if (secondary) {
+        const gold = sellDoor(state, p.x, p.y);
+        if (gold !== null) say(`The door is taken down for ${gold} gold.`);
+        return;
+      }
+      const how = planDoor(state, p.x, p.y, tool);
+      say(DOOR_SAYS[how], how === 'poor' || how === 'blocked' || how === 'gap' ? p : null);
+      return;
+    }
     const room = TOOL_ROOM[tool];
     if (secondary) {
       if (t === room) paintRoom(state, p.x, p.y, room);
@@ -646,7 +659,7 @@ function main(): void {
   /** How the board should mark the tile under the pointer for the tool in hand. */
   const aimAt = (p: Vec): Aim | null => {
     const tool = toolbar.active;
-    if (tool !== 'horn' && !isWord(tool) && !(tool === 'hand' && state.hand.length > 0)) return null;
+    if (tool !== 'horn' && !isWord(tool) && !isDoor(tool) && !(tool === 'hand' && state.hand.length > 0)) return null;
     const ok = refusal(state, p, tool) === '';
     return tool === 'horn' ? { ok, radius: HORN.hold } : tool === 'dark' ? { ok, radius: DARK.radius } : { ok };
   };
@@ -834,7 +847,7 @@ function main(): void {
     applyTheme();
     if (editing) {
       fitBoardTo(editorPanel.grid.w, editorPanel.grid.h);
-      const preview = { ...state, grid: editorPanel.grid, entities: [], hand: [], horn: null, darks: [], drops: [], traps: [], boulders: [], rubble: [], corpses: [], hunt: false };
+      const preview = { ...state, grid: editorPanel.grid, entities: [], hand: [], horn: null, darks: [], drops: [], traps: [], doors: [], boulders: [], rubble: [], corpses: [], hunt: false };
       drawBoard(view, preview, now / 1000, hover, 1, null, false);
       requestAnimationFrame(frame);
       return;
