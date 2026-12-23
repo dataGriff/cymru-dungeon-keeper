@@ -7,7 +7,7 @@
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
 import type { RoomKey } from './rooms';
-import type { BeastKind } from './bestiary';
+import type { BeastKind, HeroKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
 import { CAIRN, SIEGE, type WaveSchedule, waveComposition, waveTime } from './waves';
 
@@ -37,6 +37,8 @@ export interface Level {
   /** Words of power the steward may speak here; all of them if left out. */
   words?: readonly WordKind[];
   schedule: WaveSchedule;
+  /** Who else is in every wave but the first in a bad year (see years.ts). */
+  worse?: readonly HeroKind[];
   win: WinCondition;
 }
 
@@ -243,6 +245,8 @@ export const THE_FAIR_COURT: Level = {
     '################################',
   ],
   startGold: 200,
+  // Another knight here only gives the rest somebody to run after.
+  worse: ['relic', 'harper'],
   goldFraction: 0.05,
   allowed: ALL_DENIZENS,
   schedule: {

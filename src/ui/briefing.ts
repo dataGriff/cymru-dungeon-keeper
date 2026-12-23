@@ -4,13 +4,20 @@ import { MEANS } from '../data/steward';
 import { BESTIARY } from '../data/bestiary';
 import { HERO_ROLES } from '../data/waves';
 import { FOLLOWERS, RANKS, rankAt } from '../data/veterans';
+import { YEARS, type YearKey, yearText } from '../data/years';
 import { wordsOf } from '../sim/awen';
 import type { Veteran } from '../sim/veterans';
 import { el } from './dom';
 import { TOOL_KEYS } from './toolbar';
 
-/** Resolves with whoever of `veterans` the steward chose to bring. */
-export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = []): Promise<Veteran[]> {
+export interface Going {
+  /** Whoever of the veterans the steward chose to bring. */
+  brought: Veteran[];
+  year: YearKey;
+}
+
+/** Resolves when the steward goes down. Only a campaign hall is asked what sort of year it is; any other is a common one. */
+export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common'): Promise<Going> {
   return new Promise((resolve) => {
     const go = el('button', { className: 'btn btn--primary', text: 'Descend' });
     // The words this level adds to what the last one allowed.
@@ -43,6 +50,26 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
       el('legend', { text: `Bring up to ${FOLLOWERS} with you` }),
       el('div', { className: 'briefing-roster' }, picks.map(({ who, box }) => el('label', {}, [box, `${who.name} the ${BESTIARY[who.kind].name}, ${RANKS[rankAt(who.xp)]?.name ?? ''}`]))),
     ]);
+    let chosen: YearKey = index === null ? 'common' : year;
+    const exactly = el('p', { className: 'briefing-year-text' });
+    exactly.setAttribute('aria-live', 'polite');
+    const choose = (key: YearKey): void => {
+      chosen = key;
+      exactly.textContent = yearText(level, key);
+    };
+    choose(chosen);
+    const years = el('fieldset', { className: 'briefing-veterans briefing-years' }, [
+      el('legend', { text: 'What sort of year is it?' }),
+      el('div', { className: 'briefing-roster' }, YEARS.map((y) => {
+        const radio = el('input');
+        radio.type = 'radio';
+        radio.name = 'year';
+        radio.checked = y.key === chosen;
+        radio.addEventListener('change', () => choose(y.key));
+        return el('label', {}, [radio, y.name]);
+      })),
+      exactly,
+    ]);
     const card = el('div', { className: 'overlay-card briefing-card' }, [
       el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : `Level ${index + 1} of 5 · ${level.lesson}` }),
       el('h2', { className: 'overlay-title', text: level.name }),
@@ -50,6 +77,7 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
       ...comers,
       ...taught,
       ...(picks.length > 0 ? [roster] : []),
+      ...(index === null ? [] : [years]),
       go,
     ]);
     card.setAttribute('role', 'dialog');
@@ -57,7 +85,7 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
     const done = (): void => {
       root.remove();
       window.removeEventListener('keydown', onKey);
-      resolve(brought());
+      resolve({ brought: brought(), year: chosen });
     };
     const onKey = (ev: KeyboardEvent): void => {
       // Space ticks the box it is on.

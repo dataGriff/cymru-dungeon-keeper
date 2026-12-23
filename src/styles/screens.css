@@ -158,6 +158,34 @@
     align-items: center;
     min-height: 32px;
   }
+  .briefing-veterans input {
+    accent-color: var(--accent);
+  }
+  .briefing-years .briefing-roster {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--sp-7);
+  }
+  .briefing-year-text {
+    margin: var(--sp-3) 0 0;
+    font-size: var(--fs-small);
+    color: var(--text-dim);
+  }
+  /* On the level select: a mark for each sort of year, filled in where the hall has been kept in it. */
+  .kept {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .kept-pip {
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--text-dim);
+  }
+  .kept-pip.is-kept {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
   .briefing-body {
     color: var(--text);
   }

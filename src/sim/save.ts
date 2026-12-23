@@ -4,6 +4,7 @@
  * RNG's internal state is saved so a resumed game continues exactly.
  */
 import { CAMPAIGN, type Level, levelById } from '../data/levels';
+import { isYear } from '../data/years';
 import { type Entity, spawnEntity } from './entities';
 import { hangDoors } from './doors';
 import { type GameState, type Pages, createGame } from './game';
@@ -57,7 +58,8 @@ export function deserialize(raw: SaveData): GameState {
   const level = typeof data.level === 'string' ? levelById(data.level) : data.level;
   if (!level) throw new Error(`unknown level ${String(data.level)}`);
   const { rngState, grid: g, ...rest } = data.state;
-  const base = createGame(rest.seed, rest.pages as Pages, level);
+  const year = isYear(rest.year) ? rest.year : 'common';
+  const base = createGame(rest.seed, rest.pages as Pages, level, [], year);
   const rng = mulberry32(0);
   rng.state = rngState;
   const grid: Grid = { w: g.w, h: g.h, tiles: Uint8Array.from(g.tiles), marked: Uint8Array.from(g.marked), bars: new Uint8Array(g.w * g.h) };
@@ -69,7 +71,8 @@ export function deserialize(raw: SaveData): GameState {
     rng,
     grid,
     level,
-    schedule: level.schedule,
+    year,
+    schedule: base.schedule,
     events: [],
     entities: rest.entities.map(whole),
     hand: (rest.hand ?? []).map(whole),

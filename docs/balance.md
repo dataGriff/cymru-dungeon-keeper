@@ -3,7 +3,7 @@
 ## Where the campaign stands
 
 `task balance` plays every level with seven scripted plans and prints the tables
-below. It takes about a minute for twelve games of each; `N=30 task balance`
+below. It takes two or three minutes for twelve games of each; `N=30 task balance`
 plays more. The build plays the same twelve and fails if a plan wins fewer or
 more than the range written down for it in `src/sim/plans/`. With twelve games
 those ranges have to be wide: they catch a level that has changed, not one that
@@ -115,6 +115,37 @@ What they say:
 
 `docs/backlog-game.md` has the table this started from, played by an older
 script before M9.
+
+### The other sorts of year
+
+A campaign hall is played in a quiet year, a common one or a bad one, chosen at
+the briefing (`src/data/years.ts`). Everything above is a common year. The
+others change only these, and the briefing says so for each hall:
+
+| | Gold to start with | Peace after a wave | Waves |
+| --- | --- | --- | --- |
+| A quiet year | 50 more | 35 seconds | Every one but the first is short of a Harper, or of a Knight if it has no Harper |
+| A common year | as written | 20 seconds | as written |
+| A bad year | 10 less | 12 seconds | A fifth sooner, and every one but the first has another Knight and another Harper (on the Fair Court, another Reliquary bearer and another Harper) |
+
+Games won out of 30, quiet, common and bad:
+
+| Level | Opening: quiet | common | bad | Rooms: quiet | common | bad | All of it: quiet | common | bad |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Cairn | 30 | 21 | 0 | 30 | 30 | 30 | 30 | 30 | 30 |
+| The Seam | 29 | 6 | 0 | 30 | 30 | 25 | 30 | 30 | 30 |
+| The Pool | 1 | 0 | 0 | 30 | 27 | 18 | 30 | 30 | 29 |
+| The Fair Court | 3 | 2 | 0 | 23 | 20 | 2 | 30 | 30 | 15 |
+| The Hunt Returns | 0 | 0 | 0 | 29 | 19 | 14 | 30 | 26 | 15 |
+
+- **More mortals alone do not make a hall harder.** Another Knight in each wave
+  left the Fair Court and the Hunt Returns as they were, or easier: each one who
+  dies frightens the rest, and has a purse. It took the shorter clock and the
+  Harper, who steadies them.
+- **A bad year takes only 10 gold.** With 30 gone the Cairn cannot pay for a
+  Lair, a Hatchery and a Treasury, and was lost before anybody came.
+- The build plays the opening, the rooms and all of it in the other two years,
+  with a range for each.
 
 ### What was changed
 

@@ -1,6 +1,7 @@
 import { BESTIARY, type HeroKind } from '../data/bestiary';
 import { AWEN } from '../data/steward';
-import { BREATH, HERO_AFTER } from '../data/waves';
+import { HERO_AFTER } from '../data/waves';
+import { yearOf } from '../data/years';
 import { crispSize } from '../render/scale';
 import { drawBeast } from '../render/sprites';
 import { wordsOf } from '../sim/awen';
@@ -53,7 +54,7 @@ export function createHud(onCall: () => void): Hud {
     const said = block === 'breath' ? 'A breath first' : block === 'soon' ? 'They are coming' : `Call them now +${callPay(s)}g`;
     if (said === callText.textContent) return;
     callText.textContent = said;
-    call.title = block === 'breath' ? `The hall is left in peace for ${BREATH.grace} seconds after a wave.` : `Call the next wave now for ${callPay(s)} gold. The sooner, the more. (Y)`;
+    call.title = block === 'breath' ? `The hall is left in peace for ${yearOf(s.year).grace} seconds after a wave.` : `Call the next wave now for ${callPay(s)} gold. The sooner, the more. (Y)`;
     call.setAttribute('aria-label', block ? said : `Call the next wave now for ${callPay(s)} gold, key Y`);
   };
   const tally = el('span', { className: 'hud-item hud-tally' });
@@ -124,7 +125,7 @@ export function createHud(onCall: () => void): Hud {
       creaturesCell.box.title = `${kept} ${kept === 1 ? 'creature' : 'creatures'} in ${beds.used} of ${beds.all} beds. ${wageBill(s)} gold at the next payday.`;
       creatures.setAttribute('aria-label', `Creatures ${kept}. Beds ${beds.used} of ${beds.all}`);
       tally.textContent = s.slain + s.fled + s.taken > 0 ? `Slain ${s.slain} · Fled ${s.fled}${s.taken > 0 ? ` · Taken ${s.taken}` : ''}` : '';
-      clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· seed ${s.seed}` : `· ${s.level.name}`);
+      clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· seed ${s.seed}` : `· ${s.level.name}${s.year === 'common' ? '' : `, ${yearOf(s.year).name.toLowerCase()}`}`);
       const mortals = heroCount(s) + s.pendingHeroes.length;
       if (mortals > 0) {
         status.textContent = `Mortals in the hall: ${mortals}`;
