@@ -33,7 +33,8 @@ export const CREDITS = [
 ];
 
 export type TitleChoice =
-  | { mode: 'campaign'; index: number }
+  /** `teach`: the first hall, with its lesson, whether or not it has been taken. */
+  | { mode: 'campaign'; index: number; teach?: true }
   | { mode: 'sandbox'; seed: number }
   | { mode: 'editor' }
   | { mode: 'load'; slot: Slot };
@@ -42,6 +43,8 @@ export interface TitleMenu {
   /** Furthest campaign level reached, 0-based. */
   progress: number;
   levels: { name: string; lesson: string }[];
+  /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
+  taught: boolean;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
   autosave: string | null;
   /** The slots with a hall in them. */
@@ -88,6 +91,15 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     });
     return b;
   });
+  if (menu.taught) {
+    const again = el('button', { className: 'btn btn--level', text: 'Teach me again', title: 'The first hall, one thing at a time' });
+    again.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      choice = { mode: 'campaign', index: 0, teach: true };
+      pick();
+    });
+    levelButtons.push(again);
+  }
   const seedInput = el('input');
   seedInput.type = 'number';
   seedInput.value = String(Math.floor(Math.random() * 100000));

@@ -6,6 +6,7 @@ import { drawBeast } from '../render/sprites';
 import { wordsOf } from '../sim/awen';
 import { callBlock, callPay, waveToCome } from '../sim/calling';
 import { isCreature } from '../sim/entities';
+import { heldBack } from '../sim/lesson';
 import { bedsOf, wageBill } from '../sim/arrivals';
 import { type GameState, finalWave, heroCount, huntAt, looseGold, nextWave, treasuryCapacity, vaultGold } from '../sim/game';
 import { el } from './dom';
@@ -132,7 +133,7 @@ export function createHud(onCall: () => void): Hud {
         status.textContent = s.hunt ? 'The Hunt is here.' : `The Hunt returns in ${Math.max(0, Math.ceil(huntAt(s) - s.time))}s`;
         status.classList.remove('hud-danger');
       } else if (s.wave < finalWave(s)) {
-        status.textContent = `Next wave ${Math.max(0, Math.ceil(s.nextWaveAt - s.time))}s`;
+        status.textContent = heldBack(s) ? 'The next wave waits' : `Next wave ${Math.max(0, Math.ceil(s.nextWaveAt - s.time))}s`;
         status.classList.remove('hud-danger');
       } else {
         status.textContent = 'The stair is quiet.';

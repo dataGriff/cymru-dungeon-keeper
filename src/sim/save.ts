@@ -82,6 +82,8 @@ export function deserialize(raw: SaveData): GameState {
     nextWaveAt: rest.nextWaveAt ?? Infinity,
     graceUntil: rest.graceUntil ?? 0,
     late: rest.late ?? 0,
+    held: rest.held ?? 0,
+    lesson: rest.lesson ?? null,
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
   hangDoors(s);

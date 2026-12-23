@@ -253,6 +253,7 @@ export function drawBoard(
   alpha = 1,
   aim: Aim | null = null,
   lit = true,
+  pointed: readonly Vec[] = [],
 ): void {
   const { ctx } = view;
   const g = s.grid;
@@ -411,6 +412,14 @@ export function drawBoard(
   if (s.horn) ring(ctx, s.horn, HORN.hold, B.gold);
   for (const d of s.darks) ring(ctx, d, DARK.radius, B.awen);
   ctx.globalAlpha = 1;
+  // What the lesson is talking about: every tile of it, and an arrow over the last.
+  for (const p of pointed) brackets(ctx, p.x, p.y, B.bone, 6 * PX);
+  const last = pointed.at(-1);
+  if (last) {
+    const { w, h } = mapSize('glyph.point');
+    const bob = reduced ? 0 : Math.round(Math.abs(Math.sin(t * 3)) * 3) * PX;
+    drawPixels(ctx, 'glyph.point', last.x * TILE + TILE / 2 - (w * 2 * PX) / 2, Math.max(0, last.y * TILE - h * 2 * PX - bob), 2 * PX, { color: B.bone });
+  }
   if (!hover || !inBounds(g, hover.x, hover.y)) return;
   if (aim?.radius && aim.ok) ring(ctx, hover, aim.radius, B.bone);
   drawHand(ctx, s.hand, hover, t, reduced);

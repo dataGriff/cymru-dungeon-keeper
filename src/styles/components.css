@@ -463,6 +463,38 @@
   .notice-text {
     margin: 0;
   }
+  .notice-skip {
+    margin-top: var(--sp-2);
+    pointer-events: auto;
+  }
+  .notice.is-low {
+    top: auto;
+    bottom: var(--sp-6);
+  }
+  /* Nothing to say: kept for a screen reader to listen to, and out of sight. */
+  .notice.is-quiet {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+  }
+  /* The lesson means this one. */
+  .btn.is-wanted {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  @media (max-width: 720px) {
+    /* The board is small, so it goes under it and not over it. */
+    .notice:not(.is-quiet) {
+      position: static;
+      width: auto;
+      max-width: none;
+      margin-top: var(--sp-3);
+      transform: none;
+    }
+  }
   .overlay {
     position: absolute;
     inset: 0;

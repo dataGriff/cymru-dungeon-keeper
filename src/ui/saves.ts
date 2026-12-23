@@ -89,6 +89,23 @@ export function setCampaignProgress(index: number): void {
   }
 }
 
+const TAUGHT_KEY = 'annwn.taught.v1';
+/** Whether the lesson in the first hall is over: taken, passed by, or never needed. */
+export function taught(): boolean {
+  try {
+    return localStorage.getItem(TAUGHT_KEY) === '1' || campaignProgress() > 0;
+  } catch {
+    return true; // nowhere to remember it, so do not give it every time
+  }
+}
+export function setTaught(): void {
+  try {
+    localStorage.setItem(TAUGHT_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Who could follow the steward into a campaign level: the survivors of the last time the one before it was won. */
 export function veteransFor(index: number): Veteran[] {
   try {
