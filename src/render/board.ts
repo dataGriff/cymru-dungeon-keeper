@@ -7,7 +7,7 @@ import { cauldronPlot } from '../sim/cauldron';
 import { prisonerAt, secondsFor } from '../sim/cells';
 import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
-import { type Entity, isCreature, rankOf } from '../sim/entities';
+import { type Entity, isCreature, rankOf, unseen } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, PRINT_SECONDS, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
 import { defiesHorn } from '../sim/horn';
 import { Tile, tilesOf, GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
@@ -91,7 +91,7 @@ function drawGround(ctx: CanvasRenderingContext2D, p: Placed): void {
 }
 
 /** Over the lighting: the figure, dimmed by the dark it stands in, then its readouts. */
-function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean, deaf: boolean, glamour: boolean): void {
+function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean, deaf: boolean, glamour: boolean, shut: boolean): void {
   const { e, cx, baseY } = p;
   const action = actionOf(e);
   const tints: BeastTint[] = [];
@@ -106,7 +106,12 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
   const masked = glamour && e.kind === 'gwydion';
   if (masked) tints.push({ color: B.gold, alpha: 0.35 });
   if (e.captive) drawBeast(ctx, e.captive.kind, cx - e.facing * 6 * PX, baseY - 3 * PX, SPRITE_PX, { t: 0, facing: e.facing, action: 'idle', tints: tints.slice(0, 1) });
-  drawBeast(ctx, masked ? (e.id % 2 ? 'ceffyl' : 'cwn') : e.kind, cx, baseY, SPRITE_PX, { t: t + e.id, facing: e.facing, moving: e.path.length > 0, action, tints });
+  // With its eyes shut there is only the outline, for the steward and nobody else.
+  if (shut) {
+    ctx.globalAlpha = 0.3;
+    drawBeast(ctx, e.kind, cx, baseY, SPRITE_PX, { t: t + e.id, facing: e.facing, moving: e.path.length > 0, action, silhouette: true });
+    ctx.globalAlpha = 1;
+  } else drawBeast(ctx, masked ? (e.id % 2 ? 'ceffyl' : 'cwn') : e.kind, cx, baseY, SPRITE_PX, { t: t + e.id, facing: e.facing, moving: e.path.length > 0, action, tints });
 
   const top = baseY - 16 * PX;
   if (e.held > 0) {
@@ -337,7 +342,7 @@ export function drawBoard(
   }
   const glamour = hidden(s);
   for (const p of placed) {
-    drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e), glamour);
+    drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e), glamour, unseen(s, p.e));
     drawPips(ctx, p);
   }
   if (warded(s)) {

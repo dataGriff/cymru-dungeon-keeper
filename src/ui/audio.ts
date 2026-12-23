@@ -6,6 +6,7 @@
  * mortal footsteps that are louder in open halls than in corridors. All of
  * it is synthesised; nothing plays before the first click.
  */
+import { bayLoudness } from './bay';
 import type { WordKind } from '../data/steward';
 import type { SimEvent } from '../sim/game';
 
@@ -161,7 +162,7 @@ export function createCaveAudio(): CaveAudio {
 
   /** The hound's cry: a falling howl whose loudness grows with distance from its quarry. */
   const bay = (dist: number): void => {
-    const loud = Math.min(1, Math.max(0.08, (dist - 1) / 7));
+    const loud = bayLoudness(dist);
     tone('triangle', 520, 240, 0.9, 0.22 * loud);
     tone('triangle', 780, 300, 0.7, 0.1 * loud);
   };

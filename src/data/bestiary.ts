@@ -61,6 +61,9 @@ export const MEAL: Record<Appetite, { eggs: number; sates: number }> = {
   high: { eggs: 1, sates: 0 },
   ruinous: { eggs: 8, sates: 60 },
 };
+/** The Pwca shuts its eyes when it is struck: how long nobody can find it, and how long from one time to the next. */
+export const PWCA = { shut: 2.5, again: 10.5 } as const;
+
 export const APPETITE_RATE: Record<Appetite, number> = {
   none: 0,
   low: 0.5,
@@ -103,7 +106,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
       'The Pwca is whatever shape inconveniences you most. In the hall it keeps the form of a thin, long-fingered thing with two lamp-yellow eyes, which it closes when it wishes not to be seen, and then it is simply not seen. It fights by being somewhere else, then by being exactly where the blade was a moment ago.',
     notes: [
       'Arrives once you have a Lair of 2 and a Treasury of 2.',
-      'Fast and fragile. Trades blows badly with knights, well with pilgrims.',
+      'Fast and fragile. Struck, it shuts its eyes, and no mortal can find it for two and a half seconds. Then it must keep them open for eight.',
       'Skims a coin from the Treasury now and then. The manual recommends you do not count.',
     ],
     stats: { hp: 18, attack: 3, speed: 3.6, wage: 4, appetite: 'low', allegiance: 'hall' },
@@ -113,7 +116,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     name: 'Afanc',
     gloss: 'The beast of the deep lake.',
     flavour:
-      'Something between a beaver, a crocodile, and a bad decision, the Afanc was dragged from Llyn Barfog by oxen and chained in a mountain pool, where it has been composing its grievances ever since. It does not so much attack as arrive. Walls in its path become suggestions.',
+      'Something between a beaver, a crocodile, and a bad decision, the Afanc was dragged from Llyn Barfog by oxen and chained in a mountain pool, where it has been composing its grievances ever since. It does not so much attack as arrive. Locked doors in its path become suggestions.',
     notes: [
       'Arrives once you have a Lair of 9 tiles, a Treasury of 4, and 300 gold on hand.',
       'Slow. Position it near the Heart and let the mortals come to it.',
@@ -180,7 +183,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     flavour:
       'Barefoot, loud, and entirely certain, the hedge-priest comes to cleanse the hall and bless whatever is left. His staff was a fence-post until recently. He is not a strong fighter but he is a persistent one, and he keeps walking while others are still deciding whether to be afraid.',
     notes: [
-      'Weak alone, dangerous in company. Waves after the second mix priests with knights.',
+      'Weak alone, dangerous in company. He comes with the second wave, and never by himself.',
       'Heals a nearby knight a little each second. Kill the priest first.',
       'Frightened by the Afanc; will not approach it.',
     ],
@@ -206,7 +209,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     flavour:
       'The lord brought twenty of them and nineteen are still deciding. They come down the stair singing, because they were told the hall was empty, and they stop singing at roughly the same moment. Alone, a levy is nothing. In a crowd he is nothing multiplied, until the first of them dies, at which point the arithmetic reverses and the whole crowd remembers it has a farm to get back to.',
     notes: [
-      'Weak, cheap, and many. Waves bring them in handfuls.',
+      'Weak, cheap, and many. Few waves bring only one.',
       'Panics when the first levy falls; the rest run for the Gate. Kill one loudly.',
       'Drops six gold and a billhook nobody wants.',
     ],
@@ -221,7 +224,7 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     notes: [
       'No creature within two and a half tiles of him will fight. An engine is not a creature.',
       'If he reaches the Heart he prays there for fifteen seconds, which costs it fifteen, and goes home satisfied.',
-      "Kill the bearer first, from outside the circle: the Ceffyl Dŵr's charge, or a boulder. He carries 20 gold.",
+      "Stop him with something that does not bite: a boulder, or a pit on his way. He carries 20 gold.",
     ],
     stats: { hp: 30, attack: 0, speed: 1.8, wage: 0, appetite: 'none', allegiance: 'mortal' },
   },

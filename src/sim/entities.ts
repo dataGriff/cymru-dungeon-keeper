@@ -1,4 +1,4 @@
-import { APPETITE_RATE, type Appetite, BESTIARY, type BeastKind } from '../data/bestiary';
+import { APPETITE_RATE, PWCA, type Appetite, BESTIARY, type BeastKind } from '../data/bestiary';
 import type { DoorKind } from '../data/doors';
 import type { EngineKind } from '../data/engines';
 import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
@@ -116,6 +116,8 @@ export interface Entity {
   wise: boolean;
   /** One of Gwydion's images: how many blows before a creature sees through it. 0 for anything that is really there. */
   image: number;
+  /** When the Pwca last shut its eyes. */
+  shutAt: number;
   /** Back from the dead, and without a voice. */
   silent: boolean;
   /** His purse is already on the floor. */
@@ -204,6 +206,8 @@ export const isWorker = (e: Entity): boolean => e.kind === 'coblyn';
 export const isFair = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'fair';
 /** The hall's fighting denizens: not workers, not mortals, not the Fair Folk. */
 export const isCreature = (e: Entity): boolean => !isHero(e) && !isWorker(e) && !isFair(e);
+/** Nobody can find the Pwca while its eyes are shut. */
+export const unseen = (s: { time: number }, e: Entity): boolean => e.kind === 'pwca' && s.time - e.shutAt < PWCA.shut;
 /** Mortals bring their own dinner, until they live here. */
 export const appetiteOf = (e: Entity): Appetite => (e.turned ? 'low' : BESTIARY[e.kind].stats.appetite);
 export const hungerRate = (e: Entity): number => APPETITE_RATE[appetiteOf(e)];
@@ -259,6 +263,7 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     noFoe: 0,
     wise: false,
     image: 0,
+    shutAt: -1000,
     silent: false,
     robbed: false,
     turned: false,
