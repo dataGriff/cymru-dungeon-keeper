@@ -1,5 +1,6 @@
 /** The campaign played by the scripted steward: how each plan does on each level. `task balance` prints it. */
 import type { Level } from '../data/levels';
+import { type YearKey, yearOf } from '../data/years';
 import { isCreature, isHero } from './entities';
 import { type Buy, ENGINES_ONLY, EVERYTHING, MIXED, NOTHING_MORE, type PlannerOptions, ROOMS_ONLY, playOut } from './planner';
 
@@ -34,14 +35,14 @@ export interface Row {
   quiet: number;
 }
 
-export function measure(level: Level, strategy: StrategyKey, seeds: readonly number[]): Row {
+export function measure(level: Level, strategy: StrategyKey, seeds: readonly number[], year: YearKey = 'common'): Row {
   const { then, opts }: Strategy = STRATEGIES[strategy];
   const sum = { wins: 0, heart: 0, lost: 0, gold: 0, quiet: 0 };
   for (const seed of seeds) {
     const seen = new Set<number>();
     let ticks = 0;
     let quiet = 0;
-    const s = playOut(level, then, seed, opts, (now) => {
+    const s = playOut(level, then, seed, { ...opts, year }, (now) => {
       ticks += 1;
       if (!now.entities.some(isHero)) quiet += 1;
       for (const e of now.entities) if (isCreature(e)) seen.add(e.id);
@@ -58,8 +59,8 @@ export function measure(level: Level, strategy: StrategyKey, seeds: readonly num
 }
 
 /** The table, in Markdown, so that it can go straight into docs/balance.md. */
-export function tableOf(level: Level, rows: readonly (readonly [StrategyKey, Row])[]): string {
+export function tableOf(level: Level, rows: readonly (readonly [StrategyKey, Row])[], year: YearKey = 'common'): string {
   const line = ([k, r]: readonly [StrategyKey, Row]): string =>
     `| ${STRATEGIES[k].what} | ${r.wins} of ${r.games} (${Math.round((100 * r.wins) / r.games)}%) | ${r.heart.toFixed(0)} | ${r.lost.toFixed(1)} | ${r.gold.toFixed(0)} | ${(100 * r.quiet).toFixed(0)}% |`;
-  return [`### ${level.name}`, '', '| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |', '| --- | --- | --- | --- | --- | --- |', ...rows.map(line)].join('\n');
+  return [`### ${level.name}${year === 'common' ? '' : `, ${yearOf(year).name.toLowerCase()}`}`, '', '| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |', '| --- | --- | --- | --- | --- | --- |', ...rows.map(line)].join('\n');
 }

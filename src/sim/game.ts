@@ -19,6 +19,7 @@ import { ROOMS, type RoomEntry } from '../data/rooms';
 import { AWEN, type WordKind } from '../data/steward';
 import { TRAIT } from '../data/veterans';
 import { BREATH, type WaveSchedule } from '../data/waves';
+import { type YearKey, goldIn, wavesIn, yearOf } from '../data/years';
 import {
   GOLD_SEAM_PAYOUT,
   HEART_HP,
@@ -140,7 +141,9 @@ export interface GameState {
   drops: Drop[];
   /** The level being played (its schedule is also kept on `schedule`). */
   level: Level;
-  /** The level's waves. */
+  /** How hard it is. See data/years.ts. */
+  year: YearKey;
+  /** The level's waves, as that year has them. */
   schedule: WaveSchedule;
   /** Every Gate on the map; wave specs index into it. */
   gates: Vec[];
@@ -228,9 +231,10 @@ export const finalWave = (s: GameState): number => s.schedule.waves.length;
  * its own for tests. Pages carry bestiary unlocks across games, and
  * `brought` are the creatures that come along from the last level.
  */
-export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshPages(), levelOrSchedule: Level | WaveSchedule = THE_CAIRN, brought: readonly Veteran[] = []): GameState {
+export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshPages(), levelOrSchedule: Level | WaveSchedule = THE_CAIRN, brought: readonly Veteran[] = [], year: YearKey = 'common'): GameState {
   const level: Level = 'rows' in levelOrSchedule ? levelOrSchedule : { ...THE_CAIRN, schedule: levelOrSchedule };
-  const schedule = level.schedule;
+  const schedule = wavesIn(level, year);
+  const gold = goldIn(level, year);
   const rng = mulberry32(seed);
   const grid = gridFromRows(level.rows, level.goldFraction, rng);
   const s: GameState = {
@@ -243,8 +247,9 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     brought: [...brought],
     hunt: false,
     time: 0,
-    gold: level.startGold,
-    purse: level.startGold,
+    year,
+    gold,
+    purse: gold,
     heartHp: HEART_HP,
     status: 'playing',
     entities: [],
@@ -874,7 +879,7 @@ function tickHunt(s: GameState): void {
 function checkWaveCleared(s: GameState): void {
   if (!s.waveActive || s.pendingHeroes.length > 0 || heroCount(s) > 0) return;
   s.waveActive = false;
-  s.graceUntil = s.time + BREATH.grace;
+  s.graceUntil = s.time + yearOf(s.year).grace;
   s.nextWaveAt = Math.max(s.nextWaveAt, s.graceUntil);
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
   learnFromWave(s);

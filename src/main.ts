@@ -1,6 +1,7 @@
 import { BESTIARY } from './data/bestiary';
 import { isDoor } from './data/doors';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
+import type { YearKey } from './data/years';
 import { isPagedRoom } from './data/room-pages';
 import { DARK, HORN, MEANS, type WordKind, isWord } from './data/steward';
 import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
@@ -33,7 +34,7 @@ import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } fr
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setTaught, setVeteransFor, slotInfo, slotText, taught, veteransFor } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTaught, setVeteransFor, slotInfo, slotText, taught, veteransFor } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -206,8 +207,8 @@ function main(): void {
     setTaught();
   };
   /** Start a level (a fresh seed), carrying the bestiary pages over. */
-  const startLevel = (level: Level, brought: readonly Veteran[] = [], seed?: number): void => {
-    state = createGame(still === null ? seed : 1, state.pages, level, brought);
+  const startLevel = (level: Level, brought: readonly Veteran[] = [], seed?: number, year: YearKey = 'common'): void => {
+    state = createGame(still === null ? seed : 1, state.pages, level, brought, year);
     if (teaching && level === CAMPAIGN[0]) beginLesson(state);
     pointedOut = null;
     if (still !== null) {
@@ -228,7 +229,14 @@ function main(): void {
     lastStatus = 'playing';
     lastWaveActive = false;
   };
-  const restart = (): void => startLevel(state.level, state.brought);
+  /** Brief the steward for a campaign hall, and go down. */
+  const descend = async (index: number): Promise<void> => {
+    const level = CAMPAIGN[index] ?? CAMPAIGN[0]!;
+    const { brought, year } = await showBriefing(app, level, index, veteransFor(index), chosenYear());
+    setChosenYear(year);
+    startLevel(level, brought, undefined, year);
+  };
+  const restart = (): void => startLevel(state.level, state.brought, undefined, state.year);
   /** Take up a saved hall. Every load comes through here; the campaign level follows from state.level. */
   const adoptState = (next: GameState): void => {
     next.pages = mergePages(state.pages, next.pages);
@@ -851,7 +859,7 @@ function main(): void {
   const auto = slotInfo('auto');
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
-    levels: CAMPAIGN.map((l) => ({ name: l.name, lesson: l.lesson })),
+    levels: CAMPAIGN.map((l, i) => ({ name: l.name, lesson: l.lesson, kept: keptIn(i) })),
     taught: taught(),
     autosave: typeof auto === 'object' ? `${auto.level}, wave ${auto.wave} of ${auto.waves}` : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
@@ -871,7 +879,8 @@ function main(): void {
     if (choice.mode === 'campaign') {
       const level = CAMPAIGN[choice.index] ?? CAMPAIGN[0]!;
       teaching = choice.teach === true || (!quickLevel && !taught());
-      startLevel(level, quickLevel ? [] : await showBriefing(app, level, choice.index, veteransFor(choice.index)));
+      if (quickLevel) startLevel(level);
+      else await descend(choice.index);
     } else if (choice.mode === 'sandbox') {
       const level = generateSandbox(choice.seed);
       await showBriefing(app, level, null);
@@ -962,6 +971,7 @@ function main(): void {
       lastStatus = state.status;
       clearAutosaveOf(state);
       const campaignIndex = campaignIndexOf(state.level);
+      if (state.status === 'won' && campaignIndex !== null) setKept(campaignIndex, state.year);
       if (state.status === 'won' && campaignIndex !== null && campaignIndex + 1 < CAMPAIGN.length) {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
@@ -970,8 +980,7 @@ function main(): void {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
-            const level = CAMPAIGN[nextIndex]!;
-            void showBriefing(app, level, nextIndex, veteransFor(nextIndex)).then((brought) => startLevel(level, brought));
+            void descend(nextIndex);
           },
         });
       } else {

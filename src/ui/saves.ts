@@ -3,6 +3,7 @@
  * autosave, written after each wave and whenever the page is hidden, and
  * three slots the player fills by hand.
  */
+import { YEARS, type YearKey, isYear } from '../data/years';
 import type { GameState } from '../sim/game';
 import { type Veteran, readVeterans } from '../sim/veterans';
 import { type SaveSummary, describeSave, fromJSON, toJSON } from '../sim/save';
@@ -84,6 +85,51 @@ export function campaignProgress(): number {
 export function setCampaignProgress(index: number): void {
   try {
     localStorage.setItem(CAMPAIGN_KEY, String(Math.max(campaignProgress(), index)));
+  } catch {
+    /* ignore */
+  }
+}
+
+const KEPT_KEY = 'annwn.kept.v1';
+const YEAR_KEY = 'annwn.year.v1';
+type Kept = Record<YearKey, number[]>;
+/** Which campaign halls have been kept, by the sort of year. Before there were years, they were all common. */
+function readKept(): Kept {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEPT_KEY) ?? 'null') as Partial<Record<YearKey, unknown>> | null;
+    const list = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []);
+    if (raw) return { quiet: list(raw.quiet), common: list(raw.common), bad: list(raw.bad) };
+  } catch {
+    /* as if there were none */
+  }
+  return { quiet: [], common: Array.from({ length: campaignProgress() }, (_, i) => i), bad: [] };
+}
+export const keptIn = (index: number): YearKey[] => {
+  const kept = readKept();
+  return YEARS.map((y) => y.key).filter((k) => kept[k].includes(index));
+};
+/** Call before the campaign's progress is moved on. */
+export function setKept(index: number, year: YearKey): void {
+  const kept = readKept();
+  if (!kept[year].includes(index)) kept[year].push(index);
+  try {
+    localStorage.setItem(KEPT_KEY, JSON.stringify(kept));
+  } catch {
+    /* ignore */
+  }
+}
+/** The sort of year last chosen. */
+export function chosenYear(): YearKey {
+  try {
+    const v = localStorage.getItem(YEAR_KEY);
+    return isYear(v) ? v : 'common';
+  } catch {
+    return 'common';
+  }
+}
+export function setChosenYear(year: YearKey): void {
+  try {
+    localStorage.setItem(YEAR_KEY, year);
   } catch {
     /* ignore */
   }

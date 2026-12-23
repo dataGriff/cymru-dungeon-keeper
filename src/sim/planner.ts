@@ -11,6 +11,7 @@ import type { Plan } from '../data/cells';
 import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
+import type { YearKey } from '../data/years';
 import { poolsOf } from './arrivals';
 import { speak } from './awen';
 import { callWave } from './calling';
@@ -255,6 +256,8 @@ export interface PlannerOptions {
   inPerson?: boolean;
   /** Call every wave after the first as soon as it can be called. */
   calls?: boolean;
+  /** How hard the hall is. */
+  year?: YearKey;
 }
 
 /** Build the opening, then work through `then` in order as the gold comes in. */
@@ -322,7 +325,7 @@ export function createPlanner(then: readonly Buy[], opts: PlannerOptions = {}): 
 
 /** Play a level to its end with a plan. */
 export function playOut(level: Level, plan: readonly Buy[], seed: number, opts: PlannerOptions = {}, each: (s: GameState) => void = () => {}): GameState {
-  const s = createGame(seed, undefined, level);
+  const s = createGame(seed, undefined, level, [], opts.year);
   const steward = createPlanner(plan, opts);
   for (let i = 0; i < 30 * 400 && s.status === 'playing'; i++) {
     steward(s);

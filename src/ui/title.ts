@@ -3,6 +3,7 @@
  * install on first run (skippable, can be turned off), and the credits.
  */
 import { el } from './dom';
+import { YEARS, type YearKey } from '../data/years';
 import type { Slot } from './saves';
 
 const INSTALLED_KEY = 'annwn.installed.v1';
@@ -42,7 +43,7 @@ export type TitleChoice =
 export interface TitleMenu {
   /** Furthest campaign level reached, 0-based. */
   progress: number;
-  levels: { name: string; lesson: string }[];
+  levels: { name: string; lesson: string; kept: YearKey[] }[];
   /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
   taught: boolean;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
@@ -84,6 +85,11 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     const locked = i > menu.progress;
     const b = el('button', { className: 'btn btn--level', text: `${i + 1}. ${l.name}`, title: locked ? 'Not yet reached' : l.lesson });
     b.disabled = locked;
+    if (l.kept.length > 0) {
+      const inWords = YEARS.filter((y) => l.kept.includes(y.key)).map((y) => y.name.toLowerCase());
+      const pips = el('span', { className: 'kept', title: `Kept in ${inWords.join(', ')}` }, YEARS.map((y) => el('span', { className: `kept-pip${l.kept.includes(y.key) ? ' is-kept' : ''}` })));
+      b.append(pips, el('span', { className: 'sr-only', text: `. Kept in ${inWords.join(', ')}` }));
+    }
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
       choice = { mode: 'campaign', index: i };

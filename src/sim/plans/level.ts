@@ -1,6 +1,7 @@
 /** One level of the table to a test file, so that they are played side by side. */
 import { expect, it } from 'vitest';
 import { levelById } from '../../data/levels';
+import { YEARS, type YearKey } from '../../data/years';
 import { type Row, STRATEGIES, STRATEGY_KEYS, type StrategyKey, measure, tableOf } from '../measure';
 
 /** Games to a plan. `task balance N=40` plays more; the ranges are for this many. */
@@ -16,14 +17,19 @@ const seeds = Array.from({ length: n }, (_, i) => 700001 + i * 13);
  */
 export type Ranges = Record<StrategyKey, readonly [least: number, most: number]>;
 
-export function playLevel(id: string, ranges: Ranges): void {
+/** In the other sorts of year three plans are enough to see it by. */
+type OtherYears = Record<Exclude<YearKey, 'common'>, Pick<Ranges, 'opening' | 'rooms' | 'person'>>;
+
+export function playLevel(id: string, common: Ranges, others: OtherYears): void {
   const level = levelById(id);
   if (!level) throw new Error(`no level ${id}`);
-  it(`${level.name} is as hard as it is meant to be`, () => {
-    const rows = STRATEGY_KEYS.map((k): [StrategyKey, Row] => [k, measure(level, k, seeds)]);
-    console.log(`${tableOf(level, rows)}\n`);
+  const years: Record<YearKey, Partial<Ranges>> = { common, ...others };
+  it.each(YEARS)(`${level.name}, $name, is as hard as it is meant to be`, ({ key: year }) => {
+    const ranges = years[year];
+    const rows = STRATEGY_KEYS.filter((k) => ranges[k]).map((k): [StrategyKey, Row] => [k, measure(level, k, seeds, year)]);
+    console.log(`${tableOf(level, rows, year)}\n`);
     const out = rows.flatMap(([k, r]) => {
-      const [least, most] = ranges[k];
+      const [least, most] = ranges[k]!;
       const won = r.wins / r.games;
       return won < least || won > most ? [`${STRATEGIES[k].what}: won ${r.wins} of ${r.games}, should be ${least * 100}% to ${most * 100}%`] : [];
     });
