@@ -23,6 +23,8 @@ import { TICK, advance } from './sim/index';
 import { createCaveAudio } from './ui/audio';
 import { el } from './ui/dom';
 import { createHud } from './ui/hud';
+import type { LessonKey } from './data/lessons';
+import { type LessonView, beginLesson, endLesson, lessonFor } from './sim/lesson';
 import { createNotice } from './ui/notice';
 import { createLog } from './ui/log';
 import { createManual } from './ui/manual';
@@ -31,7 +33,7 @@ import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } fr
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setVeteransFor, slotInfo, slotText, veteransFor } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setTaught, setVeteransFor, slotInfo, slotText, taught, veteransFor } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -71,6 +73,20 @@ function savePages(pages: Pages): void {
   } catch {
     /* ignore */
   }
+}
+
+/** The tool each step of the lesson is done with. */
+const LESSON_TOOL: Partial<Record<LessonKey, Tool>> = { dig: 'dig', lair: 'lair', hatchery: 'hatchery', treasury: 'treasury', hand: 'hand' };
+
+/** What the arrow on the board shows, for someone who cannot see it. */
+function whereabouts(l: LessonView): string {
+  const tool = LESSON_TOOL[l.key];
+  const p = l.at.at(-1);
+  const column = p ? `column ${p.x + 1}, row ${p.y + 1}` : '';
+  if (l.key === 'mortal') return '';
+  if (l.key === 'hand') return `Key ${TOOL_KEYS.hand.toUpperCase()}. C finds a creature, and Enter lifts it and sets it down.`;
+  const place = l.key === 'dig' ? ` The nearest gold is at ${column}.` : ` There is room at ${column}.`;
+  return tool ? `Key ${TOOL_KEYS[tool].toUpperCase()}.${column ? place : ''}` : '';
 }
 
 function main(): void {
@@ -180,9 +196,20 @@ function main(): void {
     speed = sp;
     toolbar.setSpeed(sp);
   };
+  /** The first hall is to be taught, until the lesson is over. */
+  let teaching = false;
+  /** The step last pointed out, and where, in words. */
+  let pointedOut: { key: string; where: string } | null = null;
+  const lessonOver = (): void => {
+    teaching = false;
+    endLesson(state);
+    setTaught();
+  };
   /** Start a level (a fresh seed), carrying the bestiary pages over. */
   const startLevel = (level: Level, brought: readonly Veteran[] = [], seed?: number): void => {
     state = createGame(still === null ? seed : 1, state.pages, level, brought);
+    if (teaching && level === CAMPAIGN[0]) beginLesson(state);
+    pointedOut = null;
     if (still !== null) {
       // Run the hall to the requested moment at once, then hold it there.
       for (let i = 0; i < Math.round(still / TICK); i++) advance(state, clock, TICK, 1);
@@ -206,6 +233,8 @@ function main(): void {
   const adoptState = (next: GameState): void => {
     next.pages = mergePages(state.pages, next.pages);
     state = next;
+    teaching = state.lesson !== null;
+    pointedOut = null;
     fitBoardTo(state.grid.w, state.grid.h);
     clock.acc = 0;
     notice = null;
@@ -327,7 +356,10 @@ function main(): void {
     el('h1', {}, [iconCanvas('heart', 3), el('span', { text: 'Steward of Annwn' })]),
     el('p', { className: 'strap', text: 'Arawn rides with the Hunt. Keep his hall until he returns.' }),
   ]);
-  const adviceBar = createNotice();
+  const adviceBar = createNotice(() => {
+    lessonOver();
+    canvas.focus();
+  });
   const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, overlay.root]);
   // Mixer: three sliders behind a disclosure.
   const slider = (label: string, key: 'master' | 'ambient' | 'sfx'): HTMLElement => {
@@ -730,7 +762,7 @@ function main(): void {
     showCursor(true);
   };
   canvas.addEventListener('focus', () => {
-    if (!cursor || !inBounds(state.grid, cursor.x, cursor.y)) cursor = { x: Math.floor(state.grid.w / 2), y: Math.floor(state.grid.h / 2) };
+    if (!cursor || !inBounds(state.grid, cursor.x, cursor.y)) cursor = lessonFor(state)?.at[0] ?? { x: Math.floor(state.grid.w / 2), y: Math.floor(state.grid.h / 2) };
     hover = cursor;
   });
   canvas.addEventListener('blur', () => {
@@ -755,6 +787,7 @@ function main(): void {
       else void app.requestFullscreen?.();
       return;
     }
+    if (!started) return; // the key that leaves the title is not also one for the hall
     if (cursor && document.activeElement === canvas) {
       const move: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       const d = move[ev.key];
@@ -819,6 +852,7 @@ function main(): void {
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
     levels: CAMPAIGN.map((l) => ({ name: l.name, lesson: l.lesson })),
+    taught: taught(),
     autosave: typeof auto === 'object' ? `${auto.level}, wave ${auto.wave} of ${auto.waves}` : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
       const info = slotInfo(slot);
@@ -836,6 +870,7 @@ function main(): void {
   void chosen.then(async (choice) => {
     if (choice.mode === 'campaign') {
       const level = CAMPAIGN[choice.index] ?? CAMPAIGN[0]!;
+      teaching = choice.teach === true || (!quickLevel && !taught());
       startLevel(level, quickLevel ? [] : await showBriefing(app, level, choice.index, veteransFor(choice.index)));
     } else if (choice.mode === 'sandbox') {
       const level = generateSandbox(choice.seed);
@@ -892,7 +927,9 @@ function main(): void {
       else followId = null;
       showCursor(false);
     }
-    drawBoard(view, state, t, hover, alpha, hover ? aimAt(hover) : null);
+    if (teaching && !state.lesson && started) lessonOver();
+    const lesson = started ? lessonFor(state) : null;
+    drawBoard(view, state, t, hover, alpha, hover ? aimAt(hover) : null, true, lesson?.at);
     profiler.mark('tiles', view.timings.tiles);
     profiler.mark('entities', view.timings.entities);
     profiler.mark('lighting', view.timings.lighting);
@@ -900,7 +937,12 @@ function main(): void {
     hud.update(state, paused, speed);
     toolbar.update(state);
     log.update(state);
-    adviceBar.say(started && !editing ? (adviceFor(state)?.text ?? null) : null);
+    const advice = started ? adviceFor(state) : null;
+    if (lesson && advice?.key !== 'novault') {
+      if (pointedOut?.key !== lesson.key) pointedOut = { key: lesson.key, where: whereabouts(lesson) };
+      adviceBar.say(lesson.text, { where: pointedOut.where, low: lesson.at.some((p) => p.y < 4), skip: true });
+    } else adviceBar.say(advice?.text ?? null, { skip: lesson !== null });
+    toolbar.setWanted(lesson ? LESSON_TOOL[lesson.key] ?? null : null);
     manual.setHall(state.entities);
     manual.setPrisoners(state);
     manual.setEmissary(emissary(state) !== undefined, state.gold);

@@ -12,7 +12,7 @@ test('a hall with no vault and no gold for one is told what to do about it', asy
   const notice = page.locator('.notice');
   await expect(notice).toBeVisible();
   await expect(notice).toContainText('Gold wants a vault');
-  await expect(notice).toHaveAttribute('role', 'status');
+  await expect(notice.getByRole('status')).toContainText('Gold wants a vault');
   // Arawn pays for the time saved, and that is enough for a Treasury.
   await page.keyboard.press('y');
   await expect(notice).not.toContainText('Gold wants a vault');

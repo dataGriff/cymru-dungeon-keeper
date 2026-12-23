@@ -58,6 +58,7 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
 | Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` lifts a creature, `Enter` on a tile sets it down and `Backspace` sets them all down. |
 | Touch | Tap to use the tool, drag to paint, press and hold for the right-click. |
+| Learn the first hall | On a first game the Cairn teaches itself, one step at a time, and the first wave waits until two hounds are in. "I know all this" stops it; "Teach me again" on the title brings it back. |
 | Save and load | The hall saves itself after each wave and whenever you leave the page; any key on the title continues it. The Hall menu has three more slots, and Export / Import use a file. |
 | Fullscreen, timings | `F11`, `F3`. Settings has text size, board scale, reduced motion, steady torches and colour-blind safe bars. |
 | Sound | The "Sound" button, then the Mixer. It must be a click; browsers insist. |

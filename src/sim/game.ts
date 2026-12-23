@@ -59,6 +59,7 @@ import { chooseArrival, tickBeds, wageOf } from './arrivals';
 import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
 import { type Nest, tickHatchery } from './hatchery';
+import { type Lesson, tickLesson } from './lesson';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
 import { WAVE_STAGGER } from './waves';
 
@@ -151,6 +152,10 @@ export interface GameState {
   graceUntil: number;
   /** How far behind its time the latest wave came, in seconds. */
   late: number;
+  /** How long the first wave was kept back for a lesson; the rest keep their distance from it. */
+  held: number;
+  /** The first hall being taught, or null. See lesson.ts. */
+  lesson: Lesson | null;
   /** Heroes still queued to step through the Gate for the current wave. */
   pendingHeroes: HeroKind[];
   /** Which Gate the pending heroes use. */
@@ -254,6 +259,8 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     nextWaveAt: schedule.waves[0]?.at ?? Infinity,
     graceUntil: 0,
     late: 0,
+    held: 0,
+    lesson: null,
     pendingHeroes: [],
     pendingGate: 0,
     slain: 0,
@@ -816,7 +823,7 @@ function tickWaves(s: GameState, dt: number): void {
     s.wave += 1;
     const next = s.schedule.waves[s.wave];
     // Called early, the rest come early too. Kept waiting, they make up the time.
-    s.nextWaveAt = next ? Math.min(next.at, s.time + next.at - spec.at) : Infinity;
+    s.nextWaveAt = next ? Math.min(next.at + s.held, s.time + next.at - spec.at) : Infinity;
     s.pendingHeroes.push(...spec.heroes, ...rescueParty(s));
     s.pendingGate = Math.min(spec.gate, Math.max(0, s.gates.length - 1));
     s.spawnTimer = 0;
@@ -918,6 +925,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickCauldron(s, dt);
   tickBeds(s, dt);
   tickWages(s, dt);
+  tickLesson(s, dt);
   tickWaves(s, dt);
   tickHunt(s);
   for (const e of [...s.entities]) {

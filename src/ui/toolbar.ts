@@ -128,6 +128,8 @@ export interface Toolbar {
   root: HTMLElement;
   active: Tool;
   setActive(tool: Tool): void;
+  /** Point at a tool, or at none. */
+  setWanted(tool: Tool | null): void;
   setSound(on: boolean): void;
   setPaused(paused: boolean): void;
   setSpeed(speed: number): void;
@@ -209,6 +211,9 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
         b.classList.toggle('active', k === tool);
         b.setAttribute('aria-pressed', String(k === tool));
       }
+    },
+    setWanted(tool) {
+      for (const [k, b] of buttons) b.classList.toggle('is-wanted', k === tool && k !== bar.active);
     },
     setSound(on) {
       soundLabel.textContent = on ? 'On' : 'Off';

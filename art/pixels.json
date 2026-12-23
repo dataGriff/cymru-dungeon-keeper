@@ -750,6 +750,17 @@
     "....oooooo...."
    ]
   },
+  "glyph.point": {
+   "note": "The lesson points at a tile. Recoloured at draw time.",
+   "palette": {"x": "#ffffff"},
+   "rows": [
+    "..x..",
+    "..x..",
+    "xxxxx",
+    ".xxx.",
+    "..x.."
+   ]
+  },
   "glyph.lock": {
    "note": "The key has been turned. Recoloured at draw time.",
    "palette": {"x": "#ffffff"},
