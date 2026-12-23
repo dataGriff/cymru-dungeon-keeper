@@ -48,5 +48,5 @@ export const HALL = {
 export const CROWD = { over: 6, each: 0.1 } as const;
 
 export const BEDS_TEXT =
-  'A tile of Lair is a bed, and so is a tile of Pool to a beast that came out of one. Nothing comes without a bed free. When several would come, the one with most room left for it is the likeliest. If there are more creatures than beds for a minute and a half, the newest goes.';
+  'A tile of Lair is a bed, and so is a tile of Pool to a beast that came out of one, once the hall can walk to it. Nothing comes without a bed free. When several would come, the one with most room left for it is the likeliest. If there are more creatures than beds for a minute and a half, the newest goes.';
 export const CROWD_TEXT = 'A hall of more than six knows its worth: every creature past the sixth puts everybody’s wage up by a tenth.';

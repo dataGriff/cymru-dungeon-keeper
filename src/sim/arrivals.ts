@@ -6,12 +6,22 @@ import { ROOMS, type RoomKey } from '../data/rooms';
 import { ROOM_TILE } from './economy';
 import { type Entity, fullName, isCreature, isWorker } from './entities';
 import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
-import { type Grid, Tile, tilesOf } from './grid';
+import { Tile, type Vec, idx, regionsOf, tilesOf } from './grid';
+import { hallReach } from './hand';
 
 const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
 
 /** Creatures of the hall's own, in the hand, over a ploughman's shoulder or on the fire included. The dead waiting their turn have no bed. */
 const kept = (s: GameState): Entity[] => [...s.entities, ...s.hand, ...s.entities.flatMap((e) => (e.captive && !isWorker(e) ? [e.captive] : [])), ...s.brews.filter((b) => b.lit).map((b) => b.who)].filter(isCreature);
+
+/** The Pools the hall can walk to, largest first. Water under the rock that nobody has dug to is not the hall's yet. */
+export function poolsOf(s: GameState): Vec[][] {
+  const pools = regionsOf(s.grid, Tile.Pool);
+  if (pools.length === 0) return pools;
+  const reach = hallReach(s);
+  return pools.filter(([p]) => p && reach[idx(s.grid, p.x, p.y)]);
+}
+const sizeOf = (s: GameState, room: RoomKey): number => (room === 'pool' ? (poolsOf(s)[0]?.length ?? 0) : roomSize(s, ROOM_TILE[room]));
 
 export interface Beds {
   used: number;
@@ -23,9 +33,8 @@ export interface Beds {
 
 /** Wet beasts fill the Pool first and then take beds in the Lair. Nobody else will sleep in a Pool. */
 export function bedsOf(s: GameState): Beds {
-  const count = (g: Grid, t: Tile): number => tilesOf(g, t).length;
-  const lair = Math.min(HALL.mostBeds, count(s.grid, Tile.Lair));
-  const pool = Math.min(HALL.mostBeds - lair, count(s.grid, Tile.Pool));
+  const lair = Math.min(HALL.mostBeds, tilesOf(s.grid, Tile.Lair).length);
+  const pool = Math.min(HALL.mostBeds - lair, poolsOf(s).flat().length);
   let [dry, wet] = [0, 0];
   for (const e of kept(s)) {
     const terms = e.turned ? { beds: 1, wet: false } : TERMS[e.kind as Guest];
@@ -40,9 +49,9 @@ export function bedsOf(s: GameState): Beds {
 /** How many of a kind the rooms would draw, beds aside. */
 export function placesFor(s: GameState, kind: Guest): number {
   const t = TERMS[kind];
-  for (const [room, n] of Object.entries(t.rooms)) if (roomSize(s, ROOM_TILE[room as RoomKey]) < n) return 0;
+  for (const [room, n] of Object.entries(t.rooms)) if (sizeOf(s, room as RoomKey) < n) return 0;
   if (s.gold < (t.gold ?? 0)) return 0;
-  const n = Math.floor((roomSize(s, ROOM_TILE[t.comesFor]) * t.many) / t.tiles);
+  const n = Math.floor((sizeOf(s, t.comesFor) * t.many) / t.tiles);
   return t.only ? Math.min(1, n) : n;
 }
 
@@ -81,7 +90,7 @@ export function chooseArrival(s: GameState): BeastKind | null {
 export function lacking(s: GameState, kind: Guest): string {
   const t = TERMS[kind];
   const beds = bedsOf(s);
-  const short = Object.entries(t.rooms).filter(([room, n]) => roomSize(s, ROOM_TILE[room as RoomKey]) < n);
+  const short = Object.entries(t.rooms).filter(([room, n]) => sizeOf(s, room as RoomKey) < n);
   if (short.length > 0) return `wants a ${short.map(([room, n]) => `${roomName(room as RoomKey)} of ${n}`).join(' and a ')}`;
   if (s.gold < (t.gold ?? 0)) return `wants ${t.gold} gold in hand`;
   if (t.only && countKind(s, kind) > 0) return 'is here already, and there is only one';

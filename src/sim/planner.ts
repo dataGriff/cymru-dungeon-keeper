@@ -11,6 +11,7 @@ import type { Plan } from '../data/cells';
 import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
+import { poolsOf } from './arrivals';
 import { speak } from './awen';
 import { callWave } from './calling';
 import { cauldronBlock, cauldronPlot } from './cauldron';
@@ -19,13 +20,13 @@ import { ROOM_COST } from './economy';
 import { gapAt, planDoor } from './doors';
 import { planTrap } from './engines';
 import { distBetween, isCreature, isHero, tileOf } from './entities';
-import { type GameState, createGame, doorAt, emissary, heartOf, markDig, paintRoom, trade, trapAt } from './game';
-import { type Grid, type RoomTile, Tile, type Vec, isRock, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
+import { type GameState, createGame, doorAt, emissary, heartOf, markDig, paintRoom, roomSize, trade, trapAt } from './game';
+import { type Grid, type RoomTile, Tile, type Vec, isRock, isWalkable, neighbors4, regionsOf, tileAt, tilesOf } from './grid';
 import { dropBlock, lift, setDown } from './hand';
 import { tick } from './index';
 import { findPath } from './path';
 
-export type Buy = { room: RoomTile; tiles: number } | { engine: EngineKind } | { door: DoorKind };
+export type Buy = { room: RoomTile; tiles: number } | { engine: EngineKind } | { door: DoorKind } | { dig: 'water' };
 
 /** Beds and food for the hounds, and somewhere to put the gold. Everyone starts with this. */
 export const OPENING: readonly Buy[] = [
@@ -39,8 +40,9 @@ const POOR_OPENING: readonly Buy[] = [{ room: Tile.Treasury, tiles: 2 }, { room:
 
 export const openingFor = (level: Level): readonly Buy[] => (level.startGold < 150 && level.allowed.includes('pwca') ? POOR_OPENING : OPENING);
 
-/** Beds and gold enough for the Gwyllgi: the best rooms there are to buy next, so both plans below buy them. */
+/** Beds and gold enough for the Gwyllgi: the best rooms there are to buy next, so both plans below buy them. And any water nearby costs only the digging. */
 const GWYLLGI: readonly Buy[] = [
+  { dig: 'water' },
   { room: Tile.Treasury, tiles: 3 },
   { room: Tile.Lair, tiles: 6 },
 ];
@@ -57,6 +59,9 @@ export const ENGINES_ONLY: readonly Buy[] = (['boulder', 'pit', 'hoard', 'boulde
 /** The same gold on engines, once the Gwyllgi has been asked in. */
 export const MIXED: readonly Buy[] = [...GWYLLGI, ...ENGINES_ONLY];
 
+/** Engines first, and then the rooms: a steward who goes on spending. */
+export const EVERYTHING: readonly Buy[] = [...MIXED, ...ROOMS_ONLY];
+
 /** What a list of purchases comes to. Rooms count up to a size, so a later entry pays only for the difference. */
 export function priceOf(plan: readonly Buy[]): number {
   const size = new Map<RoomTile, number>();
@@ -64,6 +69,7 @@ export function priceOf(plan: readonly Buy[]): number {
   for (const b of plan) {
     if ('engine' in b) gold += ENGINES[b.engine].stats.cost;
     else if ('door' in b) gold += DOORS[b.door].stats.cost;
+    else if ('dig' in b) continue;
     else {
       gold += Math.max(0, b.tiles - (size.get(b.room) ?? 0)) * ROOM_COST[b.room];
       size.set(b.room, Math.max(b.tiles, size.get(b.room) ?? 0));
@@ -94,14 +100,15 @@ function nearHeart(s: GameState, steps: number): Vec[] {
   return out;
 }
 
-/** The next tile for a room: beside the ones it has, or the free floor with most free floor round it. */
+/** The next tile for a room: where it makes the largest one, or the free floor with most free floor round it. */
 function siteFor(s: GameState, room: RoomTile, keepClear: ReadonlySet<string>): Vec | null {
   if (room === Tile.Cauldron) return nearHeart(s, 8).find((p) => cauldronBlock(s, p) === null && !cauldronPlot(p).some((q) => keepClear.has(key(q)))) ?? null;
   const free = nearHeart(s, 6).filter((p) => tileAt(s.grid, p.x, p.y) === Tile.Floor && !trapAt(s, p.x, p.y) && !keepClear.has(key(p)));
   const touching = (p: Vec, t: Tile): number => neighbors4(s.grid, p.x, p.y).filter((n) => tileAt(s.grid, n.x, n.y) === t).length;
-  const own = free.filter((p) => touching(p, room) > 0);
-  if (own.length > 0) return own.reduce((a, b) => (touching(b, room) > touching(a, room) ? b : a));
-  return free.length > 0 ? free.reduce((a, b) => (touching(b, Tile.Floor) > touching(a, Tile.Floor) ? b : a)) : null;
+  const regions = regionsOf(s.grid, room);
+  const joined = (p: Vec): number => regions.filter((r) => r.some((q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) === 1)).reduce((n, r) => n + r.length, 1);
+  const score = (p: Vec): number => joined(p) * 100 + touching(p, room) * 10 + (regions.length > 0 ? 0 : touching(p, Tile.Floor));
+  return free.reduce<Vec | null>((a, b) => (a && score(a) >= score(b) ? a : b), null);
 }
 
 /** The way each Gate's mortals will come, Heart first, without the Heart and the Gate themselves. */
@@ -160,14 +167,23 @@ export function doorSite(s: GameState, turn: number): Vec | null {
   return way.find((p, i) => i >= DOOR_STEPS && tileAt(s.grid, p.x, p.y) === Tile.Floor && gapAt(s.grid, p.x, p.y) !== null && !trapAt(s, p.x, p.y) && !doorAt(s, p.x, p.y)) ?? null;
 }
 
-/** Mark the seams near the Heart, and the rock on the way to each. */
+/** Mark a tile, and the rock on the way to it. */
+function digTo(s: GameState, to: Vec): void {
+  for (const p of findPath(s.grid, heartOf(s), to, 'hero') ?? []) markDig(s, p.x, p.y, true);
+  markDig(s, to.x, to.y, true);
+}
+
 function markSeams(s: GameState, within: number): void {
   const heart = heartOf(s);
-  for (const seam of tilesOf(s.grid, Tile.Gold)) {
-    if (Math.hypot(seam.x - heart.x, seam.y - heart.y) > within) continue;
-    for (const p of findPath(s.grid, heart, seam, 'hero') ?? []) markDig(s, p.x, p.y, true);
-    markDig(s, seam.x, seam.y, true);
-  }
+  for (const seam of tilesOf(s.grid, Tile.Gold)) if (Math.hypot(seam.x - heart.x, seam.y - heart.y) <= within) digTo(s, seam);
+}
+
+/** The nearest tile of every Pool the hall cannot walk to yet. */
+function markWater(s: GameState): void {
+  const heart = heartOf(s);
+  const have = poolsOf(s).length;
+  const all = regionsOf(s.grid, Tile.Pool);
+  if (all.length > have) for (const pool of all) digTo(s, pool.reduce((a, b) => (distBetween(b, heart) < distBetween(a, heart) ? b : a)));
 }
 
 /** A hall under the cairn, with no way out: more room by the Heart, and a corridor to the Gate with a bend at each end. */
@@ -286,7 +302,13 @@ export function createPlanner(then: readonly Buy[], opts: PlannerOptions = {}): 
       next += 1;
       return;
     }
-    if (tilesOf(s.grid, buy.room).length >= buy.tiles) {
+    if ('dig' in buy) {
+      markWater(s);
+      next += 1;
+      return;
+    }
+    // What counts is the largest room, not how many tiles there are.
+    if (roomSize(s, buy.room) >= buy.tiles) {
       next += 1;
       return;
     }

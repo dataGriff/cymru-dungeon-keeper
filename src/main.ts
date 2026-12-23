@@ -7,6 +7,7 @@ import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entit
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
+import { adviceFor } from './sim/advice';
 import { callWave } from './sim/calling';
 import { type Veteran, veteransOf } from './sim/veterans';
 import { lift, liftBlock, setDown } from './sim/hand';
@@ -22,6 +23,7 @@ import { TICK, advance } from './sim/index';
 import { createCaveAudio } from './ui/audio';
 import { el } from './ui/dom';
 import { createHud } from './ui/hud';
+import { createNotice } from './ui/notice';
 import { createLog } from './ui/log';
 import { createManual } from './ui/manual';
 import { createOverlay } from './ui/overlay';
@@ -325,6 +327,7 @@ function main(): void {
     el('h1', {}, [iconCanvas('heart', 3), el('span', { text: 'Steward of Annwn' })]),
     el('p', { className: 'strap', text: 'Arawn rides with the Hunt. Keep his hall until he returns.' }),
   ]);
+  const adviceBar = createNotice();
   const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, overlay.root]);
   // Mixer: three sliders behind a disclosure.
   const slider = (label: string, key: 'master' | 'ambient' | 'sfx'): HTMLElement => {
@@ -422,7 +425,7 @@ function main(): void {
   /** Says what is under the keyboard cursor, for a screen reader. */
   const boardVoice = el('div', { className: 'sr-only' });
   boardVoice.setAttribute('aria-live', 'polite');
-  const left = el('section', { className: 'play' }, [title, hud.root, boardWrap, boardVoice, toolbar.root, editorPanel.root, log.root, desk]);
+  const left = el('section', { className: 'play' }, [title, hud.root, el('div', { className: 'board-stage' }, [boardWrap, adviceBar.root]), boardVoice, toolbar.root, editorPanel.root, log.root, desk]);
   boardWrap.append(profiler.root);
   app.append(el('div', { className: 'layout' }, [left, manual.root]));
   new ResizeObserver(sizeBoard).observe(left);
@@ -897,6 +900,7 @@ function main(): void {
     hud.update(state, paused, speed);
     toolbar.update(state);
     log.update(state);
+    adviceBar.say(started && !editing ? (adviceFor(state)?.text ?? null) : null);
     manual.setHall(state.entities);
     manual.setPrisoners(state);
     manual.setEmissary(emissary(state) !== undefined, state.gold);

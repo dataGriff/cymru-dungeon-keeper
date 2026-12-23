@@ -444,6 +444,25 @@
   }
 
   /* ================================================================ overlay card */
+  /* ================================================================ notice */
+  .notice {
+    position: absolute;
+    top: var(--sp-6);
+    left: 50%;
+    width: max-content;
+    max-width: min(560px, calc(100% - 2 * var(--sp-6)));
+    padding: var(--sp-3) var(--sp-6);
+    color: var(--text);
+    text-align: center;
+    /* It lies over the hall, and clicks go through it. */
+    pointer-events: none;
+    background: rgb(var(--line-deep-rgb) / 0.88);
+    border: 1px solid var(--accent-dim);
+    transform: translateX(-50%);
+  }
+  .notice-text {
+    margin: 0;
+  }
   .overlay {
     position: absolute;
     inset: 0;

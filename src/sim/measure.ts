@@ -1,7 +1,7 @@
 /** The campaign played by the scripted steward: how each plan does on each level. `task balance` prints it. */
 import type { Level } from '../data/levels';
 import { isCreature, isHero } from './entities';
-import { type Buy, ENGINES_ONLY, MIXED, NOTHING_MORE, type PlannerOptions, ROOMS_ONLY, playOut } from './planner';
+import { type Buy, ENGINES_ONLY, EVERYTHING, MIXED, NOTHING_MORE, type PlannerOptions, ROOMS_ONLY, playOut } from './planner';
 
 interface Strategy {
   what: string;
@@ -16,8 +16,8 @@ export const STRATEGIES = {
   rooms: { what: 'More rooms', then: ROOMS_ONLY },
   engines: { what: 'Engines, no more rooms', then: ENGINES_ONLY },
   mixed: { what: "The Gwyllgi's rooms and engines", then: MIXED },
-  person: { what: 'The same, with the hand, Mend and trades', then: MIXED, opts: { inPerson: true } },
-  hasty: { what: 'The same, calling each wave early', then: MIXED, opts: { inPerson: true, calls: true } },
+  person: { what: 'All of it, with the hand, Mend and trades', then: EVERYTHING, opts: { inPerson: true } },
+  hasty: { what: 'The same, calling each wave early', then: EVERYTHING, opts: { inPerson: true, calls: true } },
 } satisfies Record<string, Strategy>;
 export type StrategyKey = keyof typeof STRATEGIES;
 export const STRATEGY_KEYS = Object.keys(STRATEGIES) as StrategyKey[];

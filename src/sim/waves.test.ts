@@ -21,7 +21,7 @@ describe('waves', () => {
     expect(s.wave).toBe(1);
     expect(s.nextWaveAt).toBe(FIRST_WAVE_AT + WAVE_INTERVAL);
     run(s, 3);
-    expect(heroCount(s)).toBe(2);
+    expect(heroCount(s)).toBe(3);
     expect(s.log.some((l) => /Wave 1/.test(l.text))).toBe(true);
   });
 

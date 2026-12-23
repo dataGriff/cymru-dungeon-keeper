@@ -57,6 +57,11 @@
   }
 
   /* ---------- the board's frame ---------- */
+  .board-stage {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
   .board-wrap {
     position: relative;
     /* Hugs the canvas, which main.ts sizes to whole device pixels per art pixel. */

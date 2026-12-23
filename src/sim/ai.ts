@@ -2,6 +2,7 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
+import { poolsOf } from './arrivals';
 import { AMAETHON, BESTIARY, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
 import { CELLS } from '../data/cells';
 import { BELL, ENGINES } from '../data/engines';
@@ -290,10 +291,12 @@ export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: 
   return true;
 }
 
-function nearestTile(s: GameState, e: Entity, t: Tile): Vec | null {
+const nearestTile = (s: GameState, e: Entity, t: Tile): Vec | null => nearestOf(e, tilesOf(s.grid, t));
+
+function nearestOf(e: Entity, tiles: readonly Vec[]): Vec | null {
   let best: Vec | null = null;
   let bestD = Infinity;
-  for (const v of tilesOf(s.grid, t)) {
+  for (const v of tiles) {
     const d = distBetween(e, v);
     if (d < bestD) {
       bestD = d;
@@ -560,7 +563,7 @@ function inLarge(s: GameState, e: Entity): boolean {
 /** Where this creature would rather rest: the Pool for the water-beasts, else a Lair. */
 function restTile(s: GameState, e: Entity): Vec | null {
   if (e.kind === 'afanc' || e.kind === 'ceffyl') {
-    const pool = nearestTile(s, e, Tile.Pool);
+    const pool = nearestOf(e, poolsOf(s).flat());
     if (pool) return pool;
   }
   return nearestTile(s, e, Tile.Lair);
