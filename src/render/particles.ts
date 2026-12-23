@@ -107,6 +107,18 @@ export class Particles {
         case 'smash':
           this.burst(c(ev.x), c(ev.y), 16, { speed: 50, up: 16, colors: B.fx.chips, life: 0.6, gravity: 180, drag: 0.92 });
           break;
+        case 'fell':
+          this.burst(c(ev.x), c(ev.y), 18, { speed: 40, up: 10, colors: B.fx.dust, life: 0.8, size: 2, drag: 0.9 });
+          break;
+        case 'whole':
+          this.burst(c(ev.x), c(ev.y) - 6, 30, { speed: 70, up: 30, colors: B.fx.gold, life: 1, glow: true, drag: 0.92 });
+          break;
+        case 'snatch':
+          this.burst(c(ev.x), c(ev.y) + 6, 10, { speed: 34, up: 8, colors: B.fx.dust, life: 0.6, size: 2, drag: 0.88 });
+          break;
+        case 'glamour':
+          this.burst(c(ev.x), c(ev.y) - 4, 10, { speed: 40, up: 12, colors: B.fx.awen, life: 0.8, glow: true, drag: 0.92 });
+          break;
         case 'song':
           this.burst(c(ev.x), c(ev.y) - 6, 9, { speed: 46, colors: B.fx.motes, life: 1.4, glow: true, drag: 0.95 });
           break;

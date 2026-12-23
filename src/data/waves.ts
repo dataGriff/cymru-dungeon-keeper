@@ -67,6 +67,9 @@ export const HERO_ROLES: Record<HeroKind, string> = {
   robber: 'The thief: goes for the Treasury and runs with what he takes.',
   sapper: 'The miner: straight through the rock, breaking doors and engines.',
   harper: 'The song: steadies the others, and sends tired creatures to sleep.',
+  amaethon: 'The reiver: carries off one of your creatures, if he finds it alone.',
+  gwydion: 'The enchanter: hides among images of himself. Look for footprints.',
+  hafgan: 'The king: one blow fells him, and a second makes him whole.',
 };
 
 /** What each is after, in the wave preview: a sign beside the figure and the words for it. */
@@ -79,4 +82,7 @@ export const HERO_AFTER: Record<HeroKind, { sign: 'heart' | 'coin' | 'paw' | 'di
   robber: { sign: 'coin', text: 'the Treasury' },
   sapper: { sign: 'dig', text: 'your doors and engines, then the Heart' },
   harper: { sign: 'song', text: 'your creatures\' sleep' },
+  amaethon: { sign: 'paw', text: 'one of your creatures' },
+  gwydion: { sign: 'heart', text: 'the Heart' },
+  hafgan: { sign: 'heart', text: 'the Heart' },
 };

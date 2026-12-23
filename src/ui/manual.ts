@@ -99,6 +99,8 @@ export function createManual(h: ManualHandlers): Manual {
   const trait = el('p', { className: 'manual-roll hidden' });
   const notesTitle = el('h3', { className: 'manual-notes-title', text: 'Field notes' });
   const notes = el('ul', { className: 'manual-notes' });
+  /** What the old story says, and what the manual has done to it. */
+  const story = el('p', { className: 'manual-story hidden' });
   const footnote = el('p', { className: 'manual-footnote', text: MANUAL_FOOTNOTE });
   const page = el('div', { className: 'manual-page' }, [
     header,
@@ -114,6 +116,7 @@ export function createManual(h: ManualHandlers): Manual {
     roll,
     notesTitle,
     notes,
+    story,
     trait,
     notesFaded,
     footnote,
@@ -147,6 +150,7 @@ export function createManual(h: ManualHandlers): Manual {
     notesTitle.classList.remove('hidden');
     notes.classList.remove('hidden');
     notesFaded.classList.add('hidden');
+    story.classList.add('hidden');
     name.textContent = entry.name;
     gloss.textContent = entry.gloss;
     flavour.textContent = entry.flavour;
@@ -205,6 +209,9 @@ export function createManual(h: ManualHandlers): Manual {
     notesTitle.classList.toggle('hidden', state === 'unseen');
     notes.classList.toggle('hidden', state !== 'studied');
     notesFaded.classList.toggle('hidden', state !== 'seen');
+    const { source = '' } = BESTIARY[kind];
+    story.textContent = `The story. ${source}`;
+    story.classList.toggle('hidden', state !== 'studied' || source === '');
     for (const [k, b] of tabButtons) b.tabIndex = k === kind ? 0 : -1;
     name.textContent = entry.name;
     gloss.textContent = entry.gloss;

@@ -774,6 +774,16 @@
     ".ooo.ooo",
     ".oo..oo."
    ]
+  },
+  "glyph.prints": {
+   "palette": {"x": "#ffffff"},
+   "rows": [
+    "x.x.....",
+    "xxx..x.x",
+    ".x...xxx",
+    "......x.",
+    "........"
+   ]
   }
  }
 }

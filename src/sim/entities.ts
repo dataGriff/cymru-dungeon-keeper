@@ -24,6 +24,9 @@ export type Task =
   | 'escape'
   | 'smash'
   | 'lulled'
+  | 'felled'
+  | 'toQuarry'
+  | 'snatch'
   | 'strike'
   | 'hold'
   | 'rally'
@@ -102,6 +105,12 @@ export interface Entity {
   noWay: number;
   /** Seconds before it tries again for a mortal it found no way to. */
   noFoe: number;
+  /** Knows not to strike Hafgan when he is down. */
+  wise: boolean;
+  /** One of Gwydion's images: how many blows before a creature sees through it. 0 for anything that is really there. */
+  image: number;
+  /** Who is under Amaethon's arm. */
+  captive: Entity | null;
 }
 
 /** A trap, planned or built. */
@@ -174,6 +183,8 @@ export interface Drop {
 }
 
 export const isHero = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'mortal';
+/** Really there: not one of Gwydion's images. */
+export const isReal = (e: Entity): boolean => e.image === 0;
 export const isWorker = (e: Entity): boolean => e.kind === 'coblyn';
 export const isFair = (e: Entity): boolean => BESTIARY[e.kind].stats.allegiance === 'fair';
 /** The hall's fighting denizens: not workers, not mortals, not the Fair Folk. */
@@ -229,6 +240,9 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     fooled: false,
     noWay: 0,
     noFoe: 0,
+    wise: false,
+    image: 0,
+    captive: null,
   };
 }
 

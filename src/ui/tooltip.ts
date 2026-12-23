@@ -2,7 +2,8 @@ import { DOORS, isDoor } from '../data/doors';
 import { ENGINES } from '../data/engines';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
 import { type GameState, doorAt, trapAt } from '../sim/game';
-import { type Entity, fullName, isCreature, rankOf } from '../sim/entities';
+import { type Entity, fullName, isCreature, isReal, rankOf } from '../sim/entities';
+import { hidden } from '../sim/ai';
 import { isWord } from '../data/steward';
 import { RANKS } from '../data/veterans';
 import { wordBlock } from '../sim/awen';
@@ -49,8 +50,10 @@ export function refusal(s: GameState, tile: Vec, tool: Tool): string {
 /** What is on a tile, in one line: the creature if there is one, else the ground and what lies on it. */
 export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string {
   if (entity) {
+    if (entity.kind === 'gwydion' && hidden(s)) return `A beast bridled in gold${isReal(entity) ? ' · leaves footprints' : ' · leaves no footprints'}`;
+    if (entity.task === 'felled') return `${fullName(entity)} · down. Keep everyone off him for ${Math.ceil(entity.timer)}s`;
     const rank = isCreature(entity) ? ` · ${RANKS[rankOf(entity)]?.name ?? ''}` : '';
-    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
+    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.captive ? ` · has ${fullName(entity.captive)}` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
   }
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];

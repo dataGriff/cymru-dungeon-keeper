@@ -14,6 +14,7 @@ Five levels, from the Cairn to the night the Hunt comes home. A sandbox that doe
 ## Features
 
 - Nine denizens of Welsh myth, each with a page in the bestiary that fills in as you meet them.
+- Three raiders out of the Mabinogion and its neighbours, each beaten by knowing the story: Hafgan, Amaethon and Gwydion.
 - Mortals who tunnel through rock if you give them no corridor, lose their nerve, and loot the floor. Among them a tomb-robber who only wants the vault, a sapper who ignores your corridors, and a harper who sings your hounds to sleep.
 - Gold that has to be carried, wages that have to be paid, and a Pwca who skims.
 - Pits, boulders and cold iron snares, built by Coblynau who complain.

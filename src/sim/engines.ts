@@ -5,7 +5,7 @@
  */
 import { BESTIARY } from '../data/bestiary';
 import { BELL, ENGINES, type EngineKind, HOARD, RESET_CLEAR } from '../data/engines';
-import { type Boulder, type Entity, type Trap, distBetween, isCreature, isFair, isHero } from './entities';
+import { type Boulder, type Entity, type Trap, distBetween, isCreature, isFair, isHero, isReal } from './entities';
 import { type GameState, addLog, damage, doorAt, emit, offendEmissary, refund, spend, standingDoor, trapAt } from './game';
 import { Tile, type Vec, inBounds, isWalkable, tileAt } from './grid';
 
@@ -146,7 +146,7 @@ function releaseBoulder(s: GameState, t: Trap): void {
       const x = t.x + d.x * i;
       const y = t.y + d.y * i;
       if (!openAt(s, x, y)) break;
-      if (!s.entities.some((e) => isHero(e) && Math.round(e.x) === x && Math.round(e.y) === y)) continue;
+      if (!s.entities.some((e) => isHero(e) && isReal(e) && Math.round(e.x) === x && Math.round(e.y) === y)) continue;
       spendTrap(s, t);
       s.boulders.push({ x: t.x, y: t.y, dx: d.x, dy: d.y, travelled: 0, hit: [], pushed: [] });
       addLog(s, 'The wedge is kicked. The boulder has somewhere to be.');
@@ -176,7 +176,7 @@ function roll(s: GameState, b: Boulder, dt: number): void {
   b.y += b.dy * step;
   b.travelled += step;
   for (const e of [...s.entities]) {
-    if (!isHero(e) || b.hit.includes(e.id) || Math.abs(e.x - b.x) >= 0.6 || Math.abs(e.y - b.y) >= 0.6) continue;
+    if (!isHero(e) || !isReal(e) || b.hit.includes(e.id) || Math.abs(e.x - b.x) >= 0.6 || Math.abs(e.y - b.y) >= 0.6) continue;
     b.hit.push(e.id);
     damage(s, e, blow);
     if (s.entities.includes(e) && pitAhead(s, b)) b.pushed.push(e.id);

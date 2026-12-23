@@ -18,7 +18,10 @@ export type BeastKind =
   | 'relic'
   | 'robber'
   | 'sapper'
-  | 'harper';
+  | 'harper'
+  | 'amaethon'
+  | 'gwydion'
+  | 'hafgan';
 
 export type Appetite = 'none' | 'low' | 'high' | 'ruinous';
 /** The hall's own, the mortals who come for the Heart, or the Fair Folk who come for terms. */
@@ -34,6 +37,8 @@ export interface BeastEntry {
   flavour: string;
   /** "Field notes" bullets. */
   notes: readonly string[];
+  /** For those out of a story: what the story says, and where the manual has changed it. */
+  source?: string;
   stats: {
     /** Vigour: hit points. */
     hp: number;
@@ -252,6 +257,51 @@ export const BESTIARY: Record<BeastKind, BeastEntry> = {
     ],
     stats: { hp: 20, attack: 0, speed: 2, wage: 0, appetite: 'none', allegiance: 'mortal' },
   },
+  amaethon: {
+    kind: 'amaethon',
+    name: 'Amaethon fab Dôn',
+    gloss: 'The ploughman, who has been here before.',
+    flavour:
+      'He has forearms like gateposts and an eye for a good animal. He came to Annwn once and went home with a deer, a dog and a bird that were not his, and there was a war over it, and he will tell you it was worth it for the dog. He has no interest in the Heart. He walks down the row as if it were market day, stops at the one he likes, and has it under his arm before it has decided whether to bite.',
+    notes: [
+      'He is here for one of your creatures, dogs first. He puts it under his arm and runs for the Gate.',
+      'He will only take one that is alone, with none of its fellows within two tiles. Keep them together: a horn will do it.',
+      'He never strikes a blow. Kill him before the Gate and he drops what he took, unhurt.',
+    ],
+    source:
+      "Lady Charlotte Guest's notes to the Mabinogion give a white roebuck and a whelp, brought out of Annwn by Amathaon ab Don, as the cause of the Battle of the Trees. A Triad has a bitch, a hind and a lapwing. That he would come back for more, and settle for a Pwca, is ours.",
+    stats: { hp: 70, attack: 0, speed: 2, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
+  gwydion: {
+    kind: 'gwydion',
+    name: 'Gwydion fab Dôn',
+    gloss: 'The best teller of tales in the world, and see where it gets you.',
+    flavour:
+      'He once bought a herd of pigs with horses and greyhounds that had been toadstools that morning and were toadstools again by the next. The pigs were from Annwn, so he feels he knows the place. You will see four fine beasts on the road, bridled in gold. Your hounds will see them too. Three of them are not there, and the fourth is Gwydion, walking quietly to the Heart while everybody bites the air.',
+    notes: [
+      'Three of the four are not there. The real one is the one that leaves footprints.',
+      'Strike the real one and the others go out. In fifteen seconds he does it again.',
+      'A creature needs three blows to see through an image. Images do no harm, and no engine is fooled by them.',
+    ],
+    source:
+      'In the Fourth Branch he makes twelve horses and twelve greyhounds, and gilded shields from fungus, and trades them to Pryderi for his pigs, knowing they will only last the day. The pigs had been a gift from Arawn. He used the trick to cheat a man and not to hide in it, and the footprints are ours.',
+    stats: { hp: 60, attack: 4, speed: 1.6, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
+  hafgan: {
+    kind: 'hafgan',
+    name: 'Hafgan',
+    gloss: 'The other king of Annwn.',
+    flavour:
+      'He and Arawn have been at war every year for longer than there have been years, and he has heard that the house is empty. One blow will put him on the floor. He will look up at whoever did it and ask, very reasonably, to be finished off, and this is the only trick he has, and it has worked on everybody but one. Leave him. Turn your back. It is the hardest thing you will ever ask of a dog.',
+    notes: [
+      'When he falls, leave him alone for six seconds and he dies. Strike him again and he gets up whole.',
+      'Whoever fells him knows better. The others do not, so get them away: lift them, or plant the horn somewhere else.',
+      'A creature that has raised him once does not do it twice. It is the slow way to learn.',
+    ],
+    source:
+      'In the First Branch Arawn warns Pwyll to strike his enemy once and no more, since after a second blow he fights the next day as well as ever. Pwyll strikes, is asked to complete his work, and will not. There it is a duel between two men and the cure takes a night. Here it is quicker, and he comes to the house.',
+    stats: { hp: 90, attack: 8, speed: 1.5, wage: 0, appetite: 'none', allegiance: 'mortal' },
+  },
 };
 
 /** Manual page order: the tabs, left to right. */
@@ -271,10 +321,13 @@ export const BESTIARY_ORDER: readonly BeastKind[] = [
   'robber',
   'sapper',
   'harper',
+  'amaethon',
+  'gwydion',
+  'hafgan',
 ];
 
 /** Mortal kinds, for wave schedules. */
-export type HeroKind = 'knight' | 'priest' | 'lord' | 'levy' | 'relic' | 'robber' | 'sapper' | 'harper';
+export type HeroKind = 'knight' | 'priest' | 'lord' | 'levy' | 'relic' | 'robber' | 'sapper' | 'harper' | 'amaethon' | 'gwydion' | 'hafgan';
 
 /** The running header starts at this page and increments per entry. */
 export const MANUAL_FIRST_PAGE = 14;
@@ -303,7 +356,7 @@ export type TradeKind = keyof typeof TRADES;
 export const WARD_SECONDS = 30;
 
 /** Gold a dead hero leaves on the floor. */
-export const HERO_DROP: Record<HeroKind, number> = { knight: 30, priest: 12, lord: 60, levy: 6, relic: 20, robber: 15, sapper: 18, harper: 15 };
+export const HERO_DROP: Record<HeroKind, number> = { knight: 30, priest: 12, lord: 60, levy: 6, relic: 20, robber: 15, sapper: 18, harper: 15, amaethon: 30, gwydion: 40, hafgan: 80 };
 
 /** How far the relic's hush reaches: no creature inside it will fight. */
 export const RELIC_RADIUS = 2.5;
@@ -318,3 +371,16 @@ export const SAPPER = { range: 3, seconds: 2, door: 12 } as const;
 
 /** The harper: how far he is heard, the nerve he holds others to, and how tired a creature must be (of the 20 that sends it to bed). */
 export const HARPER = { range: 4, nerve: 40, tired: 12, seconds: 5 } as const;
+
+/** The raiders the stories have names for. They come once each, are announced a wave ahead, and do not lose their nerve. */
+export const NAMED = ['amaethon', 'gwydion', 'hafgan'] as const satisfies readonly HeroKind[];
+export const isNamed = (kind: BeastKind): boolean => (NAMED as readonly BeastKind[]).includes(kind);
+
+/** Hafgan, felled: how long he must be left alone. */
+export const HAFGAN = { down: 6 } as const;
+
+/** Amaethon: how near another creature must be to stop him, how long the taking is, and how long he looks round an empty hall. */
+export const AMAETHON = { company: 2, seconds: 1.2, wait: 10 } as const;
+
+/** Gwydion's glamour: images, blows before one is seen through, seconds between them on the road, and seconds before he can do it again. */
+export const GWYDION = { images: 3, blows: 3, apart: 1.2, again: 15 } as const;

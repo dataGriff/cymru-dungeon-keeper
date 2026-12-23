@@ -117,7 +117,7 @@
     color: var(--ink);
     border-color: rgb(var(--ink-rule-rgb) / 0.35);
   }
-  .btn--tab:is(.active, [aria-pressed='true'], [aria-selected='true']) {
+  .btn--tab:is(.active, [aria-pressed='true'], [aria-selected='true']):not(:disabled) {
     color: var(--parchment);
     background: var(--ink);
     border-color: var(--ink);

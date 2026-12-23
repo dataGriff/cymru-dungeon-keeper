@@ -487,6 +487,10 @@ function beastPage(kind, sectionTitle) {
     doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
     y = doc.paragraph(M + 14, y - 10, n, { size: 10, width: A5.w - 2 * M - 14, leading: 12.5 }) - 2;
   }
+  if (e.source) {
+    y = sub(y - 2, 'The story');
+    doc.paragraph(M, y - 10, e.source, { font: 'F2', size: 9, width: A5.w - 2 * M, leading: 11, color: SOFT });
+  }
   doc.paragraph(M, M + 18, MANUAL_FOOTNOTE, { font: 'F2', size: 7.5, width: A5.w - 2 * M, leading: 9, color: SOFT });
 }
 const denizens = BESTIARY_ORDER.filter((k) => BESTIARY[k].stats.allegiance !== 'mortal');
@@ -612,6 +616,9 @@ const SHORT = {
   robber: 'Tomb-robber',
   sapper: 'Sapper',
   harper: 'Harper',
+  amaethon: 'Amaethon',
+  gwydion: 'Gwydion',
+  hafgan: 'Hafgan',
 };
 function composition(w, short = false) {
   const counts = {};

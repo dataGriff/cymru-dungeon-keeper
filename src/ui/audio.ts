@@ -281,6 +281,22 @@ export function createCaveAudio(): CaveAudio {
             noise(0.2, 0.4, 700);
             tone('square', 420, 140, 0.15, 0.07);
             break;
+          case 'fell':
+            noise(0.35, 0.5, 180);
+            tone('triangle', 196, 98, 1.2, 0.14);
+            break;
+          case 'whole':
+            // The same fall, played upward.
+            tone('triangle', 98, 392, 0.9, 0.16);
+            tone('sawtooth', 147, 294, 0.9, 0.08);
+            break;
+          case 'snatch':
+            tone('sine', 520, 180, 0.25, 0.14);
+            noise(0.1, 0.3, 400);
+            break;
+          case 'glamour':
+            tone('sine', 1320, 1760, 0.2, 0.05);
+            break;
           case 'song':
             [392, 494, 587, 784].forEach((hz, i) => window.setTimeout(() => tone('triangle', hz, hz, 0.7, 0.07), i * 160));
             break;
