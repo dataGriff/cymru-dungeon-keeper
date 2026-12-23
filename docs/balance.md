@@ -520,3 +520,20 @@ games each, the same seeds, for the plans it changed most on the Hunt Returns:
 ## Still open
 
 - Run `task balance` after any change to a stat or a wave.
+
+### The hall that does not end
+
+Sandbox waves come from the seed for as long as the hall stands
+(`src/data/endless.ts`). They start with two knights and a levy or two. After
+that there are more of them, then other kinds, then two Gates at once from wave
+6, a raider with a name every third wave from wave 8, and more vigour each wave
+from wave 9. The gap between waves falls from 55 seconds to 32.
+
+Eight seeds for each automatic steward, played until the Heart went out:
+
+| Steward | Waves reached | Minutes |
+|---|---|---|
+| The opening and no more | 2 to 12 | 3 to 11 |
+| Rooms | 9 to 16 | 8 to 13 |
+| A person's pace | 12 to 20 | 11 to 15 |
+| Hasty: calls waves early | 11 to 20 | 10 to 15 |

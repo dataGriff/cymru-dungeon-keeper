@@ -3,6 +3,7 @@
  * install on first run (skippable, can be turned off), and the credits.
  */
 import { el } from './dom';
+import { dayOfSeed, seedOfDay } from '../data/endless';
 import { YEARS, type YearKey } from '../data/years';
 import type { Slot } from './saves';
 
@@ -46,6 +47,8 @@ export interface TitleMenu {
   levels: { name: string; lesson: string; kept: YearKey[]; tasks: boolean[] }[];
   /** What the steward has come to be called, for tasks done. */
   rank: string | null;
+  /** The best games of a seed, in words, or nothing if it has not been played. */
+  best(seed: number): string;
   /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
   taught: boolean;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
@@ -121,7 +124,23 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   const sandboxBtn = el('button', { className: 'btn btn--level', text: 'Sandbox' });
   sandboxBtn.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    choice = { mode: 'sandbox', seed: Number(seedInput.value) || 1 };
+    choice = { mode: 'sandbox', seed: seedOf() };
+    pick();
+  });
+  const seedOf = (): number => Math.abs(Math.trunc(Number(seedInput.value))) >>> 0 || 1;
+  const best = el('p', { className: 'title-best' });
+  best.setAttribute('aria-live', 'polite');
+  const showBest = (): void => {
+    best.textContent = menu.best(seedOf());
+  };
+  showBest();
+  seedInput.addEventListener('input', showBest);
+  const today = seedOfDay(new Date());
+  const todaysBest = menu.best(today);
+  const dayBtn = el('button', { className: 'btn btn--level', text: 'Hall of the day', title: `${dayOfSeed(today) ?? ''}. The same hall and the same waves for everybody.${todaysBest ? ` ${todaysBest}` : ''}` });
+  dayBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    choice = { mode: 'sandbox', seed: seedOfDay(new Date()) };
     pick();
   });
   const editorBtn = el('button', { className: 'btn btn--level', text: 'Editor' });
@@ -143,7 +162,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   if (menu.autosave) saveButtons.unshift(loadButton(`Continue ${menu.autosave}`, 'auto'));
   const menuEl = el('div', { className: 'title-menu' }, [
     el('div', { className: 'title-menu-group', text: 'Campaign' }, levelButtons),
-    el('div', { className: 'title-menu-group', text: 'Free play' }, [el('span', { className: 'title-seed' }, ['Seed ', seedInput]), sandboxBtn, editorBtn]),
+    el('div', { className: 'title-menu-group', text: 'Free play' }, [el('span', { className: 'title-seed' }, ['Seed ', seedInput]), sandboxBtn, best, dayBtn, editorBtn]),
     ...(saveButtons.length > 0 ? [el('div', { className: 'title-menu-group title-menu-wide', text: 'Saved halls' }, saveButtons)] : []),
   ]);
   let pick: () => void = () => {};

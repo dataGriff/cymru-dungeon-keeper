@@ -260,6 +260,7 @@
   }
   .tool-group-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 3px;
     padding: 3px;
     background: rgb(var(--well-rgb) / 0.28);
@@ -579,6 +580,26 @@
   }
   .account-tasks {
     margin: var(--sp-5) 0;
+  }
+  .account-best {
+    margin: 0 0 var(--sp-5);
+    padding-left: var(--sp-6);
+    font-size: var(--fs-small);
+    color: var(--text-dim);
+  }
+  .account-best .is-now {
+    color: var(--accent);
+  }
+  .account-sharing {
+    display: flex;
+    gap: var(--sp-4);
+    align-items: center;
+    margin: 0 0 var(--sp-5);
+  }
+  .account-share {
+    width: 100%;
+    font-family: var(--font-hud);
+    font-size: var(--fs-hud);
   }
   .account-honour {
     margin: 0 0 var(--sp-4);

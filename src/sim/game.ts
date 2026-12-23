@@ -18,7 +18,8 @@ import { type Level, THE_CAIRN } from '../data/levels';
 import { ROOMS, type RoomEntry } from '../data/rooms';
 import { AWEN, type WordKind } from '../data/steward';
 import { TRAIT } from '../data/veterans';
-import { BREATH, type WaveSchedule } from '../data/waves';
+import { endlessWave } from '../data/endless';
+import { BREATH, FIRST_WAVE_AT, WAVE_INTERVAL, type WaveSchedule } from '../data/waves';
 import { type YearKey, goldIn, wavesIn, yearOf } from '../data/years';
 import {
   GOLD_SEAM_PAYOUT,
@@ -57,7 +58,7 @@ import {
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
 import { chooseArrival, tickBeds, wageOf } from './arrivals';
-import { type Book, countHeads, newBook, writeOff } from './book';
+import { type Book, closeWave, countHeads, newBook, writeOff } from './book';
 import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
 import { type TaskState, tickTasks } from './tasks';
@@ -230,7 +231,20 @@ export const ARRIVAL_INTERVAL = 7;
 export const MAX_LOG = 40;
 export const MAX_MAP_CHANGES = 64;
 
+/** The last wave there is; in an endless hall, the last that has been drawn up, which is never the last. */
 export const finalWave = (s: GameState): number => s.schedule.waves.length;
+/** How far ahead endless waves are drawn up: further than any prisoner can tell of. */
+const AHEAD = 8;
+export function drawUp(s: GameState): void {
+  const { waves, endless } = s.schedule;
+  if (endless === undefined) return;
+  const written = s.level.schedule.waves;
+  const after = written.length === 0 ? 0 : written.at(-1)!.at + WAVE_INTERVAL - FIRST_WAVE_AT;
+  while (waves.length < s.wave + AHEAD) {
+    const w = endlessWave(endless, waves.length - written.length + 1, s.gates.length);
+    waves.push({ ...w, at: w.at + after });
+  }
+}
 
 /**
  * A new hall. The default level is the Cairn; a schedule may be passed on
@@ -239,7 +253,8 @@ export const finalWave = (s: GameState): number => s.schedule.waves.length;
  */
 export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshPages(), levelOrSchedule: Level | WaveSchedule = THE_CAIRN, brought: readonly Veteran[] = [], year: YearKey = 'common'): GameState {
   const level: Level = 'rows' in levelOrSchedule ? levelOrSchedule : { ...THE_CAIRN, schedule: levelOrSchedule };
-  const schedule = wavesIn(level, year);
+  const written = wavesIn(level, year);
+  const schedule = { ...written, waves: [...written.waves] }; // endless ones are added to
   const gold = goldIn(level, year);
   const rng = mulberry32(seed);
   const grid = gridFromRows(level.rows, level.goldFraction, rng);
@@ -267,7 +282,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     darks: [],
     drops: [],
     wave: 0,
-    nextWaveAt: schedule.waves[0]?.at ?? Infinity,
+    nextWaveAt: Infinity,
     graceUntil: 0,
     late: 0,
     held: 0,
@@ -307,6 +322,8 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     corpses: [],
     events: [],
   };
+  drawUp(s);
+  s.nextWaveAt = s.schedule.waves[0]?.at ?? Infinity;
   // Three Coblynau are already at work when the steward takes the keys: on floor near the Heart.
   const heart = tilesOf(grid, Tile.Heart)[0] ?? HEART_POS;
   const spots = tilesOf(grid, Tile.Floor)
@@ -849,6 +866,7 @@ function tickWaves(s: GameState, dt: number): void {
   if (spec && !s.hunt && s.time >= s.nextWaveAt + (s.waveActive ? BREATH.patience : 0)) {
     s.late = lateness(s);
     s.wave += 1;
+    drawUp(s);
     const next = s.schedule.waves[s.wave];
     // Called early, the rest come early too. Kept waiting, they make up the time.
     s.nextWaveAt = next ? Math.min(next.at + s.held, s.time + next.at - spec.at) : Infinity;
@@ -858,7 +876,8 @@ function tickWaves(s: GameState, dt: number): void {
     s.waveActive = true;
     emit(s, { kind: 'wave', n: s.wave });
     const where = s.gates.length > 1 ? ` at the ${['west', 'east', 'third', 'fourth'][s.pendingGate] ?? ''} Gate`.replace('  ', ' ') : ' at the Gate';
-    addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${where}.`);
+    addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${spec.both ? ', at two Gates' : where}.`);
+    if (spec.hardy) addLog(s, 'These have heard what became of the others, and have had their supper.');
     announce(s);
   }
   if (s.pendingHeroes.length > 0 && !warded(s)) {
@@ -866,8 +885,11 @@ function tickWaves(s: GameState, dt: number): void {
     if (s.spawnTimer <= 0) {
       s.spawnTimer = WAVE_STAGGER;
       const kind = s.pendingHeroes.shift() as HeroKind;
-      const gate = s.gates[s.pendingGate] ?? GATE_POS;
+      const wave = s.schedule.waves[s.wave - 1];
+      const along = wave?.both ? s.pendingHeroes.length % 2 : 0;
+      const gate = s.gates[(s.pendingGate + along) % Math.max(1, s.gates.length)] ?? GATE_POS;
       const e = spawn(s, kind, gate);
+      if (wave?.hardy) e.maxHp = e.hp = Math.round(e.maxHp * wave.hardy);
       e.facing = gate.x > s.grid.w / 2 ? -1 : 1;
     }
   }
@@ -906,6 +928,7 @@ function checkWaveCleared(s: GameState): void {
   s.nextWaveAt = Math.max(s.nextWaveAt, s.graceUntil);
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
   learnFromWave(s);
+  closeWave(s);
   if (s.wave < finalWave(s)) addLog(s, 'The stair is quiet again. The hall counts its wounds and its gold.');
   if (s.horn) addLog(s, 'The horn is still sounding, and still wants paying.');
 }

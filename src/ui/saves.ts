@@ -69,10 +69,13 @@ export function clearAutosaveOf(s: GameState): void {
 /** 95 seconds as "1:35". */
 export const playTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
+/** How far along a saved hall is. */
+export const waveText = (info: SaveSummary): string => `wave ${info.wave}${info.waves === null ? '' : ` of ${info.waves}`}`;
+
 /** "The Cairn · wave 2 of 3 · 1:35 · 23 Dec, 14:05" */
 export function slotText(info: SaveSummary): string {
   const when = new Date(info.savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  return `${info.level} · wave ${info.wave} of ${info.waves} · ${playTime(info.time)} · ${when}`;
+  return `${info.level} · ${waveText(info)} · ${playTime(info.time)} · ${when}`;
 }
 
 /** Campaign progress: the index of the furthest level reached. */
@@ -162,6 +165,47 @@ export function setTasksDone(index: number, tasks: readonly Task[]): void {
   } catch {
     /* ignore */
   }
+}
+
+const BEST_KEY = 'annwn.best.v1';
+export interface Best {
+  score: number;
+  waves: number;
+  time: number;
+  /** Wall-clock milliseconds. */
+  at: number;
+}
+/** How many are kept for each seed, and how many seeds. */
+const BEST_EACH = 3;
+const BEST_SEEDS = 60;
+function readBest(): Record<string, Best[]> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}') as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const sound = (b: Partial<Best> | null): b is Best => !!b && [b.score, b.waves, b.time, b.at].every(Number.isFinite);
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? (v as (Partial<Best> | null)[]).filter(sound) : []]));
+  } catch {
+    return {};
+  }
+}
+/** The best games of a sandbox seed, the best first. */
+export const bestOf = (seed: number): Best[] => readBest()[String(seed)] ?? [];
+/** Put a game among them, and say where it came: 0 is the best there has been, null is nowhere. */
+export function addBest(seed: number, game: Best): number | null {
+  const all = readBest();
+  const list = [...(all[String(seed)] ?? []), game].sort((a, b) => b.score - a.score).slice(0, BEST_EACH);
+  const place = list.indexOf(game);
+  if (place < 0) return null;
+  all[String(seed)] = list;
+  // The seeds played longest ago make room.
+  const latest = (games: Best[]): number => Math.max(0, ...games.map((b) => b.at));
+  const kept = Object.entries(all).sort(([, a], [, b]) => latest(b) - latest(a)).slice(0, BEST_SEEDS);
+  try {
+    localStorage.setItem(BEST_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    /* ignore */
+  }
+  return place;
 }
 
 const TAUGHT_KEY = 'annwn.taught.v1';

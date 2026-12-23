@@ -1,13 +1,21 @@
 import type { Report } from '../sim/book';
+import { type Score, inFigures } from '../sim/score';
 import { el } from './dom';
 
 export type OverlayMode = 'hidden' | 'won' | 'lost' | 'paused' | 'confirm';
 
+export interface EndExtras {
+  /** What the tasks have just earned. */
+  honours: readonly string[];
+  /** For an endless hall: what it was worth, the best there have been of that seed, and something to copy. */
+  score?: Score & { best: { text: string; now: boolean }[]; share: string };
+}
+
 export interface Overlay {
   root: HTMLElement;
   mode: OverlayMode;
-  /** How it ended. `honours`: what the tasks have just earned. `next` is the label of a second button (e.g. the next level), if any. */
-  show(status: 'won' | 'lost', report: Report, honours: readonly string[], next?: { label: string; onNext: () => void }): void;
+  /** How it ended. `next` is the label of a second button (e.g. the next level), if any. */
+  show(status: 'won' | 'lost', report: Report, extra: EndExtras, next?: { label: string; onNext: () => void }): void;
   pause(): void;
   confirmRestart(): void;
   /** Say that the hall could not be saved, and let a second press leave anyway. */
@@ -18,8 +26,41 @@ export interface Overlay {
 const TO_TITLE = 'Back to the title';
 
 /** The verdict or the blame, the figures, and the names. */
-function accountOf(r: Report, honours: readonly string[]): HTMLElement[] {
-  const out: HTMLElement[] = [];
+const figures = (lines: readonly { what: string; is: string }[]): HTMLElement =>
+  el('dl', { className: 'account-figures' }, lines.flatMap(({ what, is }) => [el('dt', { text: what }), el('dd', { text: is })]));
+
+/** Copies the result, or, where the browser will not have it, shows it to be copied by hand. */
+function shareButton(text: string): HTMLElement {
+  const b = el('button', { className: 'btn btn--small', text: 'Copy the result' });
+  const said = el('span', { className: 'account-copied' });
+  said.setAttribute('role', 'status');
+  b.addEventListener('click', () => {
+    const byHand = (): void => {
+      const box = el('textarea', { className: 'account-share' });
+      box.value = text;
+      box.readOnly = true;
+      box.rows = 3;
+      box.setAttribute('aria-label', 'The result');
+      b.replaceWith(box);
+      box.select();
+    };
+    if (!('clipboard' in navigator)) byHand();
+    else
+      navigator.clipboard.writeText(text).then(() => {
+        said.textContent = 'Copied.';
+      }, byHand);
+  });
+  return el('p', { className: 'account-sharing' }, [b, said]);
+}
+
+function scoreCard({ total, lines, best, share }: NonNullable<EndExtras['score']>): HTMLElement[] {
+  const list = el('ol', { className: 'account-best' }, best.map(({ text, now }) => el('li', { className: now ? 'is-now' : '', text: now ? `${text}, this time` : text })));
+  list.setAttribute('aria-label', 'The best of this seed');
+  return [el('p', { className: 'account-rank', text: `${inFigures(total)} points` }), figures(lines), ...(best.length > 0 ? [list] : []), shareButton(share)];
+}
+
+function accountOf(r: Report, { honours, score }: EndExtras): HTMLElement[] {
+  const out: HTMLElement[] = score ? scoreCard(score) : [];
   if (r.verdict) {
     out.push(
       el('ul', { className: 'account-noticed' }, r.verdict.noticed.map((text) => el('li', { text }))),
@@ -40,7 +81,7 @@ function accountOf(r: Report, honours: readonly string[]): HTMLElement[] {
     out.push(list);
   }
   out.push(...honours.map((text) => el('p', { className: 'account-honour', text })));
-  out.push(el('dl', { className: 'account-figures' }, r.lines.flatMap(({ what, is }) => [el('dt', { text: what }), el('dd', { text: is })])));
+  out.push(figures(r.lines));
   if (r.gone.length > 0) {
     const names = el('ul', { className: 'account-gone' }, r.gone.map((text) => el('li', { text })));
     names.setAttribute('aria-label', 'Creatures lost');
@@ -74,14 +115,14 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
   const overlay: Overlay = {
     root,
     mode: 'hidden',
-    show(status, report, honours, next) {
+    show(status, report, extra, next) {
       overlay.mode = status;
       toTitle.textContent = TO_TITLE;
       toTitle.title = '';
       root.classList.remove('overlay-pause');
       title.textContent = report.title;
       body.textContent = report.text;
-      account.replaceChildren(...accountOf(report, honours));
+      account.replaceChildren(...accountOf(report, extra));
       account.classList.remove('hidden');
       root.classList.add('overlay--end');
       toTitle.classList.remove('hidden');

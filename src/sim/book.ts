@@ -41,9 +41,14 @@ export interface Book {
   trades: number;
   /** The most sorts of creature at once. */
   sorts: number;
+  /** Waves seen off with the Heart untouched, and with nobody lost. */
+  clean: number;
+  whole: number;
+  /** What the Heart had lost, and how many were gone, at the end of the last. */
+  mark: { struck: number; gone: number };
 }
 
-export const newBook = (): Book => ({ gone: [], coblynau: 0, most: 0, earned: 0, stolen: 0, lifted: 0, struck: {}, offended: 0, king: false, lords: {}, hounded: 0, engines: 0, called: 0, trades: 0, sorts: 0 });
+export const newBook = (): Book => ({ gone: [], coblynau: 0, most: 0, earned: 0, stolen: 0, lifted: 0, struck: {}, offended: 0, king: false, lords: {}, hounded: 0, engines: 0, called: 0, trades: 0, sorts: 0, clean: 0, whole: 0, mark: { struck: 0, gone: 0 } });
 
 /** Somebody of the hall's is not coming back, as far as anyone knows. */
 export function writeOff(s: GameState, e: Entity, how: Fate): void {
@@ -54,6 +59,14 @@ export function writeOff(s: GameState, e: Entity, how: Fate): void {
 export const strikeOut = (s: GameState, e: Entity): void => {
   s.book.gone = s.book.gone.filter((g) => g.id !== e.id);
 };
+const struckIn = (book: Book): number => Object.values(book.struck).reduce((a, b) => a + b, 0);
+/** A wave has been seen off: how did it go? */
+export function closeWave({ book }: GameState): void {
+  const now = { struck: struckIn(book), gone: book.gone.length + book.coblynau };
+  if (now.struck === book.mark.struck) book.clean += 1;
+  if (now.gone <= book.mark.gone) book.whole += 1;
+  book.mark = now;
+}
 export function countHeads(s: GameState): void {
   const n = s.entities.filter(isCreature).length + s.hand.filter(isCreature).length;
   if (n > s.book.most) s.book.most = n;
@@ -63,13 +76,15 @@ const lostTo = (s: GameState, how: Fate): number => s.book.gone.filter((g) => g.
 /** What did for the hall: the first of these that is true, the plainest causes first. */
 export function blameFor(s: GameState): { key: BlameKey; n: number } {
   const { book } = s;
-  const heart = Object.values(book.struck).reduce((a, b) => a + b, 0);
+  const heart = struckIn(book);
   const slain = lostTo(s, 'slain');
+  /** Enough of them went that way to matter: in a long game somebody always does. */
+  const many = (n: number): boolean => n >= Math.max(2, book.gone.length / 4);
   const causes: [BlameKey, number, boolean][] = [
     ['nobody', 0, book.most === 0],
-    ['unpaid', lostTo(s, 'unpaid'), lostTo(s, 'unpaid') >= 2],
-    ['unfed', lostTo(s, 'unfed'), lostTo(s, 'unfed') >= 2],
-    ['homeless', lostTo(s, 'homeless'), lostTo(s, 'homeless') >= 2],
+    ['unpaid', lostTo(s, 'unpaid'), many(lostTo(s, 'unpaid'))],
+    ['unfed', lostTo(s, 'unfed'), many(lostTo(s, 'unfed'))],
+    ['homeless', lostTo(s, 'homeless'), many(lostTo(s, 'homeless'))],
     ['prayed', 0, (book.struck.relic ?? 0) * 2 > heart],
     ['robbed', book.stolen, book.stolen >= 60],
     ['hoarded', Math.floor(s.gold), s.gold >= 100],

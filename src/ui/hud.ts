@@ -1,4 +1,5 @@
 import { BESTIARY, type HeroKind } from '../data/bestiary';
+import { dayOfSeed } from '../data/endless';
 import { AWEN } from '../data/steward';
 import { HERO_AFTER } from '../data/waves';
 import { yearOf } from '../data/years';
@@ -70,6 +71,7 @@ export function createHud(onCall: () => void): Hud {
   live.setAttribute('aria-atomic', 'true');
   root.append(live);
   let lastLive = -Infinity;
+  let lastHall: GameState | null = null;
   let previewKey = '';
   const comer = (kind: HeroKind, n: number): HTMLElement => {
     const c = el('canvas', { className: 'hud-icon' });
@@ -89,16 +91,19 @@ export function createHud(onCall: () => void): Hud {
   const renderPreview = (s: GameState): void => {
     // The next wave, and whatever a prisoner has told of the ones after it.
     const waves = waveToCome(s) ? [nextWave(s), ...s.schedule.waves.slice(s.wave + 1, s.known).map((w) => w.heroes)] : [];
-    const key = waves.map((w) => w.join(',')).join('|');
+    const spec = waves.length > 0 ? s.schedule.waves[s.wave] : undefined;
+    const notes = [...(spec?.both ? ['two Gates'] : []), ...(spec?.hardy ? [`+${Math.round((spec.hardy - 1) * 100)}% vigour`] : [])];
+    const key = waves.map((w) => w.join(',')).join('|') + notes.join();
     if (key === previewKey) return;
     previewKey = key;
     preview.replaceChildren(
       ...waves.flatMap((heroes, i) => [
         ...(i > 0 ? [el('span', { className: 'hud-later', text: `Wave ${s.wave + 1 + i}` })] : []),
         ...byKind(heroes).map(({ kind, n }) => comer(kind, n)),
+        ...(i === 0 ? notes.map((text) => el('span', { className: 'hud-later', text })) : []),
       ]),
     );
-    const said = waves.map((heroes, i) => `${i === 0 ? 'Next wave' : `Wave ${s.wave + 1 + i}`}: ${inWords(heroes)}`).join('. ');
+    const said = waves.map((heroes, i) => `${i === 0 ? 'Next wave' : `Wave ${s.wave + 1 + i}`}: ${inWords(heroes)}${i === 0 && notes.length > 0 ? `; ${notes.join(', ')}` : ''}`).join('. ');
     preview.setAttribute('aria-label', said || 'Next wave');
   };
   return {
@@ -117,7 +122,7 @@ export function createHud(onCall: () => void): Hud {
       heart.textContent = `Heart ${Math.ceil(s.heartHp)}/100`;
       heartCell.box.classList.toggle('hud-danger', s.heartHp < 35);
       (heartBar.firstElementChild as HTMLElement).style.width = `${Math.max(0, s.heartHp)}%`;
-      wave.textContent = `Wave ${s.wave}/${finalWave(s)}`;
+      wave.textContent = s.schedule.endless === undefined ? `Wave ${s.wave}/${finalWave(s)}` : `Wave ${s.wave}`;
       const kept = [...s.entities, ...s.hand].filter(isCreature).length;
       const beds = bedsOf(s);
       creatures.textContent = `${beds.used}/${beds.all}`;
@@ -125,7 +130,7 @@ export function createHud(onCall: () => void): Hud {
       creaturesCell.box.title = `${kept} ${kept === 1 ? 'creature' : 'creatures'} in ${beds.used} of ${beds.all} beds. ${wageBill(s)} gold at the next payday.`;
       creatures.setAttribute('aria-label', `Creatures ${kept}. Beds ${beds.used} of ${beds.all}`);
       tally.textContent = s.slain + s.fled + s.taken > 0 ? `Slain ${s.slain} · Fled ${s.fled}${s.taken > 0 ? ` · Taken ${s.taken}` : ''}` : '';
-      clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· seed ${s.seed}` : `· ${s.level.name}${s.year === 'common' ? '' : `, ${yearOf(s.year).name.toLowerCase()}`}`);
+      clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· ${dayOfSeed(s.seed) ?? `seed ${s.seed}`}` : `· ${s.level.name}${s.year === 'common' ? '' : `, ${yearOf(s.year).name.toLowerCase()}`}`);
       const mortals = heroCount(s) + s.pendingHeroes.length;
       if (mortals > 0) {
         status.textContent = `Mortals in the hall: ${mortals}`;
@@ -140,7 +145,8 @@ export function createHud(onCall: () => void): Hud {
         status.textContent = 'The stair is quiet.';
         status.classList.remove('hud-danger');
       }
-      if (s.time - lastLive >= 8) {
+      if (s !== lastHall || s.time - lastLive >= 8) {
+        lastHall = s;
         lastLive = s.time;
         live.textContent = `Gold ${s.gold}. ${heart.textContent}. ${wave.textContent}. ${status.textContent}.`;
       }
