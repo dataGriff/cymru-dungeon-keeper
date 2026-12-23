@@ -3,7 +3,7 @@
  * Runs via `task bench` (no coverage instrumentation, which skews timings).
  */
 import { describe, expect, it } from 'vitest';
-import { Tile, createGrid, setTile } from './grid';
+import { LOCKED, Tile, createGrid, setTile } from './grid';
 import { findPath } from './path';
 
 export const PATH_BUDGET_MS = 4;
@@ -14,6 +14,9 @@ describe('A* budget', () => {
     // Some walls so the search has to think.
     for (let y = 0; y < 32; y++) if (y % 4 !== 1) setTile(g, 24, y, Tile.Rock);
     for (let x = 0; x < 48; x++) if (x % 5 !== 2) setTile(g, x, 16, Tile.Rock);
+    // Doors in some of the gaps, one in three of them locked.
+    for (let y = 1; y < 32; y += 4) g.bars[y * 48 + 24] = 25 | (y % 12 === 1 ? LOCKED : 0);
+    for (let x = 2; x < 48; x += 5) g.bars[16 * 48 + x] = 7;
     const goals = Array.from({ length: 40 }, (_, i) => ({ x: 47 - (i % 7), y: 31 - ((i * 3) % 11) }));
     let best = Infinity;
     let found = 0;

@@ -5,6 +5,7 @@
  */
 import { CAMPAIGN, type Level, levelById } from '../data/levels';
 import { type Entity, spawnEntity } from './entities';
+import { hangDoors } from './doors';
 import { type GameState, type Pages, createGame } from './game';
 import { type Grid } from './grid';
 import { mulberry32 } from './rng';
@@ -59,7 +60,7 @@ export function deserialize(raw: SaveData): GameState {
   const base = createGame(rest.seed, rest.pages as Pages, level);
   const rng = mulberry32(0);
   rng.state = rngState;
-  const grid: Grid = { w: g.w, h: g.h, tiles: Uint8Array.from(g.tiles), marked: Uint8Array.from(g.marked) };
+  const grid: Grid = { w: g.w, h: g.h, tiles: Uint8Array.from(g.tiles), marked: Uint8Array.from(g.marked), bars: new Uint8Array(g.w * g.h) };
   // Fields added since a save was written get the value a new creature or hall starts with.
   const whole = (e: Entity): Entity => ({ ...spawnEntity(e.id, e.kind, e), ...structuredClone(e) });
   const s: GameState = {
@@ -73,8 +74,10 @@ export function deserialize(raw: SaveData): GameState {
     entities: rest.entities.map(whole),
     hand: (rest.hand ?? []).map(whole),
     traps: rest.traps.map((t) => ({ ...t, spent: t.spent ?? false, until: t.until ?? 0 })),
+    doors: rest.doors ?? [],
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
+  hangDoors(s);
   for (const e of [...s.entities, ...s.hand]) if (!e.name) e.name = nameFor(s, e.kind, e.id);
   return s;
 }

@@ -31,7 +31,10 @@ binary heap, with scratch buffers reused between searches so a search allocates
 nothing. Paths are cached per entity and only re-planned when a tile within one
 of the path (or the walker) changes, so a dig on the far side of the map does
 not make everyone think again. Forty searches on 48×32 take about a
-millisecond here.
+millisecond here. Doors are a third typed array beside the tiles (`grid.bars`),
+so weighing one is a lookup, and the benchmark has them in its gaps. A creature
+that finds no way to its food, its bed or a mortal waits a second or so before
+it asks again, because a search that fails has to visit everything.
 
 **Tiles** are cached. The static art (stone, floor, rooms, landmarks) lives in
 an offscreen layer (`src/render/tilelayer.ts`) that is compared with the grid

@@ -6,7 +6,7 @@
 import { BESTIARY } from '../data/bestiary';
 import { BELL, ENGINES, type EngineKind, HOARD, RESET_CLEAR } from '../data/engines';
 import { type Boulder, type Entity, type Trap, distBetween, isCreature, isFair, isHero } from './entities';
-import { type GameState, addLog, damage, emit, offendEmissary, spend, trapAt } from './game';
+import { type GameState, addLog, damage, doorAt, emit, offendEmissary, refund, spend, standingDoor, trapAt } from './game';
 import { Tile, type Vec, inBounds, isWalkable, tileAt } from './grid';
 
 export type TrapResult = 'planned' | 'cancelled' | 'cleared' | 'poor' | 'blocked';
@@ -23,11 +23,10 @@ export function planTrap(s: GameState, x: number, y: number, kind: EngineKind): 
     if (existing.built) return 'blocked';
     s.traps.splice(s.traps.indexOf(existing), 1);
     if (existing.spent) return 'cleared';
-    s.gold += ENGINES[existing.kind].stats.cost;
-    s.purse = Math.min(s.purse, s.gold) + ENGINES[existing.kind].stats.cost;
+    refund(s, ENGINES[existing.kind].stats.cost);
     return 'cancelled';
   }
-  if (tileAt(s.grid, x, y) !== Tile.Floor) return 'blocked';
+  if (tileAt(s.grid, x, y) !== Tile.Floor || doorAt(s, x, y)) return 'blocked';
   if (!spend(s, ENGINES[kind].stats.cost)) return 'poor';
   s.traps.push({ id: s.nextId++, kind, x, y, progress: 0, built: false, spent: false, until: 0 });
   return 'planned';
@@ -129,7 +128,8 @@ const DIRS: readonly Vec[] = [
 ];
 const BOULDER_SPEED = 5;
 
-const openAt = (s: GameState, x: number, y: number): boolean => inBounds(s.grid, x, y) && isWalkable(tileAt(s.grid, x, y));
+/** Clear ground for a boulder: a door of any kind stops it. */
+const openAt = (s: GameState, x: number, y: number): boolean => inBounds(s.grid, x, y) && isWalkable(tileAt(s.grid, x, y)) && !standingDoor(s, x, y);
 
 /** Kick the wedge if a mortal stands in a straight open line from it. */
 function releaseBoulder(s: GameState, t: Trap): void {

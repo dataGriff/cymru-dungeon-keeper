@@ -1,4 +1,5 @@
 import { BESTIARY } from '../data/bestiary';
+import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
 import { type Entity, isCreature, rankOf } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
@@ -9,7 +10,7 @@ import { alpha } from '../design/color';
 import { B, look } from './colors';
 import { Particles } from './particles';
 import { drawPixels, mapSize } from './pixels';
-import { type BeastTint, drawBeast, drawEngine } from './sprites';
+import { type BeastTint, drawBeast, drawDoor, drawEngine } from './sprites';
 import { TileLayer, createTileLayer, syncTileLayer } from './tilelayer';
 import { PX, TILE, drawAnimatedTile, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
 
@@ -257,6 +258,11 @@ export function drawBoard(
       ctx.fillRect(trap.x * TILE + 6, trap.y * TILE + TILE - 5, Math.round(16 * trap.progress), 3);
     }
   }
+  for (const d of s.doors) {
+    const [x, y] = [d.x * TILE, d.y * TILE];
+    const through = d.built && s.entities.some((e) => Math.abs(e.x - d.x) < 0.7 && Math.abs(e.y - d.y) < 0.7);
+    drawDoor(ctx, d.kind, x, y, PX, d.across, !d.built ? 'planned' : through ? 'ajar' : 'shut');
+  }
   if (s.horn) {
     const { w, h } = mapSize('horn.planted');
     drawPixels(ctx, 'horn.planted', (s.horn.x + 0.5) * TILE - (w / 2) * PX, (s.horn.y + 0.5) * TILE - (h / 2) * PX, PX);
@@ -318,6 +324,23 @@ export function drawBoard(
     if (trap.spent) {
       ctx.fillStyle = B.hp.back;
       ctx.fillRect(x + PX, y + PX, 2 * PX, 2 * PX);
+    }
+  }
+  // A door's strength while it is less than whole, a Coblyn's progress on it, and whether it is locked.
+  for (const d of s.doors) {
+    const whole = DOORS[d.kind].stats.hp;
+    const [x, y] = [d.x * TILE + 6, (d.y + 1) * TILE - 5];
+    const part = d.progress > 0 || !d.built ? d.progress : d.hp / whole;
+    if (!d.built || d.hp < whole) {
+      ctx.fillStyle = B.hp.back;
+      ctx.fillRect(x, y, 16, 3);
+      ctx.fillStyle = d.progress > 0 || !d.built ? B.mark : B.bone;
+      ctx.fillRect(x, y, Math.round(16 * part), 3);
+    }
+    if (d.locked) {
+      ctx.fillStyle = B.hp.back;
+      ctx.fillRect(d.x * TILE + 4 * PX - PX / 2, d.y * TILE + 3 * PX, 7 * PX, 8 * PX);
+      drawPixels(ctx, 'glyph.lock', d.x * TILE + 4.5 * PX, d.y * TILE + 4 * PX, PX, { color: B.mark });
     }
   }
   // How far the horn and the dark reach, and how far what is being aimed would.

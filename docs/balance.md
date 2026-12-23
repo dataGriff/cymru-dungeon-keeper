@@ -173,6 +173,30 @@ rooms. 24 seeds each, so only the large gaps mean anything:
 - **The planner is not a person.** It places engines by rule and never moves a
   creature, so it says engines are worth buying, not how much.
 
+## Doors (M10)
+
+A mortal weighs a door at one step for every 3 points of its strength. Going
+round one in plain rock costs him 11 steps more than walking through the gap,
+so that is the most any door is worth in a single corridor. The oak door was
+first 30 strength, which is 10 steps, and so did nearly the same job as the
+iron one. At 20 it is 7: mortals break it, unless a detour is shorter than
+that. Iron is 25, so they always go round.
+
+The Hunt Returns, 48 seeds each, on top of the Gwyllgi's rooms:
+
+| Bought | Price | Won |
+| --- | --- | --- |
+| Nothing | 0g | 5 |
+| Three oak doors | 30g | 8 |
+| Three iron doors | 90g | 19 |
+| The six engines | 160g | 43 |
+| Three oak doors, then the six engines | 190g | 35 |
+
+Iron doors are worth having and engines are worth more. Oak doors bought first
+delay the engines, and win less than the engines alone. The planner hangs a door at the
+first gap outside the hall and never locks one, so what a person can do by
+choosing the corridor or turning the key is not measured.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

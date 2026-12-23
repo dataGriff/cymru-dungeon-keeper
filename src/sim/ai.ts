@@ -8,11 +8,14 @@ import { HASTE, HORN } from '../data/steward';
 import { SPARRING, TRAIT } from '../data/veterans';
 import { hasted } from './awen';
 import { DIG_SECONDS } from './economy';
+import { doorWants, strikeDoor, workOnDoor } from './doors';
 import { armTrap, grabHoard, hearsBell, hoardFor, springTrap, wantsCoblyn } from './engines';
 import {
+  type Door,
   type Entity,
   type Horn,
   type Mood,
+  type Trap,
   attackOf,
   distBetween,
   fullName,
@@ -39,6 +42,7 @@ import {
   offendEmissary,
   removeEntity,
   spend,
+  standingDoor,
   strikeHeart,
   treasurySpace,
   tunnelTile,
@@ -102,6 +106,18 @@ export function walk(s: GameState, e: Entity, dt: number): boolean {
   const next = e.path[0];
   if (!next) return true;
   if (e.held > 0) return false;
+  if (e.held === 0 && isHero(e)) {
+    // A door in the way comes down before he goes through it.
+    const door = standingDoor(s, next.x, next.y);
+    if (door && !sameTile(tileOf(e), door)) {
+      if (next.x !== e.x) e.facing = next.x < e.x ? -1 : 1;
+      if (e.cooldown <= 0) {
+        e.cooldown = SWING_SECONDS;
+        strikeDoor(s, door, e);
+      }
+      return false;
+    }
+  }
   const onRock = isRock(tileAt(s.grid, next.x, next.y));
   const stepLen = speedOf(e) * (onRock ? TUNNEL_SPEED : 1) * (e.slow > 0 ? PIT_SLOW : 1) * dt;
   const dx = next.x - e.x;
@@ -194,7 +210,9 @@ export function flee(s: GameState, e: Entity, threat: Vec, dt: number): void {
     let best: Vec | null = null;
     let bestD = dist(here, threat);
     for (const n of neighbors4(s.grid, here.x, here.y)) {
-      if (!isWalkable(tileAt(s.grid, n.x, n.y))) continue;
+      // Nobody runs into a door he has to break, or one that is locked.
+      const door = standingDoor(s, n.x, n.y);
+      if (!isWalkable(tileAt(s.grid, n.x, n.y)) || (door && (door.locked || isHero(e)))) continue;
       const d = dist(n, threat);
       if (d > bestD) {
         bestD = d;
@@ -206,8 +224,8 @@ export function flee(s: GameState, e: Entity, threat: Vec, dt: number): void {
   walk(s, e, dt);
 }
 
-/** Close on `foe` and swing when in reach. */
-export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: Mover): void {
+/** Close on `foe` and swing when in reach. False if there is no way to him, and then it stops trying for a while. */
+export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: Mover): boolean {
   if (e.task !== 'chase' || e.targetId !== foe.id) {
     if (e.task !== 'chase' && (e.kind === 'cwn' || e.kind === 'gwyllgi')) emit(s, { kind: 'bay', x: e.x, y: e.y, id: e.id });
     e.task = 'chase';
@@ -223,13 +241,18 @@ export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: 
       damage(s, foe, attackOf(e));
       if (isHero(foe)) learnFromBlow(s, e, before - Math.max(0, foe.hp));
     }
-    return;
+    return true;
   }
   if (e.path.length === 0 || e.repath <= 0) {
     e.repath = 0.35;
-    setPath(s, e, tileOf(foe), mover);
+    if (!setPath(s, e, tileOf(foe), mover)) {
+      idle(e, 0.3);
+      e.noFoe = 1;
+      return false;
+    }
   }
   walk(s, e, dt);
+  return true;
 }
 
 function nearestTile(s: GameState, e: Entity, t: Tile): Vec | null {
@@ -245,13 +268,14 @@ function nearestTile(s: GameState, e: Entity, t: Tile): Vec | null {
   return best;
 }
 
-/** Walk to a tile for a task. Returns true once standing on it. */
+/** Walk to a tile for a task. Returns true once standing on it. If there is no way there, `noWay` says how long until it is worth asking again. */
 function seekTile(s: GameState, e: Entity, to: Vec, task: Entity['task'], dt: number): boolean {
   if (e.task !== task || !e.target || e.target.x !== to.x || e.target.y !== to.y) {
     e.task = task;
     e.target = to;
     if (!setPath(s, e, to, 'floor')) {
       idle(e, 1);
+      e.noWay = 1.5;
       return false;
     }
   }
@@ -296,6 +320,7 @@ function claimed(s: GameState, rock: Vec, self: Entity): boolean {
   return s.entities.some((o) => o !== self && o.task === 'dig' && o.target?.x === rock.x && o.target?.y === rock.y);
 }
 
+/** `id` is an engine's or a door's. */
 function claimedTrap(s: GameState, id: number, self: Entity): boolean {
   return s.entities.some((o) => o !== self && o.task === 'build' && o.targetId === id);
 }
@@ -303,17 +328,22 @@ function claimedTrap(s: GameState, id: number, self: Entity): boolean {
 /** Nearest pile (if the Treasury has room for it), else an engine to build or set again, else nearest unclaimed marked rock. */
 function findWork(s: GameState, e: Entity): boolean {
   const here = tileOf(e);
-  let bestTrap: (typeof s.traps)[number] | null = null;
+  const field = dijkstra(s.grid, here, 'worker');
+  const steps = (p: Vec): number => field.dist[p.y * s.grid.w + p.x] as number;
+  /** A locked door has no way onto it, but there may be one up to it. */
+  const canReach = (p: Vec): boolean => steps(p) < Infinity || (standingDoor(s, p.x, p.y) !== undefined && neighbors4(s.grid, p.x, p.y).some((n) => steps(n) < Infinity));
+  let bestTrap: Trap | Door | null = null;
   let bestTrapD = Infinity;
-  for (const t of s.traps) {
-    if (!wantsCoblyn(s, t) || claimedTrap(s, t.id, e)) continue;
+  for (const t of [...s.traps.filter((t) => wantsCoblyn(s, t)), ...s.doors.filter((d) => doorWants(s, d))]) {
+    if (claimedTrap(s, t.id, e)) continue;
     const d = distBetween(here, t);
-    if (d < bestTrapD && findPath(s.grid, here, t, 'floor')) {
+    if (d < bestTrapD && canReach(t)) {
       bestTrapD = d;
       bestTrap = t;
     }
   }
   if (bestTrap && setPath(s, e, bestTrap, 'floor')) {
+    if (standingDoor(s, bestTrap.x, bestTrap.y)) e.path.pop(); // mend it from this side
     e.task = 'build';
     e.target = { x: bestTrap.x, y: bestTrap.y };
     e.targetId = bestTrap.id;
@@ -324,7 +354,7 @@ function findWork(s: GameState, e: Entity): boolean {
   if (treasurySpace(s) > 0) {
     for (const d of s.drops) {
       const dd = distBetween(here, d);
-      if (dd < bestD && !claimedDrop(s, d, e) && findPath(s.grid, here, d, 'floor')) {
+      if (dd < bestD && !claimedDrop(s, d, e) && steps(d) < Infinity) {
         bestD = dd;
         bestDrop = d;
       }
@@ -335,13 +365,12 @@ function findWork(s: GameState, e: Entity): boolean {
     e.target = bestDrop;
     return true;
   }
-  const field = dijkstra(s.grid, here, 'worker');
   let bestRock: Vec | null = null;
   bestD = Infinity;
   for (const rock of markedTiles(s.grid)) {
     if (claimed(s, rock, e)) continue;
     for (const n of neighbors4(s.grid, rock.x, rock.y)) {
-      const d = (field.dist[n.y * s.grid.w + n.x] as number) + 1;
+      const d = steps(n) + 1;
       if (d < bestD) {
         bestD = d;
         bestRock = rock;
@@ -387,6 +416,11 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.task === 'build') {
+    const door = s.doors.find((d) => d.id === e.targetId);
+    if (door) {
+      if (!doorWants(s, door) || (walk(s, e, dt) && workOnDoor(s, door, dt))) idle(e, 0);
+      return;
+    }
     const trap = s.traps.find((t) => t.id === e.targetId);
     if (!trap || !wantsCoblyn(s, trap)) idle(e, 0);
     else if (walk(s, e, dt)) {
@@ -398,7 +432,7 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
     }
     return;
   }
-  if (e.carrying > 0) {
+  if (e.carrying > 0 && e.noWay <= 0) {
     carryToTreasury(s, e, dt);
     return;
   }
@@ -556,11 +590,10 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e,
     s.entities,
     range,
-    (o) => isHero(o) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold),
+    (o) => isHero(o) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold) && (e.noFoe <= 0 || distBetween(e, o) <= REACH),
   );
-  if (foe) {
-    const hpBefore = foe.hp;
-    engage(s, e, foe, dt, 'floor');
+  const hpBefore = foe?.hp ?? 0;
+  if (foe && engage(s, e, foe, dt, 'floor')) {
     if (e.kind === 'ceffyl' && foe.hp < hpBefore) {
       e.task = 'retreat';
       e.targetId = foe.id;
@@ -596,22 +629,24 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.hunger > HUNGER_EAT) {
-    const food = nearestTile(s, e, Tile.Hatchery);
+    const food = e.noWay > 0 ? null : nearestTile(s, e, Tile.Hatchery);
+    let shut = false;
     if (food) {
       if (seekTile(s, e, food, 'toFood', dt)) {
         e.task = 'eat';
         e.timer = EAT_SECONDS;
       }
-      return;
+      shut = e.noWay > 0;
+      if (!shut) return;
     }
-    if (e.hunger > HUNGER_LEAVE) {
+    if (e.hunger > HUNGER_LEAVE && (shut || !nearestTile(s, e, Tile.Hatchery))) {
       removeEntity(s, e);
       addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`);
       return;
     }
   }
   if (e.sleep > SLEEP_AT) {
-    const bed = restTile(s, e);
+    const bed = e.noWay > 0 ? null : restTile(s, e);
     if (bed) {
       if (seekTile(s, e, bed, 'toBed', dt)) {
         e.task = 'sleep';
@@ -755,7 +790,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       idle(e, 0);
       return;
     }
-    if (setPath(s, e, { x: hoard.x, y: hoard.y }, 'floor')) {
+    if (setPath(s, e, { x: hoard.x, y: hoard.y }, 'open')) {
       e.task = 'toHoard';
       walk(s, e, dt);
       return;

@@ -5,17 +5,19 @@
  * will walk. It is what the engines are priced with: the same opening, then
  * the same gold spent on more rooms, on engines, or kept for wages.
  */
+import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
 import { digPlan } from './bot';
 import { ROOM_COST } from './economy';
+import { gapAt, planDoor } from './doors';
 import { planTrap } from './engines';
-import { type GameState, createGame, heartOf, markDig, paintRoom, trapAt } from './game';
+import { type GameState, createGame, doorAt, heartOf, markDig, paintRoom, trapAt } from './game';
 import { type Grid, type RoomTile, Tile, type Vec, isRock, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
 import { tick } from './index';
 import { findPath } from './path';
 
-export type Buy = { room: RoomTile; tiles: number } | { engine: EngineKind };
+export type Buy = { room: RoomTile; tiles: number } | { engine: EngineKind } | { door: DoorKind };
 
 /** Beds and food for the hounds, and somewhere to put the gold. Everyone starts with this. */
 export const OPENING: readonly Buy[] = [
@@ -47,6 +49,7 @@ export function priceOf(plan: readonly Buy[]): number {
   let gold = 0;
   for (const b of plan) {
     if ('engine' in b) gold += ENGINES[b.engine].stats.cost;
+    else if ('door' in b) gold += DOORS[b.door].stats.cost;
     else {
       gold += Math.max(0, b.tiles - (size.get(b.room) ?? 0)) * ROOM_COST[b.room];
       size.set(b.room, Math.max(b.tiles, size.get(b.room) ?? 0));
@@ -106,6 +109,7 @@ function straightRun(g: Grid, way: readonly Vec[], i: number): number {
 }
 
 const BELL_STEPS = 11;
+const DOOR_STEPS = 4;
 
 /** Where on the mortals' way an engine would do most, or null. Steps are counted from the Heart. */
 export function engineSite(s: GameState, kind: EngineKind, turn: number): Vec | null {
@@ -132,6 +136,13 @@ export function engineSite(s: GameState, kind: EngineKind, turn: number): Vec | 
   const from = kind === 'pit' && boulder >= 0 ? boulder + Math.min(7, straightRun(s.grid, way, boulder)) : kind === 'bell' ? BELL_STEPS : 6;
   for (const i of [0, 1, -1, 2, -2, 3, 4, 5].map((d) => from + d)) if (i > 2 && open(i)) return way[i] as Vec;
   return null;
+}
+
+/** A gap on the mortals' way, outside the hall and inside its engines, or null. */
+export function doorSite(s: GameState, turn: number): Vec | null {
+  const ways = approaches(s);
+  const way = ways[turn % ways.length] ?? [];
+  return way.find((p, i) => i >= DOOR_STEPS && tileAt(s.grid, p.x, p.y) === Tile.Floor && gapAt(s.grid, p.x, p.y) !== null && !trapAt(s, p.x, p.y) && !doorAt(s, p.x, p.y)) ?? null;
 }
 
 /** Mark the seams near the Heart, and the rock on the way to each. */
@@ -163,6 +174,7 @@ export function createPlanner(then: readonly Buy[]): Planner {
   let started = false;
   let next = 0;
   let engines = 0;
+  let doors = 0;
   let lastAct = -Infinity;
   const act = (s: GameState): void => {
     if (s.status !== 'playing') return;
@@ -184,6 +196,15 @@ export function createPlanner(then: readonly Buy[]): Planner {
       if (!at && s.time < 60) return; // the corridor may not be dug yet
       if (at && planTrap(s, at.x, at.y, buy.engine) !== 'planned') return;
       engines += 1;
+      next += 1;
+      return;
+    }
+    if ('door' in buy) {
+      if (spare < DOORS[buy.door].stats.cost) return;
+      const at = doorSite(s, doors);
+      if (!at && s.time < 60) return;
+      if (at && planDoor(s, at.x, at.y, buy.door) !== 'planned') return;
+      doors += 1;
       next += 1;
       return;
     }

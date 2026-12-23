@@ -7,13 +7,14 @@ import {
   TRADES,
   type TradeKind,
 } from '../data/bestiary';
+import { DOORS, DOOR_ORDER, type DoorKind, MANUAL_DOORS_FIRST_PAGE, isDoor } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind, MANUAL_ENGINES_FIRST_PAGE } from '../data/engines';
 import { MANUAL_MEANS_FIRST_PAGE, MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
 import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
 import { type Entity, isCreature, rankOf } from '../sim/entities';
 import { crispSize } from '../render/scale';
-import { drawBeast, drawEngine } from '../render/sprites';
+import { drawBeast, drawDoor, drawEngine } from '../render/sprites';
 import type { Pages } from '../sim/game';
 import { el } from './dom';
 import { type IconName, iconMap } from './icons';
@@ -21,8 +22,8 @@ import { type IconName, iconMap } from './icons';
 export interface Manual {
   root: HTMLElement;
   open(kind: BeastKind): void;
-  /** Turn to the Engines of the Hall section. */
-  openEngine(kind: EngineKind): void;
+  /** Turn to the Engines of the Hall section, which has the doors in it. */
+  openEngine(kind: EngineKind | DoorKind): void;
   /** Turn to the hand, the horn or a word of power. */
   openMeans(kind: MeansKind): void;
   /** Who is in the hall, for the names on their kind's page. */
@@ -56,7 +57,7 @@ export function createManual(h: ManualHandlers): Manual {
   const header = el('div', { className: 'manual-header' });
   let pages: Pages | null = null;
   /** When set, the page shows an engine, or one of the steward's means, instead of a beast. */
-  let engine: EngineKind | null = null;
+  let engine: EngineKind | DoorKind | null = null;
   let means: MeansKind | null = null;
   const meansTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   meansTabs.setAttribute('role', 'tablist');
@@ -65,7 +66,7 @@ export function createManual(h: ManualHandlers): Manual {
   const engineTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   engineTabs.setAttribute('role', 'tablist');
   engineTabs.setAttribute('aria-label', 'Engines of the Hall');
-  const engineButtons = new Map<EngineKind, HTMLButtonElement>();
+  const engineButtons = new Map<EngineKind | DoorKind, HTMLButtonElement>();
   const sectionLabel = el('div', { className: 'manual-section' });
   const faded = el('p', { className: 'manual-faded hidden', text: 'The page is faded. Something must be seen in the hall before it can be read.' });
   const notesFaded = el('p', { className: 'manual-faded hidden', text: 'The field notes are blank. They are written after a wave is weathered.' });
@@ -124,7 +125,7 @@ export function createManual(h: ManualHandlers): Manual {
   const stateOf = (kind: BeastKind): 'unseen' | 'seen' | 'studied' => pages?.[kind] ?? 'studied';
 
   /** Show which tab is open, in whichever section it is. */
-  const markTabs = (open: BeastKind | EngineKind | MeansKind): void => {
+  const markTabs = (open: BeastKind | EngineKind | DoorKind | MeansKind): void => {
     for (const group of [tabButtons, engineButtons, meansButtons]) {
       for (const [k, b] of group) {
         b.classList.toggle('active', k === open);
@@ -152,11 +153,16 @@ export function createManual(h: ManualHandlers): Manual {
     notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
   };
 
-  const openEngine = (kind: EngineKind): void => {
+  const openEngine = (kind: EngineKind | DoorKind): void => {
     if (engine !== kind) turnPage();
     engine = kind;
     means = null;
     markTabs(kind);
+    if (isDoor(kind)) {
+      const { cost, hp, build } = DOORS[kind].stats;
+      openPlain('Engines of the Hall', MANUAL_DOORS_FIRST_PAGE + DOOR_ORDER.indexOf(kind), DOORS[kind], [['Cost', `${cost}g`], ['Labour', `${build}s`], ['Strength', String(hp)]]);
+      return;
+    }
     const st = ENGINES[kind].stats;
     openPlain('Engines of the Hall', MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind), ENGINES[kind], [
       ['Cost', `${st.cost}g`],
@@ -260,8 +266,8 @@ export function createManual(h: ManualHandlers): Manual {
     tabButtons.set(kind, b);
     tabs.append(b);
   }
-  for (const kind of ENGINE_ORDER) {
-    const b = el('button', { className: 'btn btn--tab', text: ENGINES[kind].name });
+  for (const kind of [...ENGINE_ORDER, ...DOOR_ORDER]) {
+    const b = el('button', { className: 'btn btn--tab', text: isDoor(kind) ? DOORS[kind].name : ENGINES[kind].name });
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => openEngine(kind));
     engineButtons.set(kind, b);
@@ -311,6 +317,10 @@ export function createManual(h: ManualHandlers): Manual {
     tick(t) {
       if (!pctx) return;
       pctx.clearRect(0, 0, PORTRAIT, PORTRAIT);
+      if (engine && isDoor(engine)) {
+        drawDoor(pctx, engine, (PORTRAIT - 14 * PORTRAIT_PX) / 2, (PORTRAIT - 14 * PORTRAIT_PX) / 2, PORTRAIT_PX, false);
+        return;
+      }
       if (engine) {
         drawEngine(pctx, engine, PORTRAIT / 2, PORTRAIT / 2, 7);
         return;

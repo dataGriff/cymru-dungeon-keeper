@@ -5,7 +5,7 @@
 import { AWEN, DARK, HASTE, MEND_FRACTION, WORD_ORDER, WORD_STATS, type WordKind } from '../data/steward';
 import type { Level } from '../data/levels';
 import { type Entity, distBetween, isFair, isHero } from './entities';
-import { type GameState, collapseTile, emit, heartOf, heroCount, trapAt } from './game';
+import { type GameState, collapseTile, doorAt, emit, heartOf, heroCount, trapAt } from './game';
 import { Tile, type Vec, inBounds, sameTile, tileAt } from './grid';
 
 /** The words a level lets the steward speak: all of them, unless it says. */
@@ -35,7 +35,7 @@ function worstHurt(s: GameState, p: Vec): Entity | null {
 function fallBlock(s: GameState, p: Vec): WordBlock | null {
   if (!inBounds(s.grid, p.x, p.y) || tileAt(s.grid, p.x, p.y) !== Tile.Floor) return 'ground';
   const over = (o: Vec): boolean => Math.abs(o.x - p.x) < 1 && Math.abs(o.y - p.y) < 1;
-  const taken = s.entities.some(over) || s.boulders.some(over) || s.drops.some((d) => sameTile(d, p)) || trapAt(s, p.x, p.y) || (s.horn && sameTile(s.horn, p));
+  const taken = s.entities.some(over) || s.boulders.some(over) || s.drops.some((d) => sameTile(d, p)) || trapAt(s, p.x, p.y) || doorAt(s, p.x, p.y) || (s.horn && sameTile(s.horn, p));
   return taken ? 'occupied' : null;
 }
 

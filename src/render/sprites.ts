@@ -10,6 +10,7 @@
  * `setBeastRenderer`.
  */
 import type { BeastKind } from '../data/bestiary';
+import type { DoorKind } from '../data/doors';
 import type { EngineKind } from '../data/engines';
 import { FIGURES, figureRuns } from './figures';
 import { drawPixelMap, drawPixels, mapSize } from './pixels';
@@ -181,6 +182,19 @@ export function drawEngine(ctx: CanvasRenderingContext2D, kind: EngineKind, cx: 
   const { w, h } = mapSize(name);
   ctx.globalAlpha = look === 'planned' ? 0.5 : 1;
   drawPixels(ctx, name, cx - (w / 2) * px, cy - (h / 2) * px, px);
+  ctx.globalAlpha = 1;
+}
+
+export type DoorLook = 'planned' | 'shut' | 'ajar';
+
+/**
+ * Draw a door on the tile whose top-left corner is (x, y). `across` is a door
+ * seen edge on. One standing open swings to the other view, against its jamb.
+ */
+export function drawDoor(ctx: CanvasRenderingContext2D, kind: DoorKind, x: number, y: number, px: number, across: boolean, look: DoorLook = 'shut'): void {
+  const ajar = look === 'ajar';
+  ctx.globalAlpha = look === 'planned' ? 0.5 : 1;
+  drawPixels(ctx, across === ajar ? `door.${kind}` : `doorside.${kind}`, x - (ajar && !across ? 5 * px : 0), y - (ajar && across ? 10 * px : 0), px);
   ctx.globalAlpha = 1;
 }
 

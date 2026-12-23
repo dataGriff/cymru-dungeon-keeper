@@ -8,6 +8,7 @@ import {
   type TradeKind,
   WARD_SECONDS,
 } from '../data/bestiary';
+import type { DoorKind } from '../data/doors';
 import { EXPOSED, type EngineKind } from '../data/engines';
 import { type Level, THE_CAIRN } from '../data/levels';
 import { AWEN, type WordKind } from '../data/steward';
@@ -24,7 +25,7 @@ import {
   UNPAID_TOLERANCE,
   sellPrice,
 } from './economy';
-import { type Boulder, type Dark, type Drop, type Entity, type Horn, type Trap, fullName, hasTrait, isCreature, isFair, isHero, spawnEntity } from './entities';
+import { type Boulder, type Dark, type Door, type Drop, type Entity, type Horn, type Trap, fullName, hasTrait, isCreature, isFair, isHero, spawnEntity } from './entities';
 import {
   GATE_POS,
   type Grid,
@@ -92,6 +93,7 @@ export type SimEvent =
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
   | { kind: 'lift' | 'drop' | 'horn' | 'rank'; x: number; y: number }
+  | { kind: 'door'; what: 'key' | 'knock' | 'break'; door: DoorKind; x: number; y: number }
   | { kind: 'spring'; engine: EngineKind; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
 
@@ -143,6 +145,7 @@ export interface GameState {
   slain: number;
   fled: number;
   traps: Trap[];
+  doors: Door[];
   boulders: Boulder[];
   /** The passing bell, while it tolls: where, and until when. */
   alarm: { x: number; y: number; until: number } | null;
@@ -224,6 +227,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     slain: 0,
     fled: 0,
     traps: [],
+    doors: [],
     boulders: [],
     alarm: null,
     spawnTimer: 0,
@@ -314,7 +318,7 @@ export const RUBBLE_SECONDS = 4;
 export const CORPSE_SECONDS = 6;
 
 /** Record a tile change so cached paths near it can be re-planned. */
-function touchMap(s: GameState, x: number, y: number): void {
+export function touchMap(s: GameState, x: number, y: number): void {
   s.mapVersion += 1;
   s.mapChanges.push({ x, y, version: s.mapVersion });
   if (s.mapChanges.length > MAX_MAP_CHANGES) s.mapChanges.shift();
@@ -350,6 +354,12 @@ export function spend(s: GameState, amount: number): boolean {
   s.gold -= amount;
   s.purse = Math.max(0, purse - amount);
   return true;
+}
+
+/** Give gold back. It goes in the purse: coin in hand needs no vault. */
+export function refund(s: GameState, amount: number): void {
+  s.purse = Math.min(s.purse, s.gold) + amount;
+  s.gold += amount;
 }
 
 export function dropGold(s: GameState, at: Vec, gold: number): void {
@@ -398,13 +408,11 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
       dropGold(s, { x, y }, over);
       addLog(s, `${over} gold spills from the broken vault. Someone should pick that up.`);
     }
-    // The refund goes in the purse: coin in hand needs no vault.
-    s.gold += sellPrice(room);
-    s.purse = Math.min(s.purse, s.gold) + sellPrice(room);
+    refund(s, sellPrice(room));
     return 'sold';
   }
-  // A trap keeps its tile: a room over it would hide it, not remove it.
-  if (t !== Tile.Floor || trapAt(s, x, y)) return 'blocked';
+  // A trap or a door keeps its tile: a room over it would hide it, not remove it.
+  if (t !== Tile.Floor || trapAt(s, x, y) || doorAt(s, x, y)) return 'blocked';
   if (!spend(s, ROOM_COST[room])) return 'poor';
   setTile(s.grid, x, y, room);
   touchMap(s, x, y);
@@ -726,6 +734,14 @@ function checkEnd(s: GameState): void {
 export const trapAt = (s: GameState, x: number, y: number): Trap | undefined =>
   s.traps.find((t) => t.x === x && t.y === y);
 
+export const doorAt = (s: GameState, x: number, y: number): Door | undefined =>
+  s.doors.find((d) => d.x === x && d.y === y);
+/** A door that is hung, and so in the way. */
+export const standingDoor = (s: GameState, x: number, y: number): Door | undefined => {
+  const d = s.grid.bars[y * s.grid.w + x] ? doorAt(s, x, y) : undefined;
+  return d?.built ? d : undefined;
+};
+
 // ---------- the step ----------
 
 export type EntityUpdater = (s: GameState, e: Entity, dt: number) => void;
@@ -752,6 +768,8 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
     e.repath = Math.max(0, e.repath - dt);
     e.dazed = Math.max(0, e.dazed - dt);
     e.settle = Math.max(0, e.settle - dt);
+    e.noWay = Math.max(0, e.noWay - dt);
+    e.noFoe = Math.max(0, e.noFoe - dt);
     update(s, e, dt);
   }
   checkWaveCleared(s);

@@ -8,6 +8,7 @@ export * from './game';
 export * from './ai';
 export * from './hand';
 export * from './engines';
+export * from './doors';
 export * from './horn';
 export * from './awen';
 export * from './veterans';

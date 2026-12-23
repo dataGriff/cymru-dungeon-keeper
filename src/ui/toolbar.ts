@@ -1,3 +1,4 @@
+import { DOORS, DOOR_ORDER, type DoorKind } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
 import { HAND, HORN, MEANS, WORD_ORDER, WORD_STATS, type WordKind, isWord } from '../data/steward';
 import { wordWait, wordsOf } from '../sim/awen';
@@ -8,11 +9,11 @@ import { type RoomTile, Tile } from '../sim/grid';
 import { el } from './dom';
 import { type IconName, iconCanvas, setIcon } from './icons';
 
-export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | EngineKind;
+export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | EngineKind | DoorKind;
 export type TrapTool = EngineKind;
 export const isTrapTool = (t: Tool): t is TrapTool => t in ENGINES;
 
-export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool>, RoomTile> = {
+export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool | DoorKind>, RoomTile> = {
   lair: Tile.Lair,
   hatchery: Tile.Hatchery,
   treasury: Tile.Treasury,
@@ -34,6 +35,8 @@ export const TOOL_KEYS: Record<Tool, string> = {
   snare: 's',
   bell: 'k',
   hoard: 'o',
+  oak: 'j',
+  iron: 'u',
   horn: 'n',
   mend: 'q',
   dark: 'w',
@@ -73,6 +76,16 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
     ],
   },
   { name: 'Voice', tools: VOICE },
+  {
+    name: 'Doors',
+    tools: DOOR_ORDER.map((tool) => ({
+      tool,
+      label: DOORS[tool].label,
+      icon: tool,
+      cost: DOORS[tool].stats.cost,
+      hint: `${DOORS[tool].name}: ${DOORS[tool].short} Plan in a gap one tile wide and a Coblyn hangs it. Click a hung one to lock or unlock it; right-click to sell it.`,
+    })),
+  },
   {
     name: 'Rooms',
     tools: [

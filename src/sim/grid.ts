@@ -30,7 +30,11 @@ export interface Grid {
   tiles: Uint8Array;
   /** 1 where the steward has marked rock for digging. */
   marked: Uint8Array;
+  /** Where a door stands: what it adds to a mortal's way through (1..127), plus LOCKED if the hall may not pass either. See doors.ts. */
+  bars: Uint8Array;
 }
+
+export const LOCKED = 128;
 
 export const HEART_POS: Vec = { x: 3, y: 8 };
 export const PORTAL_POS: Vec = { x: 1, y: 6 };
@@ -75,7 +79,7 @@ export function neighbors4(g: Grid, x: number, y: number): Vec[] {
 }
 
 export function createGrid(w = GRID_W, h = GRID_H, fill: Tile = Tile.Rock): Grid {
-  return { w, h, tiles: new Uint8Array(w * h).fill(fill), marked: new Uint8Array(w * h) };
+  return { w, h, tiles: new Uint8Array(w * h).fill(fill), marked: new Uint8Array(w * h), bars: new Uint8Array(w * h) };
 }
 
 export function countTiles(g: Grid, t: Tile): number {

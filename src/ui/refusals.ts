@@ -1,6 +1,7 @@
 /** What the hall says when the steward's hand, horn or word is refused. One place, so the tooltip, the click and the screen reader agree. */
 import { HAND } from '../data/steward';
 import type { WordBlock } from '../sim/awen';
+import type { DoorResult } from '../sim/doors';
 import type { DropBlock, LiftBlock } from '../sim/hand';
 import type { HornResult } from '../sim/horn';
 
@@ -25,6 +26,16 @@ export const HORN_SAYS: Record<HornResult, string> = {
   lifted: 'The horn is taken up.',
   poor: 'Not enough gold for the horn.',
   hunt: 'Arawn has brought his own.',
+};
+
+export const DOOR_SAYS: Record<DoorResult, string> = {
+  planned: 'A door is planned.',
+  cancelled: 'The door is cancelled.',
+  locked: 'The door is locked, to the hall as well.',
+  unlocked: 'The door is unlocked.',
+  poor: 'Not enough gold for a door.',
+  blocked: 'A door wants bare floor.',
+  gap: 'A door wants a gap one tile wide.',
 };
 
 /** `mend`, `dark` and `haste` find nobody for different reasons. */

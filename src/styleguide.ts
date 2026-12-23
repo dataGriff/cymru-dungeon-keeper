@@ -7,6 +7,7 @@
  * are done.
  */
 import { BESTIARY, BESTIARY_ORDER, type BeastKind } from './data/bestiary';
+import { DOORS, DOOR_ORDER } from './data/doors';
 import { ENGINES, type EngineKind } from './data/engines';
 import { type Level, THE_CAIRN } from './data/levels';
 import { contrast } from './design/color';
@@ -15,7 +16,7 @@ import { space, type, type UiColor } from './design/tokens';
 import { B, setBoardTheme } from './render/colors';
 import { createBoardView, drawBoard } from './render/board';
 import { drawPixels, mapSize, pixelNames } from './render/pixels';
-import { type BeastAction, drawBeast, drawEngine } from './render/sprites';
+import { type BeastAction, drawBeast, drawDoor, drawEngine } from './render/sprites';
 import { PX, TILE, drawAnimatedTile, drawEmissiveTile, drawStaticTile, isAnimated } from './render/tiles';
 import { type GameState, type Pages, addLog, createGame, spawn } from './sim/game';
 import { Tile, createGrid, setTile, tileAt } from './sim/grid';
@@ -273,6 +274,11 @@ function engines(): HTMLElement {
   for (const kind of Object.keys(ENGINES) as EngineKind[]) {
     for (const look of ['armed', 'planned', 'spent'] as const) {
       row.append(figure(canvas(TILE * 2, TILE * 2, (ctx) => drawEngine(ctx, kind, TILE, TILE, PX * 2, look), kind), `${ENGINES[kind].name}${look === 'armed' ? '' : `, ${look}`}`));
+    }
+  }
+  for (const kind of DOOR_ORDER) {
+    for (const [look, across] of [['shut', false], ['shut', true], ['ajar', false], ['planned', true]] as const) {
+      row.append(figure(canvas(TILE * 2, TILE * 2, (ctx) => drawDoor(ctx, kind, 0, 0, PX * 2, across, look), kind), `${DOORS[kind].name}, ${across ? 'edge on, ' : ''}${look}`));
     }
   }
   return row;
