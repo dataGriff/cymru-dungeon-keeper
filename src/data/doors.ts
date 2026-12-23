@@ -64,7 +64,7 @@ export const DOORS: Record<DoorKind, DoorEntry> = {
     notes: [
       'Mortals go round by another corridor if there is one, so it chooses where they walk.',
       'With no other way and rock beside it, they will tunnel past, and the hole stays.',
-      'Lock a door with another click and the hall’s creatures stop at it too. One locked away from the Hatchery will not wait for ever.',
+      'Lock a door with another click and the hall’s creatures stop at it too, all but the Afanc. One locked away from the Hatchery will not wait for ever.',
     ],
     short: `${stats.iron.hp} strength. Mortals go round it if they can, by corridor or by rock.`,
     stats: stats.iron,

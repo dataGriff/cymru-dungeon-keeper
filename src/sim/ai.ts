@@ -23,6 +23,7 @@ import {
   fullName,
   hasTrait,
   appetiteOf,
+  unseen,
   hungerRate,
   isCreature,
   isFair,
@@ -180,7 +181,8 @@ export function setPath(s: GameState, e: Entity, goal: Vec, mover: Mover): boole
   if (e.path.length > 0 && e.pathGoal && sameTile(e.pathGoal, goal) && !pathAffected(s, e)) return true;
   const first = e.path[0];
   const anchor = first && !atCentre(e) ? first : tileOf(e);
-  const p = findPath(s.grid, anchor, goal, mover);
+  // The Afanc does not see the point of a lock.
+  const p = findPath(s.grid, anchor, goal, mover === 'floor' && e.kind === 'afanc' ? 'heavy' : mover);
   e.pathGoal = goal;
   e.pathVersion = s.mapVersion;
   if (!p) {
@@ -230,6 +232,8 @@ export function wander(s: GameState, e: Entity, dt: number): void {
 
 /** Step to whichever neighbouring tile is furthest from `threat`. */
 export function flee(s: GameState, e: Entity, threat: Vec, dt: number): void {
+  // Whoever has only now taken fright drops where he was going at once.
+  if (!['flee', 'retreat', 'hold'].includes(e.task)) e.repath = 0;
   e.task = 'flee';
   if (e.path.length === 0 || e.repath <= 0) {
     e.repath = 0.3;
@@ -239,7 +243,7 @@ export function flee(s: GameState, e: Entity, threat: Vec, dt: number): void {
     for (const n of neighbors4(s.grid, here.x, here.y)) {
       // Nobody runs into a door he has to break, or one that is locked.
       const door = standingDoor(s, n.x, n.y);
-      if (!isWalkable(tileAt(s.grid, n.x, n.y)) || (door && (door.locked || isHero(e)))) continue;
+      if (!isWalkable(tileAt(s.grid, n.x, n.y)) || (door && ((door.locked && e.kind !== 'afanc') || isHero(e)))) continue;
       const d = dist(n, threat);
       if (d > bestD) {
         bestD = d;
@@ -674,6 +678,11 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     flee(s, e, threat, dt);
     return;
   }
+  // The Pwca with its eyes shut is somewhere else, until it opens them.
+  if (unseen(s, e) && threat && !heedsHorn(s, e)) {
+    flee(s, e, threat, dt);
+    return;
+  }
   // The Ceffyl Dŵr breaks off after a blow, then comes round again.
   if (e.task === 'retreat') {
     e.stay -= dt;
@@ -1038,6 +1047,9 @@ function reive(s: GameState, e: Entity, dt: number): void {
   emit(s, { kind: 'snatch', x: quarry.x, y: quarry.y });
 }
 
+/** How near the Cantref Lord comes to a sleeping rival, in tiles. */
+const LORD_WAITS = 2;
+
 export function updateHero(s: GameState, e: Entity, dt: number): void {
   if (e.task === 'felled' || e.task === 'downed') {
     e.timer -= dt;
@@ -1079,16 +1091,21 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
     if (e.kind === 'lord') {
       let best = -Infinity;
       for (const o of s.entities) {
-        if (!isCreature(o) || distBetween(e, o) > 8) continue;
+        if (!isCreature(o) || unseen(s, o) || distBetween(e, o) > 8) continue;
         const score = rivalScore(o);
         if (score > best) {
           best = score;
           foe = o;
         }
       }
-      if (!foe) foe = nearest(e, s.entities, 1.5, (o) => !isHero(o));
+      // He came down here for a fight, not a murder: he stands and waits for a sleeper to wake.
+      if (foe && (foe.task === 'sleep' || foe.task === 'lulled') && distBetween(e, foe) <= LORD_WAITS) {
+        idle(e, 0);
+        if (foe.x !== e.x) e.facing = foe.x < e.x ? -1 : 1;
+        return;
+      }
     } else {
-      foe = nearest(e, s.entities, e.kind === 'sapper' ? REACH : 3, (o) => !isHero(o) && !(e.kind === 'priest' && o.kind === 'afanc'));
+      foe = nearest(e, s.entities, e.kind === 'sapper' ? REACH : 3, (o) => !isHero(o) && !unseen(s, o) && !(e.kind === 'priest' && o.kind === 'afanc'));
     }
     if (foe) {
       engage(s, e, foe, dt, moverOf(e));

@@ -4,6 +4,7 @@ import {
   GWYDION,
   HAFGAN,
   HERO_DROP,
+  PWCA,
   type HeroKind,
   TRADES,
   type BeastKind,
@@ -519,6 +520,7 @@ export function damage(s: GameState, target: Entity, amount: number): void {
   if (isHero(target) && (target.held > 0 || target.slow > 0)) amount *= EXPOSED;
   target.hp -= amount;
   target.flash = 0.25;
+  if (target.kind === 'pwca' && s.time - target.shutAt >= PWCA.again) target.shutAt = s.time;
   // A blow breaks the harper's hold, and it is wide awake after.
   if (target.task === 'lulled') Object.assign(target, { task: 'idle', timer: 0, sleep: 0 } satisfies Partial<Entity>);
   emit(s, { kind: 'hit', x: target.x, y: target.y });

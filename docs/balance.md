@@ -314,6 +314,21 @@ that steward more games when it was dearer and slower (240 gold, 40 seconds
 and 40 awen each), when bodies waiting their turn kept their beds, and when
 Coblynau went into a fight to fetch them. What it should cost is for #73.
 
+## Keeping the manual's promises (M11)
+
+The Pwca can now shut its eyes, the Cantref Lord waits for a sleeper to wake and
+leaves the Coblynau alone, and anyone who takes fright turns at once instead of
+finishing the path he was on. That made the Hunt Returns easier. The same 48
+seeds, before and after:
+
+| Plan | Before | After |
+| --- | --- | --- |
+| Engines | 33 | 43 |
+| More rooms | 38 | 44 |
+
+It was not worked out how much each change is worth. The campaign is retuned
+in #73, from here.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60
