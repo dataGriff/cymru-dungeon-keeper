@@ -26,7 +26,7 @@ export const ROOMS: readonly RoomEntry[] = [
     name: 'Hatchery',
     cost: 25,
     text: 'A warm pit of eggs that the creatures eat from when hunger takes them; a hall without one is a hall that empties itself back through the portal.',
-    large: { tiles: 4, text: 'A Hatchery of 4 or more: a meal mends twice as much.' },
+    large: { tiles: 4, text: 'Four eggs to a tile and another in twelve seconds, sooner in a larger room; one is a meal. A Hatchery of 4 or more: a meal mends twice as much.' },
   },
   {
     key: 'treasury',
@@ -56,6 +56,9 @@ export const roomCost = (key: RoomKey): number => {
   if (!room) throw new Error(`unknown room ${key}`);
   return room.cost;
 };
+
+/** The eggs in a Hatchery: how many a tile holds, how long one takes to come back, and how much sooner for each other tile in the room. */
+export const EGGS = { tile: 4, seconds: 12, sooner: 0.15 } as const;
 
 /** Whether a room of this many tiles together is a large one. */
 export const isLarge = (key: RoomKey, tiles: number): boolean => tiles >= (ROOMS.find((r) => r.key === key)?.large.tiles ?? Infinity);

@@ -90,7 +90,7 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
     name: 'Rooms',
     tools: [
       { tool: 'lair', label: 'Lair', icon: 'lair', cost: ROOM_COST[Tile.Lair], hint: 'Paint onto floor. Creatures sleep here. Right-click or click again to sell for half.' },
-      { tool: 'hatchery', label: 'Hatchery', icon: 'hatchery', cost: ROOM_COST[Tile.Hatchery], hint: 'Paint onto floor. Creatures eat here. Right-click or click again to sell for half.' },
+      { tool: 'hatchery', label: 'Hatchery', icon: 'hatchery', cost: ROOM_COST[Tile.Hatchery], hint: 'Paint onto floor. Creatures eat here, an egg at a time, and it can run out. Right-click or click again to sell for half.' },
       { tool: 'treasury', label: 'Treasury', icon: 'treasury', cost: ROOM_COST[Tile.Treasury], hint: 'Paint onto floor. Holds your gold; bigger rooms hold more per tile. Right-click or click again to sell for half.' },
       { tool: 'pool', label: 'Pool', icon: 'pool', cost: ROOM_COST[Tile.Pool], hint: 'Paint onto floor. The water-beasts rest here. Right-click or click again to sell for half.' },
       { tool: 'sparring', label: 'Sparring', icon: 'sparring', cost: ROOM_COST[Tile.Sparring], hint: `Paint onto floor. Idle creatures practise here, a gold piece a bout, until they are ${RANKS[SPARRING.upTo]?.name ?? ''}. Right-click or click again to sell for half.` },
