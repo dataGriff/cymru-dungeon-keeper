@@ -69,6 +69,17 @@ export type Pages = Record<BeastKind, PageState>;
 export const freshPages = (): Pages =>
   Object.fromEntries(BESTIARY_ORDER.map((k) => [k, 'unseen'])) as Pages;
 
+const PAGE_ORDER: readonly PageState[] = ['unseen', 'seen', 'studied'];
+/** The best of two sets of unlocks: loading an old hall never makes the manual forget. */
+export function mergePages(a: Pages, b: Pages): Pages {
+  const out = freshPages();
+  for (const k of BESTIARY_ORDER) {
+    const [x, y] = [a[k] ?? 'unseen', b[k] ?? 'unseen'];
+    out[k] = PAGE_ORDER.indexOf(x) >= PAGE_ORDER.indexOf(y) ? x : y;
+  }
+  return out;
+}
+
 /** Things that happened this tick that a renderer or mixer may want to react to. */
 export type SimEvent =
   | { kind: 'dig'; x: number; y: number; gold: boolean }
@@ -341,8 +352,8 @@ export type PaintResult = 'built' | 'sold' | 'poor' | 'blocked';
 
 /**
  * Paint a room onto Floor (paying its cost), or click the same room again to
- * sell it back for half. Other tiles are left alone. Selling a Treasury
- * tile the hall can no longer afford to lose spills the excess on the floor.
+ * sell it back for half. Other tiles, and floor with a trap planned or built
+ * on it, are left alone. Selling a Treasury tile the hall can no longer afford to lose spills the excess on the floor.
  */
 export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): PaintResult {
   if (!inBounds(s.grid, x, y)) return 'blocked';
@@ -361,7 +372,8 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
     s.purse = Math.min(s.purse, s.gold) + sellPrice(room);
     return 'sold';
   }
-  if (t !== Tile.Floor) return 'blocked';
+  // A trap keeps its tile: a room over it would hide it, not remove it.
+  if (t !== Tile.Floor || trapAt(s, x, y)) return 'blocked';
   if (!spend(s, ROOM_COST[room])) return 'poor';
   setTile(s.grid, x, y, room);
   touchMap(s, x, y);

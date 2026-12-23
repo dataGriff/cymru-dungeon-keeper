@@ -291,6 +291,16 @@ export const CAMPAIGN: readonly Level[] = [THE_CAIRN, THE_SEAM, THE_POOL, THE_FA
 
 export const levelById = (id: string): Level | undefined => CAMPAIGN.find((l) => l.id === id);
 
+/**
+ * Where a level stands in the campaign, or null for any other hall. Compared
+ * by identity, so an editor hall that happens to be called "Cairn" earns no
+ * campaign progress. Saves of campaign levels load the level itself.
+ */
+export function campaignIndexOf(level: Level): number | null {
+  const i = CAMPAIGN.indexOf(level);
+  return i < 0 ? null : i;
+}
+
 /** A siege on the Pool map, for free play. */
 export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.' };
 
