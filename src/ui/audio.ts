@@ -14,8 +14,28 @@ export interface Mixer {
   sfx: number;
 }
 
+const SOUND_KEY = 'annwn.sound.v1';
+const MIXER_DEFAULTS: Mixer = { master: 0.6, ambient: 0.8, sfx: 0.8 };
+
+/** The mixer and whether the sound was on, from last time. */
+function loadSound(): { mixer: Mixer; on: boolean } {
+  const mixer = { ...MIXER_DEFAULTS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SOUND_KEY) ?? '{}') as Partial<Mixer> & { on?: boolean };
+    for (const k of Object.keys(mixer) as (keyof Mixer)[]) {
+      const v = saved[k];
+      if (typeof v === 'number' && v >= 0 && v <= 1) mixer[k] = v;
+    }
+    return { mixer, on: saved.on === true };
+  } catch {
+    return { mixer, on: false };
+  }
+}
+
 export interface CaveAudio {
   readonly on: boolean;
+  /** The sound was on when the page was last open. Browsers want a click before it can start again. */
+  readonly wasOn: boolean;
   readonly mixer: Mixer;
   toggle(): Promise<boolean>;
   setMixer(m: Partial<Mixer>): void;
@@ -30,7 +50,15 @@ export function createCaveAudio(): CaveAudio {
   let sfxGain: GainNode | null = null;
   let dripTimer: number | null = null;
   let on = false;
-  const mixer: Mixer = { master: 0.6, ambient: 0.8, sfx: 0.8 };
+  const remembered = loadSound();
+  const mixer = remembered.mixer;
+  const remember = (): void => {
+    try {
+      localStorage.setItem(SOUND_KEY, JSON.stringify({ ...mixer, on: ctx ? on : remembered.on }));
+    } catch {
+      /* ignore */
+    }
+  };
   let lastStep = 0;
 
   const build = (): void => {
@@ -147,11 +175,13 @@ export function createCaveAudio(): CaveAudio {
     get on() {
       return on;
     },
+    wasOn: remembered.on,
     mixer,
     async toggle() {
       if (!ctx) build();
       if (!ctx || !master) return false;
       on = !on;
+      remember();
       if (on) {
         await ctx.resume();
         master.gain.setTargetAtTime(mixer.master, ctx.currentTime, 0.4);
@@ -165,6 +195,7 @@ export function createCaveAudio(): CaveAudio {
     },
     setMixer(m) {
       Object.assign(mixer, m);
+      remember();
       if (!ctx) return;
       if (master && on) master.gain.setTargetAtTime(mixer.master, ctx.currentTime, 0.05);
       if (ambientGain) ambientGain.gain.setTargetAtTime(mixer.ambient, ctx.currentTime, 0.05);
