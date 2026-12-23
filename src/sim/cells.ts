@@ -1,6 +1,7 @@
 /** The Cells: mortals taken alive, what is done with them, and who comes to let them out. */
 import { BESTIARY, type HeroKind, isNamed } from '../data/bestiary';
 import { CELLS, PLANS, type Plan, RANSOM, RECRUITS, STUBBORN } from '../data/cells';
+import { putDown } from './cauldron';
 import { type Entity, distBetween, isCreature, isHero, isThreat } from './entities';
 import { type GameState, addLog, depositGold, dropGold, emit, removeEntity, spillPurse, studyPage } from './game';
 import { isLarge } from '../data/rooms';
@@ -172,10 +173,14 @@ export function tickCells(s: GameState, dt: number): void {
   }
 }
 
-/** A Coblyn is carrying a mortal and is killed, or has nowhere to put him. */
+/** A Coblyn is carrying somebody and is killed, or has nowhere to put him. */
 export function dropCaptive(s: GameState, e: Entity): void {
   const who = e.captive;
   if (!who) return;
+  if (!isHero(who)) {
+    putDown(s, e);
+    return;
+  }
   e.captive = null;
   setLoose(s, who, at(e), `The ${nameOf(who)} has been dropped, and is up again.`);
 }

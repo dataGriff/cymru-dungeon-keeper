@@ -829,6 +829,64 @@
     ".rrr.",
     "..r.."
    ]
+  },
+  "icon.cauldron": {
+   "palette": {"r": "#c89a4a", "R": "#8a6428", "l": "#1f5a52", "L": "#9fe8d8", "b": "#4a4048", "h": "#6e6068", "d": "#2e2630", "a": "#4aa898", "A": "#9fe8d8"},
+   "rows": [
+    "............",
+    "............",
+    ".rrrrrrrrrr.",
+    "rlLlllllLlr.",
+    "Rrrrrrrrrrrr",
+    ".bbhbbbbbd..",
+    ".bhbbbbbdd..",
+    ".bhbbbbbdd..",
+    "..bbbbbdd...",
+    "..R.aAa.R...",
+    "..R.....R...",
+    "............"
+   ]
+  },
+  "tile.cauldron": {
+   "palette": {"r": "#c89a4a", "R": "#8a6428", "b": "#4a4048", "h": "#6e6068", "d": "#2e2630", "l": "#163c38", "p": "#f2ead0", "o": "#4a3418", "a": "#4aa898", "A": "#9fe8d8"},
+   "rows": [
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "............................",
+    "........rrrrrrrrrrrr........",
+    "..rr.rrrrrllllllllrrrrr.rr..",
+    "..R.rrllllllllllllllllrr.R..",
+    "..RrrllllllllllllllllllrrR..",
+    "..R.rrllllllllllllllllRR.R..",
+    "..R.brrrrrllllllllRRRRRd.R..",
+    "..R.bbbhrrrrrrRRRRRRdddd.R..",
+    "..RRbbbhhhbbbbbbbbbdddddRR..",
+    "....RRRRRRRRRRRRRRRRRRRR....",
+    "....rrprrprrprrprrprrprr....",
+    "....bbbhhhbbbbbbbbbddddd....",
+    ".....bbhhhbbbbbbbbbdddd.....",
+    ".....bbhhhbbbbbbbbbdddd.....",
+    "......bhhhbbbbbbbbbddd......",
+    ".......hhhbbbbbbbbbdd.......",
+    "......RohhbbbbbbbbbdRo......",
+    "......Ro.hbbbbbbbbb.Ro......",
+    "......Ro.A...A...A..Ro......",
+    "......Ro..aa.aa.aa..Ro......",
+    "......Ro............Ro......",
+    "............................",
+    "............................"
+   ]
+  },
+  "glyph.silent": {
+   "palette": {"w": "#9fe8d8"},
+   "rows": [
+    "w.w",
+    ".w.",
+    "w.w"
+   ]
   }
  }
 }

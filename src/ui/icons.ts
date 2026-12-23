@@ -17,6 +17,7 @@ export const ICON_NAMES = [
   'pool',
   'sparring',
   'cells',
+  'cauldron',
   'pause',
   'play',
   'restart',

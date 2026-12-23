@@ -43,7 +43,7 @@ export function eatAt(s: GameState, e: Entity, at: Vec): number {
     else s.nests.push({ x: p.x, y: p.y, eggs: EGGS.tile - take });
     got += take;
   }
-  if (got > 0 && larder(s).eggs === 0) addLog(s, `${fullName(e)} has had the last egg in the hall.`);
+  if (got > 0 && !e.silent && larder(s).eggs === 0) addLog(s, `${fullName(e)} has had the last egg in the hall.`);
   return got / want;
 }
 
@@ -62,7 +62,7 @@ const WARN_EVERY = 25;
 
 /** Something has come to eat and there is nothing. Say so while there is time to do something about it. */
 export function foundBare(s: GameState, e: Entity, seconds: number): void {
-  if (s.time < s.bareAt + WARN_EVERY) return;
+  if (e.silent || s.time < s.bareAt + WARN_EVERY) return;
   s.bareAt = s.time;
   const others = s.entities.filter((o) => o !== e && isCreature(o) && o.mood === 'hungry').length;
   addLog(s, `${fullName(e)}${others > 0 ? ` and ${others} more are` : ' is'} hungry, and the Hatchery is bare. ${Math.max(1, Math.ceil(seconds))}s before it leaves.`);

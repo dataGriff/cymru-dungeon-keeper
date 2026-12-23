@@ -20,6 +20,7 @@ import { DOORS, DOOR_ORDER } from '../src/data/doors.ts';
 import { ENGINES, ENGINE_ORDER, EXPOSED } from '../src/data/engines.ts';
 import { BEDS_TEXT, CROWD_TEXT, GUESTS, TERMS } from '../src/data/arrivals.ts';
 import { CELLS_TEXT, PLANS, PLAN_ORDER, RANSOM } from '../src/data/cells.ts';
+import { ROOM_PAGES, isPagedRoom } from '../src/data/room-pages.ts';
 import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
@@ -317,6 +318,7 @@ const CONTROLS = [
   ['Pool', 'P', 'Paint onto floor. For the water-beasts.'],
   ['Sparring', 'A', 'Paint onto floor. Idle creatures practise there.'],
   ['Cells', 'X', 'Paint onto floor. Beaten mortals are kept there.'],
+  ['Cauldron', 'V', 'Set down whole on two tiles by two. Right-click it to sell for half.'],
   ['Pit', 'I', 'Plan on floor; a Coblyn digs it. Click again to cancel before it is built.'],
   ['Boulder', 'B', 'Plan at the top of a straight corridor. Cancel the same way.'],
   ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
@@ -333,7 +335,7 @@ const CONTROLS = [
 
 /** The card gives the rooms, the engines and the clock a line each; it lists the first two beside this. */
 const keysOf = (tools) => CONTROLS.filter(([tool]) => tools.includes(tool)).map(([, key]) => key).join('');
-const ROOM_TOOLS = ['Lair', 'Hatchery', 'Treasury', 'Pool', 'Sparring', 'Cells'];
+const ROOM_TOOLS = ['Lair', 'Hatchery', 'Treasury', 'Pool', 'Sparring', 'Cells', 'Cauldron'];
 const ENGINE_TOOLS = ['Pit', 'Boulder', 'Snare', 'Bell', 'Hoard'];
 const CARD_CONTROLS = CONTROLS.flatMap((row) => {
   if (row[0] === ROOM_TOOLS[0]) return [['Rooms', keysOf(ROOM_TOOLS), `Paint onto floor: ${ROOM_TOOLS.join(', ')}.`]];
@@ -439,7 +441,7 @@ let contentsY;
       'Rooms are painted onto dug floor and sold back for half. A room is a region: tiles that touch. The creatures count the largest region, and the Treasury holds more per tile the larger the room.',
       { font: 'F2', size: 10 },
     ) - 10;
-  for (const room of ROOMS.filter((r) => r.key !== 'cells')) {
+  for (const room of ROOMS.filter((r) => !isPagedRoom(r.key))) {
     doc.text(M, y - 12, room.name, 'F3', 13, INK);
     doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, `${room.cost} gold a tile`, 'F5', 9.5, SOFT);
     y = doc.paragraph(M, y - 24, `${room.text} ${room.large.text}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
@@ -473,6 +475,24 @@ let contentsY;
     if (i % 2) y -= 15;
   });
   body(y - 10, 'A lord has a hall of his own and will not be persuaded to serve in yours. Nor will the bearer of a relic. The raiders with names cannot be held at all.', { size: 10 });
+}
+
+// ---- the cauldron
+{
+  const e = ROOM_PAGES.cauldron;
+  let y = page('The Cauldron');
+  sections.push({ title: 'The Cauldron', page: doc.pageNumber });
+  y = heading(y, e.name);
+  y = body(y, e.gloss, { font: 'F2', size: 10 }) - 8;
+  y = body(y, e.flavour, { size: 10.5 }) - 6;
+  doc.text(M, y - 9, e.figures.map(([a, b]) => `${a} ${b}`.toUpperCase()).join('  ·  '), 'F4', 7, SOFT);
+  y -= 18;
+  for (const n of e.notes) {
+    doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
+    y = doc.paragraph(M + 14, y - 10, n, { size: 10, width: A5.w - 2 * M - 14, leading: 12 }) + 3;
+  }
+  y = sub(y - 12, 'The story');
+  body(y, e.source, { font: 'F2', size: 10 });
 }
 
 // ---- bestiary pages
@@ -779,7 +799,7 @@ card.newPage();
   card.text(cols[0], y, 'TOOLS AND KEYS', 'F4', 7.5, SOFT);
   y -= 12;
   for (const [tool, key, text] of CARD_CONTROLS) {
-    card.text(cols[0], y, key, 'F5', 8, INK);
+    card.text(cols[0], y, key, 'F5', key.length > 6 ? 6.8 : 8, INK);
     card.text(cols[0] + 34, y, tool, 'F3', 8, INK);
     const short = `${text.split('.')[0]}.`;
     y = card.paragraph(cols[0] + 34, y - 9, short, { size: 6.8, width: colW - 44, leading: 8 }) - 1;

@@ -55,6 +55,7 @@ import {
 } from './grid';
 import { type Rng, mulberry32 } from './rng';
 import { chooseArrival, tickBeds, wageOf } from './arrivals';
+import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
 import { type Nest, tickHatchery } from './hatchery';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
@@ -177,6 +178,9 @@ export interface GameState {
   /** Hatchery tiles that are not full. */
   nests: Nest[];
   prisoners: Prisoner[];
+  /** The hall's own dead, while there is a Cauldron to take them to, and those already in it. */
+  fallen: Fallen[];
+  brews: Brew[];
   /** Mortals taken alive. */
   taken: number;
   /** Waves up to this one have been told of by somebody who should know. */
@@ -264,6 +268,8 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     tegCooldown: 0,
     nests: [],
     prisoners: [],
+    fallen: [],
+    brews: [],
     taken: 0,
     known: 0,
     bareAt: -1e6,
@@ -429,8 +435,10 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
   if (!inBounds(s.grid, x, y)) return 'blocked';
   const t = tileAt(s.grid, x, y);
   if (t === room) {
-    setTile(s.grid, x, y, Tile.Floor);
-    touchMap(s, x, y);
+    for (const p of room === Tile.Cauldron ? cauldronTiles(s) : [{ x, y }]) {
+      setTile(s.grid, p.x, p.y, Tile.Floor);
+      touchMap(s, p.x, p.y);
+    }
     const over = Math.max(0, vaultGold(s) - treasuryCapacity(s.grid));
     if (over > 0) {
       s.gold -= over;
@@ -443,9 +451,13 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
   // A trap or a door keeps its tile: a room over it would hide it, not remove it.
   if (t !== Tile.Floor || trapAt(s, x, y) || doorAt(s, x, y)) return 'blocked';
   if (!roomsOf(s.level).some((r) => ROOM_TILE[r.key] === room)) return 'blocked';
+  const plot = room === Tile.Cauldron ? cauldronPlot({ x, y }) : [{ x, y }];
+  if (room === Tile.Cauldron && cauldronBlock(s, { x, y })) return 'blocked';
   if (!spend(s, ROOM_COST[room])) return 'poor';
-  setTile(s.grid, x, y, room);
-  touchMap(s, x, y);
+  for (const p of plot) {
+    setTile(s.grid, p.x, p.y, room);
+    touchMap(s, p.x, p.y);
+  }
   return 'built';
 }
 
@@ -562,7 +574,8 @@ export function slay(s: GameState, target: Entity): void {
   }
   removeEntity(s, target);
   const at = { x: Math.round(target.x), y: Math.round(target.y) };
-  s.corpses.push({ kind: target.kind, x: at.x, y: at.y, facing: target.facing, t: s.time });
+  const kept = layOut(s, target);
+  if (!kept) s.corpses.push({ kind: target.kind, x: at.x, y: at.y, facing: target.facing, t: s.time });
   if (s.corpses.length > 24) s.corpses.shift();
   emit(s, { kind: 'death', x: at.x, y: at.y, hero: isHero(target) });
   if (isHero(target)) {
@@ -577,7 +590,7 @@ export function slay(s: GameState, target: Entity): void {
   } else {
     dropGold(s, at, target.carrying);
     dropCaptive(s, target);
-    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.`);
+    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.${kept ? ' There is the Cauldron, if a Coblyn is quick.' : ''}`);
   }
 }
 
@@ -879,6 +892,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickArrivals(s, dt);
   tickHatchery(s, dt);
   tickCells(s, dt);
+  tickCauldron(s, dt);
   tickBeds(s, dt);
   tickWages(s, dt);
   tickWaves(s, dt);

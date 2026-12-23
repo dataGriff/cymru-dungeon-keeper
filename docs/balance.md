@@ -298,6 +298,22 @@ version halved the wins (38 of 60 to 19). Four things were wrong with it:
   engines again.
 - Two knights came for a lord. One does now.
 
+## The Cauldron (M11)
+
+More rooms on the Hunt Returns, 48 fresh seeds, with and without a Cauldron:
+
+| Plan | Won |
+| --- | --- |
+| More rooms | 38 |
+| The same, then a Cauldron (120 gold) | 34 |
+| The same with a Cauldron from the start, for nothing | 36 |
+
+Those are too close to tell apart. It does not pay for itself in the hands of
+the scripted steward, who gains nothing from keeping a veteran's rank. It cost
+that steward more games when it was dearer and slower (240 gold, 40 seconds
+and 40 awen each), when bodies waiting their turn kept their beds, and when
+Coblynau went into a fight to fetch them. What it should cost is for #73.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

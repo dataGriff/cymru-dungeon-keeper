@@ -10,6 +10,7 @@ import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
 import { digPlan } from './bot';
+import { cauldronBlock, cauldronPlot } from './cauldron';
 import { decide } from './cells';
 import { ROOM_COST } from './economy';
 import { gapAt, planDoor } from './doors';
@@ -87,6 +88,7 @@ function nearHeart(s: GameState, steps: number): Vec[] {
 
 /** The next tile for a room: beside the ones it has, or the free floor with most free floor round it. */
 function siteFor(s: GameState, room: RoomTile, keepClear: ReadonlySet<string>): Vec | null {
+  if (room === Tile.Cauldron) return nearHeart(s, 8).find((p) => cauldronBlock(s, p) === null && !cauldronPlot(p).some((q) => keepClear.has(key(q)))) ?? null;
   const free = nearHeart(s, 6).filter((p) => tileAt(s.grid, p.x, p.y) === Tile.Floor && !trapAt(s, p.x, p.y) && !keepClear.has(key(p)));
   const touching = (p: Vec, t: Tile): number => neighbors4(s.grid, p.x, p.y).filter((n) => tileAt(s.grid, n.x, n.y) === t).length;
   const own = free.filter((p) => touching(p, room) > 0);

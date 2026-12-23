@@ -4,14 +4,14 @@ import { BESTIARY, type BeastKind } from '../data/bestiary';
 import { CELLS } from '../data/cells';
 import { ROOMS, type RoomKey } from '../data/rooms';
 import { ROOM_TILE } from './economy';
-import { type Entity, fullName, isCreature } from './entities';
+import { type Entity, fullName, isCreature, isWorker } from './entities';
 import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
 import { type Grid, Tile, tilesOf } from './grid';
 
 const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
 
-/** Creatures of the hall's own, in the hand or over a ploughman's shoulder included. */
-const kept = (s: GameState): Entity[] => [...s.entities, ...s.hand, ...s.entities.flatMap((e) => (e.captive ? [e.captive] : []))].filter(isCreature);
+/** Creatures of the hall's own, in the hand, over a ploughman's shoulder or on the fire included. The dead waiting their turn have no bed. */
+const kept = (s: GameState): Entity[] => [...s.entities, ...s.hand, ...s.entities.flatMap((e) => (e.captive && !isWorker(e) ? [e.captive] : [])), ...s.brews.filter((b) => b.lit).map((b) => b.who)].filter(isCreature);
 
 export interface Beds {
   used: number;
@@ -104,7 +104,8 @@ export function portalSays(s: GameState): string {
 }
 
 /** What a wage has come to in a hall of this size. */
-export function wageOf(s: GameState, e: Pick<Entity, 'kind' | 'turned'>): number {
+export function wageOf(s: GameState, e: Pick<Entity, 'kind' | 'turned' | 'silent'>): number {
+  if (e.silent) return 0; // it has not asked
   return Math.round((e.turned ? CELLS.wage : BESTIARY[e.kind].stats.wage) * (1 + CROWD.each * Math.max(0, kept(s).length - CROWD.over)));
 }
 export const wageBill = (s: GameState): number => s.entities.filter(isCreature).reduce((sum, e) => sum + wageOf(s, e), 0);

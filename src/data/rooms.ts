@@ -2,12 +2,14 @@
  * The rooms a steward can paint, in toolbar order, with what they cost and
  * what the manual says about them. The sim's ROOM_COST is derived from this.
  */
-export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells';
+export type RoomKey = 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells' | 'cauldron';
 
 export interface RoomEntry {
   key: RoomKey;
   name: string;
   cost: number;
+  /** Bought and sold all at once, for one price, and not by the tile. */
+  whole?: true;
   text: string;
   /** From this many tiles together it is a large one, and does more. */
   large: { tiles: number; text: string };
@@ -55,6 +57,14 @@ export const ROOMS: readonly RoomEntry[] = [
     cost: 20,
     text: 'Straw, a bucket and a good lock. With one free, the Coblynau bring in beaten mortals alive, one to a tile, to be ransomed, questioned or talked round.',
     large: { tiles: 4, text: 'Cells of 4 or more: every one of those takes a third less time.' },
+  },
+  {
+    key: 'cauldron',
+    name: 'Cauldron',
+    cost: 120,
+    whole: true,
+    text: 'The Pair Dadeni. The hall\'s dead are carried to it, and for awen it gives them back, whole and without a voice.',
+    large: { tiles: Infinity, text: 'It is all of a piece, two tiles by two, and there is one to a hall.' },
   },
 ];
 

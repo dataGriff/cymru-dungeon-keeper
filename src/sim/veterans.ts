@@ -17,7 +17,7 @@ const vigourOf = (e: Entity): number => Math.round(BESTIARY[e.kind].stats.hp * (
 
 /** A creature learns something. A new rank adds vigour and heals by as much as it adds. */
 export function gainXp(s: GameState, e: Entity, xp: number): void {
-  if (!isCreature(e) || xp <= 0) return;
+  if (!isCreature(e) || e.silent || xp <= 0) return;
   const before = rankOf(e);
   e.xp += xp;
   const after = rankOf(e);
@@ -40,7 +40,7 @@ export function learnFromWave(s: GameState): void {
 /** Who has something to show for it, the most experienced first. */
 export function veteransOf(s: GameState): Veteran[] {
   return [...s.entities, ...s.hand]
-    .filter((e) => isCreature(e) && !e.turned && rankOf(e) >= 1)
+    .filter((e) => isCreature(e) && !e.turned && !e.silent && rankOf(e) >= 1)
     .sort((a, b) => b.xp - a.xp || a.id - b.id)
     .map(({ kind, name, xp }) => ({ kind, name, xp }));
 }

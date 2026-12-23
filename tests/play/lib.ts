@@ -59,14 +59,14 @@ type Ent = SaveData['state']['entities'][number];
  * the moment before the pause changes nothing. The board is under the pause
  * card, so it is put aside.
  */
-export async function stage(page: Page, who: [Ent['kind'], number, number, Partial<Ent>?][], edit: (s: SaveData['state']) => void = () => undefined): Promise<void> {
+export async function stage(page: Page, who: [Ent['kind'], number, number, Partial<Ent>?][], edit: (s: SaveData['state'], d: SaveData) => void = () => undefined): Promise<void> {
   await open(page);
   const d = await hall(page);
   const like = d.state.entities[0] as Ent;
   d.state.entities = who.map(([kind, x, y, more], i) => ({ ...like, id: 900 + i, kind, x, y, px: x, py: y, name: '', hp: 30, maxHp: 34, task: 'idle', path: [], target: null, targetId: null, dazed: 1e6, ...more }));
   d.state.nextId = 950;
   d.state.nextWaveAt = 1e6;
-  edit(d.state);
+  edit(d.state, d);
   await page.evaluate(([k, v]) => {
     localStorage.setItem(k as string, v as string);
     localStorage.setItem('annwn.installed.v1', '1'); // three seconds of a progress bar, on a first visit
