@@ -1,8 +1,9 @@
-import { BESTIARY } from '../data/bestiary';
+import { BESTIARY, HAFGAN } from '../data/bestiary';
+import { hidden } from '../sim/ai';
 import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
 import { type Entity, isCreature, rankOf } from '../sim/entities';
-import { CORPSE_SECONDS, type GameState, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
+import { CORPSE_SECONDS, type GameState, PRINT_SECONDS, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
 import { defiesHorn } from '../sim/horn';
 import { GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
 import { type Light, type LightingOptions, collectLights, createLightMap, drawLighting, lightAt } from './lighting';
@@ -68,7 +69,8 @@ function place(e: Entity, alpha: number): Placed {
   return { e, cx: (ix + 0.5) * TILE, baseY: (iy + 1) * TILE - 2 };
 }
 
-function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' {
+function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' | 'dead' {
+  if (e.task === 'felled') return 'dead';
   if (e.task === 'sleep' || e.task === 'lulled') return 'sleep';
   if (e.task === 'eat') return 'eat';
   if (e.task === 'spar') return e.timer % 1 > 0.6 ? 'attack' : 'idle';
@@ -84,7 +86,7 @@ function drawGround(ctx: CanvasRenderingContext2D, p: Placed): void {
 }
 
 /** Over the lighting: the figure, dimmed by the dark it stands in, then its readouts. */
-function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean, deaf: boolean): void {
+function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean, deaf: boolean, glamour: boolean): void {
   const { e, cx, baseY } = p;
   const action = actionOf(e);
   const tints: BeastTint[] = [];
@@ -94,7 +96,11 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
     if (look.figureWash > 0) tints.push({ color: B.huntWash, alpha: look.figureWash });
   }
   if (e.flash > 0) tints.push({ color: B.hitFlash, alpha: Math.min(1, e.flash * 4) * 0.75 });
-  drawBeast(ctx, e.kind, cx, baseY, SPRITE_PX, { t: t + e.id, facing: e.facing, moving: e.path.length > 0, action, tints });
+  // While Gwydion is hidden, he and his images are all beasts with a gold shine on them.
+  const masked = glamour && e.kind === 'gwydion';
+  if (masked) tints.push({ color: B.gold, alpha: 0.35 });
+  if (e.captive) drawBeast(ctx, e.captive.kind, cx - e.facing * 6 * PX, baseY - 3 * PX, SPRITE_PX, { t: 0, facing: e.facing, action: 'idle', tints: tints.slice(0, 1) });
+  drawBeast(ctx, masked ? (e.id % 2 ? 'ceffyl' : 'cwn') : e.kind, cx, baseY, SPRITE_PX, { t: t + e.id, facing: e.facing, moving: e.path.length > 0, action, tints });
 
   const top = baseY - 16 * PX;
   if (e.held > 0) {
@@ -123,7 +129,15 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
   }
   if (e.dazed > 0) drawPixels(ctx, 'glyph.dazed', cx - 2 * PX, top - PX, PX, { color: B.gold });
   if (deaf) drawPixels(ctx, 'glyph.deaf', cx + 4 * PX, top, PX, { color: B.bone });
-  if (e.hp < e.maxHp) {
+  if (e.task === 'felled') {
+    // How long he has been let alone, out of how long he must be.
+    ctx.fillStyle = B.ink;
+    ctx.fillRect(Math.round(cx) - 9, top + 6 * PX - 1, 18, 5);
+    ctx.fillStyle = B.mark;
+    ctx.fillRect(Math.round(cx) - 8, top + 6 * PX, Math.round(16 * (1 - e.timer / HAFGAN.down)), 3);
+    return;
+  }
+  if (e.hp < e.maxHp && !masked) {
     const frac = Math.max(0, e.hp / e.maxHp);
     const hero = BESTIARY[e.kind].stats.allegiance === 'mortal';
     const w = 16;
@@ -278,8 +292,15 @@ export function drawBoard(
 
   const t3 = performance.now();
   for (const i of animated) drawEmissiveTile(ctx, g, i % g.w, Math.floor(i / g.w), t, reduced, s.heartHp);
+  // Over the lighting: a footprint nobody can see is no clue.
+  for (const p of s.prints) {
+    ctx.globalAlpha = Math.max(0, 1 - (s.time - p.t) / PRINT_SECONDS);
+    drawPixels(ctx, 'glyph.prints', p.x * TILE + 3 * PX, p.y * TILE + 5 * PX, PX, { color: B.bone });
+    ctx.globalAlpha = 1;
+  }
+  const glamour = hidden(s);
   for (const p of placed) {
-    drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e));
+    drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e), glamour);
     drawPips(ctx, p);
   }
   if (warded(s)) {

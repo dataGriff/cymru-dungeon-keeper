@@ -219,6 +219,25 @@ who planned the same path twice cut its last step off twice, so he could stop
 just short of the Heart and stay there. With both mended, engines make no
 difference on the Fair Court, and the level is too easy for its place.
 
+## Raiders with names (M10)
+
+Amaethon comes in the Pool's last wave, Gwydion in the Fair Court's and Hafgan
+in the Hunt's, each in place of somebody else. 120 fresh seeds each (60 of
+another set for the Pool):
+
+| Level | Mixed | Rooms only |
+| --- | --- | --- |
+| The Pool | 60 of 60 | |
+| The Fair Court | 117 (98%) | 107 (89%) |
+| The Hunt Returns | 72 (60%) | 47 (39%) |
+
+The scripted steward has not read their pages. It never calls anyone off
+Hafgan, never looks for footprints, and does not keep its dogs together, so
+this is what they cost a steward who learns nothing. How much reading the page
+is worth has not been measured. Gwydion struck the Heart for 6 at first, and
+then the Fair Court (36 of 60) was harder than the Hunt after it; he strikes
+for 4.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

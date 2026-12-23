@@ -2,7 +2,7 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
-import { BESTIARY, HARPER, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes } from '../data/bestiary';
+import { AMAETHON, BESTIARY, GWYDION, HARPER, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
 import { BELL, ENGINES } from '../data/engines';
 import { HASTE, HORN } from '../data/steward';
 import { SPARRING, TRAIT } from '../data/veterans';
@@ -24,6 +24,7 @@ import {
   isCreature,
   isFair,
   isHero,
+  isReal,
   nearest,
   rankOf,
   speedOf,
@@ -41,6 +42,7 @@ import {
   heroFlees,
   offendEmissary,
   removeEntity,
+  slay,
   spend,
   standingDoor,
   strikeHeart,
@@ -107,7 +109,7 @@ export function walk(s: GameState, e: Entity, dt: number): boolean {
   const next = e.path[0];
   if (!next) return true;
   if (e.held > 0) return false;
-  if (e.held === 0 && isHero(e)) {
+  if (e.held === 0 && isHero(e) && isReal(e)) {
     // A door in the way comes down before he goes through it.
     const door = standingDoor(s, next.x, next.y);
     if (door && !sameTile(tileOf(e), door)) {
@@ -129,6 +131,12 @@ export function walk(s: GameState, e: Entity, dt: number): boolean {
     e.x = next.x;
     e.y = next.y;
     e.path.shift();
+    if (!isReal(e)) {
+      // No weight, no sound and no hole. It sweeps away the prints it crosses, so a trail is always just behind the one who made it.
+      s.prints = s.prints.filter((p) => p.x !== next.x || p.y !== next.y);
+      return e.path.length === 0;
+    }
+    if (e.kind === 'gwydion' && hidden(s)) s.prints.push({ x: next.x, y: next.y, t: s.time });
     if (onRock) tunnelTile(s, next.x, next.y);
     else if (isHero(e)) {
       let open = 0;
@@ -247,8 +255,12 @@ export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: 
     if (e.cooldown <= 0) {
       e.cooldown = SWING_SECONDS;
       const before = foe.hp;
+      const real = isReal(foe);
+      const down = foe.task === 'felled';
       damage(s, foe, attackOf(e));
-      if (isHero(foe)) learnFromBlow(s, e, before - Math.max(0, foe.hp));
+      // Whoever strikes the blow that fells Hafgan, or the one that raises him, has learned not to strike the next.
+      if (foe.kind === 'hafgan' && (foe.task === 'felled') !== down) e.wise = true;
+      if (isHero(foe) && real) learnFromBlow(s, e, before - Math.max(0, foe.hp));
     }
     return true;
   }
@@ -617,7 +629,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e,
     s.entities,
     range,
-    (o) => isHero(o) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold) && (e.noFoe <= 0 || distBetween(e, o) <= REACH),
+    (o) => isHero(o) && !(o.task === 'felled' && e.wise) && !(e.kind === 'pwca' && o.kind === 'knight' && e.hp <= 10) && (!horn || distBetween(o, horn) <= HORN.hold) && (e.noFoe <= 0 || distBetween(e, o) <= REACH),
   );
   const hpBefore = foe?.hp ?? 0;
   if (foe && engage(s, e, foe, dt, 'floor')) {
@@ -732,6 +744,7 @@ function traps(s: GameState, e: Entity): void {
 
 /** Nerve: allies falling, the Afanc, and dark corridors wear it down; a priest keeps it up. */
 function morale(s: GameState, e: Entity, dt: number): void {
+  if (isNamed(e.kind)) return; // people do not tell stories about the other sort
   const here = tileOf(e);
   if (isCorridor(s.grid, here.x, here.y)) e.morale -= CORRIDOR_DREAD * dt;
   const afanc = e.metAfanc ? null : nearest(e, s.entities, 4, (o) => o.kind === 'afanc');
@@ -878,10 +891,82 @@ function harp(s: GameState, e: Entity, dt: number): void {
 /** Score a creature as a rival for the Cantref Lord: the biggest, hardest thing in sight. */
 const rivalScore = (o: Entity): number => o.maxHp * attackOf(o) + o.hp;
 
+/** Is Gwydion among his images at present? */
+export const hidden = (s: GameState): boolean => s.entities.some((e) => !isReal(e));
+
+/**
+ * Gwydion makes three more of himself, and all four set off one behind
+ * another in no particular order. True while this one is waiting its turn.
+ */
+function glamour(s: GameState, e: Entity, dt: number): boolean {
+  if (isReal(e)) {
+    e.stay -= dt;
+    if (e.stay <= 0 && !hidden(s)) {
+      e.stay = GWYDION.again;
+      const mine = randInt(s.rng, 0, GWYDION.images);
+      for (let slot = 0; slot <= GWYDION.images; slot++) {
+        const who = slot === mine ? e : { ...structuredClone(e), id: s.nextId++, image: GWYDION.blows };
+        Object.assign(who, { timer: slot * GWYDION.apart, path: [], pathGoal: null, task: 'idle' } satisfies Partial<Entity>);
+        if (who !== e) s.entities.push(who);
+      }
+      emit(s, { kind: 'glamour', x: e.x, y: e.y });
+      addLog(s, 'Gwydion says something in the back of his throat, and there are four beasts on the road where there was one man.');
+    }
+  }
+  e.timer -= dt;
+  return e.timer > 0;
+}
+
+/** Nobody else of the hall's within two tiles: Amaethon will not reach into a crowd. */
+const alone = (s: GameState, o: Entity): boolean => !s.entities.some((x) => x !== o && isCreature(x) && distBetween(x, o) <= AMAETHON.company);
+const isDog = (e: Entity): boolean => e.kind === 'cwn' || e.kind === 'gwyllgi';
+
+/** Amaethon walks up to a creature, dogs first, puts it under his arm if it is alone, and goes. */
+function reive(s: GameState, e: Entity, dt: number): void {
+  if (e.captive) {
+    leave(s, e, 'escape', `Amaethon has ${fullName(e.captive)} under his arm and is making for the Gate.`, dt);
+    return;
+  }
+  const by = (o: Entity): number => distBetween(e, o) + (isDog(o) ? 0 : 1000) + (alone(s, o) ? 0 : 100);
+  const quarry = s.entities.filter(isCreature).sort((a, b) => by(a) - by(b))[0];
+  if (!quarry) {
+    e.stay += dt;
+    if (e.stay > AMAETHON.wait) leave(s, e, 'escape', 'Amaethon finds nothing worth the carrying, and goes back to his field.', dt);
+    return;
+  }
+  e.stay = 0;
+  if (distBetween(e, quarry) > REACH) {
+    if (e.task !== 'toQuarry' || e.targetId !== quarry.id || e.path.length === 0 || e.repath <= 0) {
+      Object.assign(e, { task: 'toQuarry', targetId: quarry.id, repath: 0.4 } satisfies Partial<Entity>);
+      setPath(s, e, tileOf(quarry), 'hero');
+    }
+    walk(s, e, dt);
+    return;
+  }
+  if (e.task !== 'snatch' || e.targetId !== quarry.id) Object.assign(e, { task: 'snatch', targetId: quarry.id, path: [], pathGoal: null, timer: AMAETHON.seconds } satisfies Partial<Entity>);
+  if (quarry.x !== e.x) e.facing = quarry.x < e.x ? -1 : 1;
+  if (!alone(s, quarry)) {
+    e.timer = AMAETHON.seconds;
+    return;
+  }
+  e.timer -= dt;
+  if (e.timer > 0) return;
+  removeEntity(s, quarry);
+  e.captive = quarry;
+  emit(s, { kind: 'snatch', x: quarry.x, y: quarry.y });
+}
+
 export function updateHero(s: GameState, e: Entity, dt: number): void {
-  loot(s, e);
-  traps(s, e);
-  if (!s.entities.includes(e)) return;
+  if (e.task === 'felled') {
+    e.timer -= dt;
+    if (e.timer <= 0) slay(s, e);
+    return;
+  }
+  if (isReal(e)) {
+    loot(s, e);
+    traps(s, e);
+    if (!s.entities.includes(e)) return;
+  }
   morale(s, e, dt);
   if (e.morale <= 0) {
     // He leaves with whatever is in hand.
@@ -897,11 +982,16 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       return;
     }
   }
+  if (e.kind === 'amaethon') {
+    reive(s, e, dt);
+    return;
+  }
+  if (e.kind === 'gwydion' && glamour(s, e, dt)) return;
   if (e.kind === 'harper') {
     harp(s, e, dt);
     return;
   }
-  if (attackOf(e) > 0 && e.kind !== 'robber') {
+  if (attackOf(e) > 0 && e.kind !== 'robber' && e.kind !== 'gwydion') {
     // The lord picks a rival; everyone else hits whatever is near.
     let foe: Entity | null = null;
     if (e.kind === 'lord') {
@@ -955,6 +1045,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
     }
     if (e.cooldown <= 0 && attackOf(e) > 0) {
       e.cooldown = HEART_STRIKE_SECONDS;
+      if (!isReal(e)) return;
       strikeHeart(s, e);
     }
     return;

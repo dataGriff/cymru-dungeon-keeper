@@ -1,11 +1,14 @@
 import {
   BESTIARY,
   BESTIARY_ORDER,
+  GWYDION,
+  HAFGAN,
   HERO_DROP,
   type HeroKind,
   TRADES,
   type BeastKind,
   type TradeKind,
+  isNamed,
   WARD_SECONDS,
 } from '../data/bestiary';
 import type { DoorKind } from '../data/doors';
@@ -92,7 +95,7 @@ export type SimEvent =
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
-  | { kind: 'lift' | 'drop' | 'horn' | 'rank' | 'rob' | 'smash' | 'song'; x: number; y: number }
+  | { kind: 'lift' | 'drop' | 'horn' | 'rank' | 'rob' | 'smash' | 'song' | 'fell' | 'whole' | 'snatch' | 'glamour'; x: number; y: number }
   | { kind: 'door'; what: 'key' | 'knock' | 'break'; door: DoorKind; x: number; y: number }
   | { kind: 'spring'; engine: EngineKind; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
@@ -170,6 +173,8 @@ export interface GameState {
   squabbleLogAt: number;
   /** Where rock was recently dug or tunnelled, for the renderer's rubble. */
   rubble: { x: number; y: number; t: number }[];
+  /** Footprints: Gwydion's, while he is hidden among his images. */
+  prints: { x: number; y: number; t: number }[];
   /** The recently fallen, for the renderer's dead frames. */
   corpses: { kind: BeastKind; x: number; y: number; facing: -1 | 1; t: number }[];
   /** Events since the consumer last drained them (see takeEvents). */
@@ -243,6 +248,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     tegCooldown: 0,
     squabbleLogAt: -Infinity,
     rubble: [],
+    prints: [],
     corpses: [],
     events: [],
   };
@@ -295,9 +301,9 @@ export function heroCount(s: GameState): number {
   return s.entities.filter(isHero).length;
 }
 
-/** How many of a kind the hall has, counting any in the steward's hand: the Portal does not replace those. */
+/** How many of a kind the hall has, counting any in the steward's hand or under Amaethon's arm: the Portal does not replace those. */
 export function countKind(s: GameState, kind: BeastKind): number {
-  return s.entities.filter((e) => e.kind === kind).length + s.hand.filter((e) => e.kind === kind).length;
+  return s.entities.filter((e) => e.kind === kind || e.captive?.kind === kind).length + s.hand.filter((e) => e.kind === kind).length;
 }
 
 export const MAX_EVENTS = 64;
@@ -316,6 +322,7 @@ export function takeEvents(s: GameState): SimEvent[] {
 
 export const RUBBLE_SECONDS = 4;
 export const CORPSE_SECONDS = 6;
+export const PRINT_SECONDS = 4;
 
 /** Record a tile change so cached paths near it can be re-planned. */
 export function touchMap(s: GameState, x: number, y: number): void {
@@ -465,6 +472,10 @@ export const hasRoom = (t: Tile): t is RoomTile => isRoom(t);
 // ---------- damage and death ----------
 
 export function damage(s: GameState, target: Entity, amount: number): void {
+  if (target.image > 0) {
+    strikeImage(s, target);
+    return;
+  }
   // The Gwyllgi holds the road: half damage while it stands in a corridor.
   if (target.kind === 'gwyllgi' && isCorridor(s.grid, Math.round(target.x), Math.round(target.y))) amount *= hasTrait(target) ? TRAIT.gwyllgi : 0.5;
   if (isHero(target) && (target.held > 0 || target.slow > 0)) amount *= EXPOSED;
@@ -477,7 +488,48 @@ export function damage(s: GameState, target: Entity, amount: number): void {
     offendEmissary(s, target, 'struck');
     return;
   }
-  if (target.hp > 0) return;
+  if (target.kind === 'gwydion' && dispel(s)) {
+    target.stay = GWYDION.again;
+    addLog(s, 'That one was there. The others go out like candles, and Gwydion is standing in the hall with his staff.');
+  }
+  if (target.kind === 'hafgan') {
+    if (target.task === 'felled') {
+      Object.assign(target, { hp: target.maxHp, task: 'idle', timer: 0 } satisfies Partial<Entity>);
+      emit(s, { kind: 'whole', x: target.x, y: target.y });
+      addLog(s, 'Somebody has struck him again. Hafgan gets up, and he is whole.');
+      return;
+    }
+    if (target.hp <= 0) {
+      Object.assign(target, { hp: 1, task: 'felled', timer: HAFGAN.down, path: [], pathGoal: null, targetId: null } satisfies Partial<Entity>);
+      emit(s, { kind: 'fell', x: target.x, y: target.y });
+      addLog(s, `Hafgan is down, and asks to be finished. Do not. Keep everyone off him for ${HAFGAN.down} seconds.`);
+      return;
+    }
+  }
+  if (target.hp <= 0) slay(s, target);
+}
+
+/** A blow lands on nothing. After a few of those the creature has seen through it. */
+function strikeImage(s: GameState, e: Entity): void {
+  e.image -= 1;
+  e.flash = 0.25;
+  emit(s, { kind: 'glamour', x: e.x, y: e.y });
+  if (e.image > 0) return;
+  removeEntity(s, e);
+}
+
+/** Gwydion's images go out. True if there were any. */
+export function dispel(s: GameState): boolean {
+  const images = s.entities.filter((e) => e.image > 0);
+  for (const e of images) {
+    emit(s, { kind: 'glamour', x: e.x, y: e.y });
+    removeEntity(s, e);
+  }
+  return images.length > 0;
+}
+
+/** Dead, and this time he stays so. */
+export function slay(s: GameState, target: Entity): void {
   removeEntity(s, target);
   const at = { x: Math.round(target.x), y: Math.round(target.y) };
   s.corpses.push({ kind: target.kind, x: at.x, y: at.y, facing: target.facing, t: s.time });
@@ -487,6 +539,7 @@ export function damage(s: GameState, target: Entity, amount: number): void {
     const kind = target.kind as HeroKind;
     studyPage(s, kind);
     s.slain += 1;
+    if (target.captive) letGo(s, target);
     const gold = HERO_DROP[kind] + target.carrying;
     dropGold(s, at, gold);
     addLog(s, DEATH_LOG[kind](gold));
@@ -504,6 +557,16 @@ export function damage(s: GameState, target: Entity, amount: number): void {
   }
 }
 
+/** Whoever Amaethon was carrying is put down where he fell, unhurt. */
+function letGo(s: GameState, e: Entity): void {
+  const back = e.captive as Entity;
+  e.captive = null;
+  const at = { x: Math.round(e.x), y: Math.round(e.y) };
+  Object.assign(back, { x: at.x, y: at.y, px: at.x, py: at.y, task: 'idle', path: [], pathGoal: null, target: null, targetId: null, dazed: 1 } satisfies Partial<Entity>);
+  s.entities.push(back);
+  addLog(s, `${fullName(back)} shakes itself and is back in the hall.`);
+}
+
 const DEATH_LOG: Record<HeroKind, (gold: number) => string> = {
   knight: (g) => `The knight's plume is in the dirt. ${g} gold spills from his purse.`,
   priest: (g) => `The hedge-priest has stopped talking. ${g} gold found in his sandal.`,
@@ -512,13 +575,22 @@ const DEATH_LOG: Record<HeroKind, (gold: number) => string> = {
   robber: (g) => `The tomb-robber is down, and the sack with him. ${g} gold rolls out of it.`,
   sapper: (g) => `The sapper is down. It is very quiet in the rock. ${g} gold and a good pick.`,
   harper: (g) => `The harp hits the floor in the wrong key, and the hall wakes up. ${g} gold.`,
+  hafgan: (g) => `Nobody touches him, and Hafgan dies of the one blow, as he was always going to. ${g} gold. Annwn has one king.`,
+  amaethon: (g) => `Amaethon is down, a long way from his plough. ${g} gold.`,
+  gwydion: (g) => `Gwydion falls, and there is only the one of him. ${g} gold, some of which is toadstools.`,
   relic: (g) => `The reliquary bearer drops, and the box with him. The hush lifts. ${g} gold.`,
 };
 
 /** A mortal whose nerve is gone reaches the Gate and leaves with what he carries. */
 export function heroFlees(s: GameState, e: Entity): void {
   removeEntity(s, e);
+  if (e.image > 0) return;
+  if (e.kind === 'gwydion') dispel(s);
   s.fled += 1;
+  if (e.captive) {
+    addLog(s, `Amaethon is gone up the stair with ${fullName(e.captive)} under his arm. There has been a war about less.`);
+    return;
+  }
   addLog(s, `The ${BESTIARY[e.kind].name} has had enough and is gone up the stair${e.carrying > 0 ? ` with ${e.carrying} of your gold` : ''}.`);
 }
 
@@ -583,6 +655,9 @@ export const ARRIVAL_LOG: Record<BeastKind, string> = {
   robber: 'Soft shoes on the stair, and an empty sack. A Tomb-robber is in the hall.',
   sapper: 'Someone is knocking on the rock and listening. A Sapper is in the hall.',
   harper: 'Three notes on the stair, and the hounds lie down. A Harper is in the hall.',
+  hafgan: 'A king of Annwn, and not yours. Hafgan is in the hall.',
+  amaethon: 'A farmer, looking over the stock. Amaethon fab Dôn is in the hall.',
+  gwydion: 'Hooves on the stair, and paws, and only one pair of feet. Gwydion is in the hall.',
   relic: 'A silence walks in. The reliquary bearer is in the hall.',
 };
 
@@ -665,6 +740,15 @@ function tickWages(s: GameState, dt: number): void {
 /** The next wave's composition, for the HUD preview; empty after the last. */
 export const nextWave = (s: GameState): HeroKind[] => s.schedule.waves[s.wave]?.heroes ?? [];
 
+/** A raider with a name is announced a wave ahead, and the whole of his page can be read from then. */
+function announce(s: GameState): void {
+  for (const kind of nextWave(s)) {
+    if (!isNamed(kind)) continue;
+    addLog(s, `Word on the stair: ${BESTIARY[kind].name} is coming with the next wave. Read his page.`);
+    if (s.pages[kind] !== 'studied') s.pages[kind] = 'studied';
+  }
+}
+
 function tickWaves(s: GameState, dt: number): void {
   const spec = s.schedule.waves[s.wave];
   if (spec && s.time >= spec.at) {
@@ -677,6 +761,7 @@ function tickWaves(s: GameState, dt: number): void {
     emit(s, { kind: 'wave', n: s.wave });
     const where = s.gates.length > 1 ? ` at the ${['west', 'east', 'third', 'fourth'][s.pendingGate] ?? ''} Gate`.replace('  ', ' ') : ' at the Gate';
     addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${where}.`);
+    announce(s);
   }
   if (s.pendingHeroes.length > 0 && !warded(s)) {
     s.spawnTimer -= dt;
@@ -760,6 +845,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   s.time += dt;
   s.tegCooldown = Math.max(0, s.tegCooldown - dt);
   while (s.rubble.length > 0 && s.time - (s.rubble[0] as { t: number }).t > RUBBLE_SECONDS) s.rubble.shift();
+  while (s.prints.length > 0 && s.time - (s.prints[0] as { t: number }).t > PRINT_SECONDS) s.prints.shift();
   while (s.corpses.length > 0 && s.time - (s.corpses[0] as { t: number }).t > CORPSE_SECONDS) s.corpses.shift();
   tickArrivals(s, dt);
   tickWages(s, dt);
