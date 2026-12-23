@@ -113,6 +113,7 @@ describe('a hall that grows', () => {
     build(s, Tile.Treasury, 6, 12, 0);
     build(s, Tile.Hatchery, 6, 12, 2);
     build(s, Tile.Pool, 3, 12, 4);
+    for (let x = 1; x < 12; x++) for (const y of [4, 5]) setTile(s.grid, x, y, Tile.Floor); // and a way to the water
     s.gold = 2000;
     s.tegCooldown = 1e6;
     return s;

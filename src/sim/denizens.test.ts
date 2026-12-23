@@ -1,4 +1,4 @@
-import { chooseArrival } from './arrivals';
+import { chooseArrival, portalSays } from './arrivals';
 import { describe, expect, it } from 'vitest';
 import { TRADES, WARD_SECONDS } from '../data/bestiary';
 import { ANGRY_AT, SQUABBLE_LOG_GAP } from './ai';
@@ -46,6 +46,10 @@ describe('new denizens arrive on their own terms', () => {
     strip(s, Tile.Pool, 2, 6, 3);
     expect(chooseArrival(s)).toBeNull();
     strip(s, Tile.Pool, 3, 6, 3);
+    // Water under the rock is not the hall's until somebody has dug to it.
+    expect(chooseArrival(s)).toBeNull();
+    expect(portalSays(s)).not.toContain('next');
+    for (let y = 3; y <= 6; y++) setTile(s.grid, 5, y, Tile.Floor);
     expect(chooseArrival(s)).toBe('ceffyl');
     spawn(s, 'ceffyl', PORTAL_POS);
     expect(chooseArrival(s)).toBeNull();

@@ -68,10 +68,10 @@ describe('calling the next wave', () => {
     run(s, 20);
     expect(callPay(s)).toBeLessThan(early);
     expect(callPay(s)).toBe(Math.floor((60 - s.time) * BREATH.call));
-    const gold = s.gold + s.drops.reduce((n, d) => n + d.gold, 0);
+    const gold = s.gold; // and there is no vault here
     const pay = callPay(s);
     expect(callWave(s)).toBeNull();
-    expect(s.gold + s.drops.reduce((n, d) => n + d.gold, 0)).toBe(gold + pay);
+    expect(s.gold).toBe(gold + pay);
     tick(s, DT);
     expect([s.wave, s.waveActive]).toEqual([1, true]);
     // The next keeps its distance from this one, so it is early too.

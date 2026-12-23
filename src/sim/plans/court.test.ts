@@ -1,11 +1,11 @@
 import { playLevel } from './level';
 
 playLevel('fair-court', {
-  opening: [0.1, 0.65],
-  neither: [0.35, 0.95],
-  rooms: [0.45, 1],
-  engines: [0.65, 1],
-  mixed: [0.35, 0.95],
-  person: [0.65, 1],
-  hasty: [0.7, 1],
+  opening: [0, 0.25],
+  neither: [0.4, 0.95],
+  rooms: [0.4, 0.9],
+  engines: [0.3, 0.9],
+  mixed: [0.75, 1],
+  person: [0.85, 1],
+  hasty: [0.85, 1],
 });

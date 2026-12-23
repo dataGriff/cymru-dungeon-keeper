@@ -40,16 +40,16 @@ export function waveComposition(n: number): HeroKind[] {
 export const waveTime = (n: number): number => FIRST_WAVE_AT + (n - 1) * WAVE_INTERVAL;
 
 /**
- * The Cairn: three waves. The classic composition, plus a pair of levies on
- * the later waves so the steward meets a crowd before the campaign asks
- * harder questions. The lord and the reliquary bearer wait for the Siege.
+ * The Cairn: three waves, each a little more than the last, and a crowd of
+ * levies in all of them so that the steward sees one run. The lord and the
+ * reliquary bearer wait for the later halls.
  */
 export const CAIRN: WaveSchedule = {
   name: 'The Cairn',
   waves: [
-    { at: waveTime(1), gate: 0, heroes: waveComposition(1) },
-    { at: waveTime(2), gate: 0, heroes: [...waveComposition(2), 'levy', 'levy'] },
-    { at: waveTime(3), gate: 0, heroes: [...waveComposition(3), 'levy', 'levy'] },
+    { at: waveTime(1), gate: 0, heroes: ['knight', 'levy', 'levy'] },
+    { at: waveTime(2), gate: 0, heroes: ['knight', 'priest', 'levy'] },
+    { at: waveTime(3), gate: 0, heroes: ['knight', 'knight', 'levy', 'levy', 'levy'] },
   ],
 };
 

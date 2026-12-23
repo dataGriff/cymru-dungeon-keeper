@@ -2,7 +2,7 @@
 
 ## Where the campaign stands
 
-`task balance` plays every level with six scripted plans and prints the tables
+`task balance` plays every level with seven scripted plans and prints the tables
 below. It takes about a minute for twelve games of each; `N=30 task balance`
 plays more. The build plays the same twelve and fails if a plan wins fewer or
 more than the range written down for it in `src/sim/plans/`. With twelve games
@@ -17,82 +17,122 @@ Treasury of 2; the vault first in a poor hall). After that:
 - **The Gwyllgi's rooms** are a Treasury of 3 and a Lair of 6.
 - **More rooms** goes on to a Lair of 9, a Treasury of 6 and a Hatchery of 3.
 - **Engines** are boulder, pit, hoard, boulder, pit, bell.
-- **The hand, Mend and trades** carries rested creatures to the fight, mends the
-  worst hurt, and buys the emissary's ward or healing.
+- **All of it** buys the engines and then the rooms, carries rested creatures to
+  the fight, mends the worst hurt, and buys the emissary's ward or healing.
 
 "Heart left", "creatures lost" and "gold unspent" are averages of every game,
-won or lost. "Quiet" is the share of the time with no mortal in the hall. 30
-games each, after M11, before the breath between waves (#74) and before the
-campaign is retuned (#73):
+won or lost. "Quiet" is the share of the time with no mortal in the hall.
 
-### The Cairn
+### What each level is meant to be
 
-| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
-| --- | --- | --- | --- | --- | --- |
-| The opening, then nothing | 0 of 30 (0%) | 0 | 4.7 | 98 | 38% |
-| The Gwyllgi's rooms, then nothing | 27 of 30 (90%) | 84 | 4.0 | 148 | 53% |
-| More rooms | 30 of 30 (100%) | 99 | 1.7 | 122 | 60% |
-| Engines, no more rooms | 28 of 30 (93%) | 92 | 0.6 | 80 | 67% |
-| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 100 | 0.3 | 83 | 68% |
-| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.6 | 25 | 71% |
+Doing nothing after the opening should win the Cairn most of the time, the Seam
+sometimes, and the rest hardly ever. A steward who uses everything should win
+nearly always, and need to more with each level from the Pool on. The build
+enforces these ranges, and one for each of the other plans:
 
-### The Seam
+| Level | The opening, then nothing | More rooms | The Gwyllgi's rooms and engines | All of it, with the hand, Mend and trades |
+| --- | --- | --- | --- | --- |
+| The Cairn | 50 to 95% | 90 to 100% | 90 to 100% | 95 to 100% |
+| The Seam | 5 to 50% | 85 to 100% | 85 to 100% | 95 to 100% |
+| The Pool | 0 to 15% | 65 to 100% | 60 to 100% | 90 to 100% |
+| The Fair Court | 0 to 25% | 40 to 90% | 75 to 100% | 85 to 100% |
+| The Hunt Returns | 0 to 10% | 30 to 90% | 25 to 85% | 60 to 100% |
 
-| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
-| --- | --- | --- | --- | --- | --- |
-| The opening, then nothing | 10 of 30 (33%) | 27 | 5.0 | 91 | 55% |
-| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 99 | 0.7 | 67 | 70% |
-| More rooms | 30 of 30 (100%) | 99 | 1.4 | 28 | 69% |
-| Engines, no more rooms | 29 of 30 (97%) | 96 | 0.7 | 26 | 75% |
-| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 99 | 1.4 | 22 | 71% |
-| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.2 | 8 | 77% |
+### What each level is
 
-### The Pool
+30 games each, after the retuning in #73:
+
+#### The Cairn
 
 | Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
 | --- | --- | --- | --- | --- | --- |
-| The opening, then nothing | 30 of 30 (100%) | 98 | 1.5 | 100 | 56% |
-| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 99 | 4.4 | 125 | 57% |
-| More rooms | 30 of 30 (100%) | 100 | 5.3 | 21 | 58% |
-| Engines, no more rooms | 30 of 30 (100%) | 100 | 0.4 | 71 | 61% |
-| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 100 | 5.2 | 41 | 61% |
-| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 4.2 | 44 | 63% |
+| The opening, then nothing | 21 of 30 (70%) | 57 | 4.6 | 98 | 49% |
+| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 100 | 0.7 | 149 | 64% |
+| More rooms | 30 of 30 (100%) | 100 | 0.8 | 64 | 66% |
+| Engines, no more rooms | 30 of 30 (100%) | 100 | 0.1 | 90 | 75% |
+| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 100 | 0.2 | 80 | 75% |
+| All of it, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.5 | 5 | 77% |
+| The same, calling each wave early | 30 of 30 (100%) | 100 | 0.0 | 42 | 70% |
 
-### The Fair Court
-
-| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
-| --- | --- | --- | --- | --- | --- |
-| The opening, then nothing | 10 of 30 (33%) | 11 | 0.4 | 91 | 41% |
-| The Gwyllgi's rooms, then nothing | 18 of 30 (60%) | 20 | 1.0 | 113 | 41% |
-| More rooms | 15 of 30 (50%) | 25 | 4.5 | 16 | 42% |
-| Engines, no more rooms | 26 of 30 (87%) | 48 | 0.8 | 66 | 46% |
-| The Gwyllgi's rooms and engines | 26 of 30 (87%) | 54 | 4.8 | 54 | 49% |
-| The same, with the hand, Mend and trades | 28 of 30 (93%) | 63 | 5.1 | 37 | 51% |
-
-### The Hunt Returns
+#### The Seam
 
 | Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
 | --- | --- | --- | --- | --- | --- |
-| The opening, then nothing | 0 of 30 (0%) | 0 | 8.5 | 91 | 35% |
-| The Gwyllgi's rooms, then nothing | 23 of 30 (77%) | 24 | 7.0 | 137 | 35% |
-| More rooms | 25 of 30 (83%) | 30 | 7.3 | 160 | 35% |
-| Engines, no more rooms | 5 of 30 (17%) | 7 | 6.7 | 71 | 37% |
-| The Gwyllgi's rooms and engines | 27 of 30 (90%) | 31 | 6.7 | 131 | 36% |
-| The same, with the hand, Mend and trades | 29 of 30 (97%) | 42 | 5.5 | 125 | 41% |
+| The opening, then nothing | 6 of 30 (20%) | 16 | 5.9 | 91 | 56% |
+| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 99 | 1.8 | 85 | 68% |
+| More rooms | 30 of 30 (100%) | 99 | 2.1 | 42 | 67% |
+| Engines, no more rooms | 30 of 30 (100%) | 97 | 0.6 | 30 | 75% |
+| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 99 | 1.5 | 28 | 70% |
+| All of it, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.2 | 18 | 76% |
+| The same, calling each wave early | 30 of 30 (100%) | 99 | 0.1 | 53 | 66% |
+
+#### The Pool
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 0 of 30 (0%) | 0 | 5.0 | 96 | 43% |
+| The Gwyllgi's rooms, then nothing | 7 of 30 (23%) | 20 | 9.3 | 144 | 46% |
+| More rooms | 27 of 30 (90%) | 88 | 5.9 | 171 | 49% |
+| Engines, no more rooms | 6 of 30 (20%) | 20 | 5.9 | 81 | 47% |
+| The Gwyllgi's rooms and engines | 26 of 30 (87%) | 82 | 2.9 | 82 | 54% |
+| All of it, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 1.7 | 50 | 59% |
+| The same, calling each wave early | 30 of 30 (100%) | 100 | 1.1 | 82 | 51% |
+
+#### The Fair Court
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 2 of 30 (7%) | 1 | 3.9 | 81 | 38% |
+| The Gwyllgi's rooms, then nothing | 21 of 30 (70%) | 27 | 1.2 | 118 | 41% |
+| More rooms | 20 of 30 (67%) | 31 | 5.0 | 41 | 40% |
+| Engines, no more rooms | 18 of 30 (60%) | 30 | 1.3 | 81 | 44% |
+| The Gwyllgi's rooms and engines | 29 of 30 (97%) | 56 | 4.3 | 50 | 49% |
+| All of it, with the hand, Mend and trades | 30 of 30 (100%) | 56 | 7.1 | 33 | 50% |
+| The same, calling each wave early | 30 of 30 (100%) | 64 | 4.3 | 45 | 44% |
+
+#### The Hunt Returns
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 0 of 30 (0%) | 0 | 8.0 | 112 | 41% |
+| The Gwyllgi's rooms, then nothing | 5 of 30 (17%) | 3 | 14.9 | 143 | 39% |
+| More rooms | 19 of 30 (63%) | 19 | 15.8 | 189 | 38% |
+| Engines, no more rooms | 1 of 30 (3%) | 0 | 9.0 | 82 | 39% |
+| The Gwyllgi's rooms and engines | 16 of 30 (53%) | 12 | 11.8 | 116 | 39% |
+| All of it, with the hand, Mend and trades | 26 of 30 (87%) | 48 | 13.3 | 38 | 42% |
+| The same, calling each wave early | 24 of 30 (80%) | 44 | 11.6 | 56 | 43% |
 
 What they say:
 
-- **The levels are not in order.** After the opening alone, a steward who does
-  nothing loses the Cairn every time and wins the Pool every time.
-- **The Pool cannot be lost** by any of these plans.
-- **Three tiles of room decide the Hunt Returns.** The Gwyllgi's rooms take it from
-  0 of 30 to 23, and engines without them win 5.
-- **The hand, Mend and trades add little** where it can be seen: two games in 30
-  on the last two halls, which is within chance.
-- **A third to three quarters of each level is quiet.**
+- **The levels are in order.** Every plan here wins no more often on a later
+  level than an earlier one, within chance, with one exception: the Gwyllgi's
+  rooms alone, or engines alone, do better on the Fair Court than on the Pool.
+- **Using everything is worth more as the campaign goes on.** Against a steward
+  who only builds rooms it is worth 3 games in 30 on the Pool, 10 on the Fair
+  Court and 7 on the Hunt Returns, and 12, 25 and 29 points of the Heart.
+- **It is still a script.** Nobody who has not played before has tried the
+  campaign yet. #73 asks for three people, and stays open until they have.
 
 `docs/backlog-game.md` has the table this started from, played by an older
 script before M9.
+
+### What was changed
+
+- **The Cairn** opens with one knight and two levies instead of two knights, and
+  its last wave has no priest. Three hounds could not get over the first wave
+  before the second came, so the opening alone lost every game.
+- **The Seam** has a third levy in its last wave. Its 90 gold was not the trouble:
+  see the advice below.
+- **The Pool** gave away its two water-horses. A Pool under the rock that nobody
+  had dug to still counted, so they came at once. Now the hall has to be able to
+  walk to the water, and there are two pools of two tiles, as the briefing says.
+  Its waves are larger.
+- **The Hunt Returns** has fewer levies and more knights. Levies die first and
+  take everybody's nerve with them, so adding them made a wave easier. The same
+  is true of the Fair Court, where no larger wave did better than the one it has.
+- **A hall that cannot recover is told so.** With no vault and too little gold for
+  one, or a wave close and nobody who would come to fight it, a line over the
+  board says what is wrong and one thing that mends it.
 
 The rest of this file is the record of earlier passes, oldest first. Its first
 sections used a script that only knew the Cairn's map, since removed.

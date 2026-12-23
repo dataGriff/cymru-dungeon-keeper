@@ -97,7 +97,7 @@ src/styleguide.ts  the living style guide (styleguide.html)
 screenshots; both run in CI. The unit tests run against `src/sim` (with a coverage gate of 80%), the design
 system in `src/design` (tokens, contrast, fonts, art data) and board scaling, and a
 pathfinding budget enforced by `task bench`. `docs/balance.md` records the
-tuning passes. `task balance` plays every level with six scripted plans and prints
+tuning passes. `task balance` plays every level with seven scripted plans and prints
 how each does, and the build fails if a level drifts outside the range written
 down for it in `src/sim/plans/`.
 
