@@ -1,21 +1,23 @@
 import { ENGINES } from '../data/bestiary';
 import { HAND, HORN, MEANS, WORD_ORDER, WORD_STATS, type WordKind, isWord } from '../data/steward';
 import { wordWait, wordsOf } from '../sim/awen';
+import { RANKS, SPARRING } from '../data/veterans';
 import { ROOM_COST } from '../sim/economy';
 import type { GameState } from '../sim/game';
-import { Tile } from '../sim/grid';
+import { type RoomTile, Tile } from '../sim/grid';
 import { el } from './dom';
 import { type IconName, iconCanvas, setIcon } from './icons';
 
-export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'pit' | 'boulder' | 'snare';
+export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'pit' | 'boulder' | 'snare';
 export type TrapTool = 'pit' | 'boulder' | 'snare';
 export const isTrapTool = (t: Tool): t is TrapTool => t === 'pit' || t === 'boulder' || t === 'snare';
 
-export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool>, Tile.Lair | Tile.Hatchery | Tile.Treasury | Tile.Pool> = {
+export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool>, RoomTile> = {
   lair: Tile.Lair,
   hatchery: Tile.Hatchery,
   treasury: Tile.Treasury,
   pool: Tile.Pool,
+  sparring: Tile.Sparring,
 };
 
 /** Keyboard shortcut per tool. */
@@ -26,6 +28,7 @@ export const TOOL_KEYS: Record<Tool, string> = {
   hatchery: 'h',
   treasury: 't',
   pool: 'p',
+  sparring: 'a',
   pit: 'i',
   boulder: 'b',
   snare: 's',
@@ -73,6 +76,7 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
       { tool: 'hatchery', label: 'Hatchery', icon: 'hatchery', cost: ROOM_COST[Tile.Hatchery], hint: 'Paint onto floor. Creatures eat here. Right-click or click again to sell for half.' },
       { tool: 'treasury', label: 'Treasury', icon: 'treasury', cost: ROOM_COST[Tile.Treasury], hint: 'Paint onto floor. Holds your gold; bigger rooms hold more per tile. Right-click or click again to sell for half.' },
       { tool: 'pool', label: 'Pool', icon: 'pool', cost: ROOM_COST[Tile.Pool], hint: 'Paint onto floor. The water-beasts rest here. Right-click or click again to sell for half.' },
+      { tool: 'sparring', label: 'Sparring', icon: 'sparring', cost: ROOM_COST[Tile.Sparring], hint: `Paint onto floor. Idle creatures practise here, a gold piece a bout, until they are ${RANKS[SPARRING.upTo]?.name ?? ''}. Right-click or click again to sell for half.` },
     ],
   },
   {

@@ -279,6 +279,23 @@ function poolGrid(g: Grid, x: number, y: number): TileGrid {
   return out;
 }
 
+function sparringGrid(g: Grid, x: number, y: number): TileGrid {
+  // Raked sand with a chalk ring; a straw man stands in every other one.
+  const out = floorGrid(g, x, y, (X, Y) => (Y % 4 === 0 && hash2(X, Y, 95) < 0.7 ? B.sparring.raked : hash2(X, Y, 96) < 0.5 ? B.sparring.sand[0] : B.sparring.sand[1]));
+  for (let ly = 1; ly < LP - 1; ly++) {
+    for (let lx = 1; lx < LP - 1; lx++) {
+      const r = Math.hypot(lx - 6.5, ly - 6.5);
+      if (r >= 4.6 && r < 5.6 && hash2(x * LP + lx, y * LP + ly, 97) < 0.8) put(out, lx, ly, B.sparring.chalk);
+    }
+  }
+  if ((x + y) % 2 === 0) {
+    for (let ly = 4; ly < 10; ly++) for (let lx = 6; lx < 8; lx++) put(out, lx, ly, ly > 7 ? B.sparring.post : (B.sparring.straw[(lx + ly) % 2] as string));
+    for (let lx = 4; lx < 10; lx++) put(out, lx, 6, B.sparring.straw[lx % 2] as string);
+  }
+  roomEdges(out, g, x, y, B.sparring.edge, B.sparring.edgeDark);
+  return out;
+}
+
 // ---------- landmarks ----------
 
 function heartGrid(g: Grid, x: number, y: number): TileGrid {
@@ -350,6 +367,8 @@ export function tileGrid(g: Grid, x: number, y: number): TileGrid {
       return treasuryGrid(g, x, y);
     case Tile.Pool:
       return poolGrid(g, x, y);
+    case Tile.Sparring:
+      return sparringGrid(g, x, y);
     case Tile.Heart:
       return heartGrid(g, x, y);
     case Tile.Portal:

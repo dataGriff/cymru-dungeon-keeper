@@ -134,6 +134,30 @@
     padding-left: var(--sp-5);
     border-left: 2px solid var(--awen);
   }
+  .briefing-veterans {
+    display: grid;
+    gap: var(--sp-2);
+    margin: 0 0 var(--sp-6);
+    padding: var(--sp-4) var(--sp-5);
+    text-align: left;
+    border: 1px solid var(--line-strong);
+  }
+  .briefing-veterans legend {
+    padding: 0 var(--sp-2);
+    font-family: var(--font-display);
+    font-size: var(--fs-small);
+  }
+  /* A long roster scrolls inside itself, so the way down stays on the screen. */
+  .briefing-roster {
+    max-height: 176px;
+    overflow-y: auto;
+  }
+  .briefing-veterans label {
+    display: flex;
+    gap: var(--sp-4);
+    align-items: center;
+    min-height: 32px;
+  }
   .briefing-body {
     color: var(--text);
   }

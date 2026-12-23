@@ -4,6 +4,7 @@
  * three slots the player fills by hand.
  */
 import type { GameState } from '../sim/game';
+import { type Veteran, readVeterans } from '../sim/veterans';
 import { type SaveSummary, describeSave, fromJSON, toJSON } from '../sim/save';
 
 export type Slot = 'auto' | 1 | 2 | 3;
@@ -17,6 +18,7 @@ export const SLOT_KEYS: Record<Slot, string> = {
   3: 'annwn.save.v1.3',
 };
 export const CAMPAIGN_KEY = 'annwn.campaign.v1';
+export const VETERANS_KEY = 'annwn.veterans.v1';
 
 export function saveToSlot(s: GameState, slot: Slot): boolean {
   try {
@@ -82,6 +84,26 @@ export function campaignProgress(): number {
 export function setCampaignProgress(index: number): void {
   try {
     localStorage.setItem(CAMPAIGN_KEY, String(Math.max(campaignProgress(), index)));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Who could follow the steward into a campaign level: the survivors of the last time the one before it was won. */
+export function veteransFor(index: number): Veteran[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(VETERANS_KEY) ?? '{}') as Record<string, unknown> | null;
+    return readVeterans(all?.[String(index)]);
+  } catch {
+    return [];
+  }
+}
+
+export function setVeteransFor(index: number, veterans: readonly Veteran[]): void {
+  try {
+    const raw = JSON.parse(localStorage.getItem(VETERANS_KEY) ?? '{}') as unknown;
+    const all = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    localStorage.setItem(VETERANS_KEY, JSON.stringify({ ...all, [index]: veterans }));
   } catch {
     /* ignore */
   }

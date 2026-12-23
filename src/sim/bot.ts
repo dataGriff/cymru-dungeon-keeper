@@ -24,6 +24,8 @@ export interface BotOptions {
   horn?: boolean;
   /** Lift creatures with nothing to do and set them down by the fight. */
   hand?: boolean;
+  /** Lay a tile or two of Sparring Floor, but only out of spare gold once the first wave is dealt with. */
+  spar?: boolean;
   /** Mend whoever is worst hurt in a fight. */
   words?: boolean;
 }
@@ -66,6 +68,11 @@ function digPlan(s: GameState): Vec[] {
 
 /** Where the scripted steward plants the horn: in the corridor, just outside the chamber. */
 const STAND: Vec = { x: HEART_POS.x + 6, y: HEART_POS.y + 2 };
+
+/** Where the scripted steward's creatures practise: between the Heart and the stair. */
+const SPAR_TILES: readonly Vec[] = [{ x: HEART_POS.x + 5, y: HEART_POS.y }, { x: HEART_POS.x + 6, y: HEART_POS.y }];
+/** What it calls spare gold. */
+const SPAR_GOLD = 70;
 
 /** The nearest tile to a fight that the hand may set a creature down on, within five. */
 function dropNear(s: GameState, fight: Vec): Vec | null {
@@ -121,6 +128,10 @@ export function createBot(opts: BotOptions = {}): Bot {
     }
     if (s.time - lastAct < 1) return;
     lastAct = s.time;
+    if (opts.spar && s.wave > 0 && !s.waveActive && s.gold >= SPAR_GOLD) {
+      const at = SPAR_TILES.find((p) => tileAt(s.grid, p.x, p.y) === Tile.Floor);
+      if (at) paintRoom(s, at.x, at.y, Tile.Sparring);
+    }
     // Build the next affordable tile of the plan, in order. After the first
     // three rooms (a vault, a bed, a larder) keep a float for wages.
     let built = 0;

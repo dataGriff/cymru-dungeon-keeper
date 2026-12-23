@@ -1,13 +1,15 @@
+import { BESTIARY } from './data/bestiary';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
 import { DARK, HORN, MEANS, type WordKind, isWord } from './data/steward';
-import { type Aim, type BoardView, beastName, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
+import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
+import { type Veteran, veteransOf } from './sim/veterans';
 import { lift, liftBlock, setDown } from './sim/hand';
 import { plantHorn } from './sim/horn';
 import { type GameState, type Pages, createGame, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, planTrap, takeEvents, trade } from './sim/game';
-import { type Entity, entityOnTile, isHero, nextEntity, tileOf } from './sim/entities';
+import { type Entity, entityOnTile, fullName, isHero, nextEntity, tileOf } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
 import { TICK, advance } from './sim/index';
@@ -19,9 +21,9 @@ import { createManual } from './ui/manual';
 import { createOverlay } from './ui/overlay';
 import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } from './ui/toolbar';
 import { showBriefing } from './ui/briefing';
-import { createEditor } from './ui/editor';
+import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, slotInfo, slotText } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setVeteransFor, slotInfo, slotText, veteransFor } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -165,8 +167,8 @@ function main(): void {
     toolbar.setSpeed(sp);
   };
   /** Start a level (a fresh seed), carrying the bestiary pages over. */
-  const startLevel = (level: Level, pages = state.pages, seed?: number): void => {
-    state = createGame(still === null ? seed : 1, pages, level);
+  const startLevel = (level: Level, brought: readonly Veteran[] = [], seed?: number): void => {
+    state = createGame(still === null ? seed : 1, state.pages, level, brought);
     if (still !== null) {
       // Run the hall to the requested moment at once, then hold it there.
       for (let i = 0; i < Math.round(still / TICK); i++) advance(state, clock, TICK, 1);
@@ -185,7 +187,7 @@ function main(): void {
     lastStatus = 'playing';
     lastWaveActive = false;
   };
-  const restart = (): void => startLevel(state.level);
+  const restart = (): void => startLevel(state.level, state.brought);
   /** Take up a saved hall. Every load comes through here; the campaign level follows from state.level. */
   const adoptState = (next: GameState): void => {
     next.pages = mergePages(state.pages, next.pages);
@@ -470,16 +472,16 @@ function main(): void {
       if (!why || state.hand.length === 0) manual.open(e.kind);
       if (!why) {
         lift(state, e);
-        say(`${beastName(e)} in hand.`);
+        say(`${fullName(e)} in hand.`);
         return;
       }
       if (state.hand.length === 0) {
-        say(isHero(e) ? `The manual is open at the ${beastName(e)}.` : LIFT_SAYS[why], isHero(e) ? null : p);
+        say(isHero(e) ? `The manual is open at the ${BESTIARY[e.kind].name}.` : LIFT_SAYS[why], isHero(e) ? null : p);
         return;
       }
     }
     const going = all ? state.hand : state.hand.slice(-1);
-    const names = going.map(beastName).join(', ');
+    const names = going.map(fullName).join(', ');
     const why = setDown(state, p, all);
     if (why) say(DROP_SAYS[why], why === 'empty' ? null : p);
     else say(`${names} set down.`);
@@ -669,7 +671,7 @@ function main(): void {
     if (!editing && tool === 'dig' && found && !isRock(tileAt(state.grid, cursor.x, cursor.y))) {
       manual.open(found.kind);
       followId = null;
-      boardVoice.textContent = `The manual is open at the ${beastName(found)}.`;
+      boardVoice.textContent = `The manual is open at the ${BESTIARY[found.kind].name}.`;
       return;
     }
     if (!editing && tool === 'hand') {
@@ -765,10 +767,9 @@ function main(): void {
       cycle(key === 'c' ? 'hall' : 'mortals', ev.shiftKey);
       return;
     }
-    if (editing && /^[0-9]$/.test(ev.key)) {
-      const idx = ev.key === '0' ? 9 : Number(ev.key) - 1;
-      const brush = [Tile.Rock, Tile.Gold, Tile.Floor, Tile.Heart, Tile.Portal, Tile.Gate, Tile.Lair, Tile.Hatchery, Tile.Treasury, Tile.Pool][idx];
-      if (brush !== undefined) editorPanel.setBrush(brush);
+    const brush = editing ? PALETTE.find((b) => b.key === ev.key) : undefined;
+    if (brush) {
+      editorPanel.setBrush(brush.tile);
       return;
     }
     const sp = Number(ev.key);
@@ -803,12 +804,11 @@ function main(): void {
   void chosen.then(async (choice) => {
     if (choice.mode === 'campaign') {
       const level = CAMPAIGN[choice.index] ?? CAMPAIGN[0]!;
-      if (!quickLevel) await showBriefing(app, level, choice.index);
-      startLevel(level);
+      startLevel(level, quickLevel ? [] : await showBriefing(app, level, choice.index, veteransFor(choice.index)));
     } else if (choice.mode === 'sandbox') {
       const level = generateSandbox(choice.seed);
       await showBriefing(app, level, null);
-      startLevel(level, state.pages, choice.seed);
+      startLevel(level, [], choice.seed);
     } else if (choice.mode === 'load') {
       loadSlot(choice.slot);
     } else {
@@ -868,6 +868,7 @@ function main(): void {
     hud.update(state, paused, speed);
     toolbar.update(state);
     log.update(state);
+    manual.setHall(state.entities);
     manual.setEmissary(emissary(state) !== undefined, state.gold);
     const pk = JSON.stringify(state.pages);
     if (pk !== pagesKey) {
@@ -888,12 +889,13 @@ function main(): void {
       if (state.status === 'won' && campaignIndex !== null && campaignIndex + 1 < CAMPAIGN.length) {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
+        setVeteransFor(nextIndex, veteransOf(state));
         overlay.show('won', {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
             const level = CAMPAIGN[nextIndex]!;
-            void showBriefing(app, level, nextIndex).then(() => startLevel(level));
+            void showBriefing(app, level, nextIndex, veteransFor(nextIndex)).then((brought) => startLevel(level, brought));
           },
         });
       } else {

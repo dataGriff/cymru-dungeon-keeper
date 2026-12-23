@@ -8,6 +8,7 @@ import { type Entity, spawnEntity } from './entities';
 import { type GameState, type Pages, createGame } from './game';
 import { type Grid } from './grid';
 import { mulberry32 } from './rng';
+import { nameFor } from './veterans';
 
 export const SAVE_VERSION = 1;
 
@@ -72,6 +73,7 @@ export function deserialize(raw: SaveData): GameState {
     entities: rest.entities.map(whole),
     hand: (rest.hand ?? []).map(whole),
   };
+  for (const e of [...s.entities, ...s.hand]) if (!e.name) e.name = nameFor(s, e.kind, e.id);
   return s;
 }
 

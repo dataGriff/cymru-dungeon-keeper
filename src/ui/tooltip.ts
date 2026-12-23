@@ -1,8 +1,9 @@
-import { BESTIARY, ENGINES } from '../data/bestiary';
+import { ENGINES } from '../data/bestiary';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
 import { type GameState, trapAt } from '../sim/game';
-import type { Entity } from '../sim/entities';
+import { type Entity, fullName, isCreature, rankOf } from '../sim/entities';
 import { isWord } from '../data/steward';
+import { RANKS } from '../data/veterans';
 import { wordBlock } from '../sim/awen';
 import { type DropBlock, dropBlock, groundBlock } from '../sim/hand';
 import { defiesHorn } from '../sim/horn';
@@ -21,6 +22,7 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Heart]: 'The Heart',
   [Tile.Gate]: 'The Gate',
   [Tile.Pool]: 'Pool',
+  [Tile.Sparring]: 'Sparring Floor',
 };
 
 /** Why the active tool would do nothing on a tile, or '' if it would work or does not aim. */
@@ -41,8 +43,8 @@ export function refusal(s: GameState, tile: Vec, tool: Tool): string {
 /** What is on a tile, in one line: the creature if there is one, else the ground and what lies on it. */
 export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string {
   if (entity) {
-    const st = BESTIARY[entity.kind];
-    return `${st.name} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
+    const rank = isCreature(entity) ? ` · ${RANKS[rankOf(entity)]?.name ?? ''}` : '';
+    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
   }
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];

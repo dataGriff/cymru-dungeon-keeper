@@ -14,9 +14,10 @@ export enum Tile {
   Heart = 7,
   Gate = 8,
   Pool = 9,
+  Sparring = 10,
 }
 
-export type RoomTile = Tile.Lair | Tile.Hatchery | Tile.Treasury | Tile.Pool;
+export type RoomTile = Tile.Lair | Tile.Hatchery | Tile.Treasury | Tile.Pool | Tile.Sparring;
 
 export interface Vec {
   x: number;
@@ -49,7 +50,7 @@ export const setMarked = (g: Grid, x: number, y: number, on: boolean): void => {
 
 export const isRock = (t: Tile): boolean => t === Tile.Rock || t === Tile.Gold;
 export const isRoom = (t: Tile): t is RoomTile =>
-  t === Tile.Lair || t === Tile.Hatchery || t === Tile.Treasury || t === Tile.Pool;
+  t === Tile.Lair || t === Tile.Hatchery || t === Tile.Treasury || t === Tile.Pool || t === Tile.Sparring;
 /** Anything a creature may stand on. The Heart is a structure, not a floor. */
 export const isWalkable = (t: Tile): boolean => !isRock(t) && t !== Tile.Heart;
 
@@ -161,6 +162,7 @@ const LEGEND_TILE: Record<string, Tile> = {
   F: Tile.Hatchery,
   T: Tile.Treasury,
   W: Tile.Pool,
+  S: Tile.Sparring,
 };
 const TILE_LEGEND: Record<Tile, string> = Object.fromEntries(Object.entries(LEGEND_TILE).map(([k, v]) => [v, k])) as Record<Tile, string>;
 
