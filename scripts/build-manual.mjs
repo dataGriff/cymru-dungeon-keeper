@@ -17,6 +17,7 @@ import { figureRuns, loadFigures } from './lib/figures.mjs';
 import { deflateSync } from 'node:zlib';
 import { BESTIARY, BESTIARY_ORDER, ENGINES, ENGINE_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
 import { ROOMS } from '../src/data/rooms.ts';
+import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
 import { CAIRN, HERO_ROLES, SIEGE } from '../src/data/waves.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -303,7 +304,7 @@ const INTRO = [
 ];
 
 const CONTROLS = [
-  ['Hand', 'G', 'Click a creature to read its page and pick it up; click a tile to send it there. Right-click lets go.'],
+  ['Hand', 'G', 'Click a creature to lift it, or drag it; click a tile to set it down. Right-click sets down all you hold.'],
   ['Dig', 'D', 'Mark rock for the Coblynau. Click or drag. Right-click, or click again, to unmark.'],
   ['Lair', 'L', 'Paint onto floor. Click a Lair tile again, or right-click it, to sell for half.'],
   ['Hatchery', 'H', 'Paint onto floor. Sell the same way.'],
@@ -312,6 +313,8 @@ const CONTROLS = [
   ['Pit', 'I', 'Plan on floor; a Coblyn digs it. Click again to cancel before it is built.'],
   ['Boulder', 'B', 'Plan at the top of a straight corridor. Cancel the same way.'],
   ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
+  ['Horn', 'N', 'Plant it on floor. Click it again, or right-click anywhere, to take it up.'],
+  ['Words', 'QWEF', 'Mend, Dark, Haste, Fall. Click where it is wanted; Haste needs no aiming. Right-click thinks better of it.'],
   ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
   ['Speed', '1 2 3', 'How fast the hall runs.'],
   ['Restart', 'R', 'Asks first.'],
@@ -378,7 +381,7 @@ let contentsY;
   for (const [tool, key, text] of CONTROLS) {
     doc.text(M, y - 10, tool, 'F3', 10.5, INK);
     doc.text(M + 70, y - 10, key, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 2;
+    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 1;
   }
 }
 
@@ -502,6 +505,33 @@ sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
       y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) - 1;
     }
     y -= 10;
+  }
+}
+
+// ---- the steward's means
+sections.push({ title: 'The Steward’s Means', page: doc.pageNumber + 1 });
+{
+  let y = page('The Steward’s Means');
+  y = heading(y, 'The Steward’s Means');
+  y =
+    body(
+      y,
+      `The hand is free. The horn is paid for in gold. The words are paid for in awen, which is the old name for the breath a poet waits for: it gathers at the Heart by itself, about ${Math.round(AWEN.battle / AWEN.rest)} times as fast while mortals are in the hall, never past ${AWEN.cap}, and nobody has ever sold any. The words come to a steward one at a time, hall by hall.`,
+      { font: 'F2', size: 10 },
+    ) - 6;
+  for (const k of MEANS_ORDER) {
+    const e = MEANS[k];
+    if (y < 215) y = page('The Steward’s Means');
+    doc.text(M, y - 14, e.name, 'F3', 15, INK);
+    doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
+    y = body(y - 42, e.flavour, { size: 10 }) - 2;
+    doc.text(M, y - 9, e.figures.map(([a, b]) => `${a} ${b}`.toUpperCase()).join('  ·  '), 'F4', 7, SOFT);
+    y -= 14;
+    for (const n of e.notes) {
+      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
+      y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) + 5;
+    }
+    y -= 14;
   }
 }
 
@@ -649,7 +679,7 @@ card.newPage();
     const short = `${text.split('.')[0]}.`;
     y = card.paragraph(cols[0] + 34, y - 9, short, { size: 6.8, width: colW - 44, leading: 8 }) - 1;
   }
-  // Column 2: rooms, engines, trades
+  // Column 2: rooms, engines, the steward's means
   y = top;
   card.text(cols[1], y, 'ROOMS', 'F4', 7.5, SOFT);
   y -= 12;
@@ -681,13 +711,14 @@ card.newPage();
     y = card.paragraph(cols[1] + 34, y, `${line}. ${e.stats.build}s of a Coblyn’s time. One use.`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
   }
   y -= 6;
-  card.text(cols[1], y, 'THE EMISSARY’S TERMS', 'F4', 7.5, SOFT);
+  card.text(cols[1], y, 'HAND, HORN AND WORDS', 'F4', 7.5, SOFT);
   y -= 12;
-  for (const k of Object.keys(TRADES)) {
-    card.text(cols[1], y, `${TRADES[k].cost}g`, 'F5', 8, INK);
-    y = card.paragraph(cols[1] + 34, y, `${TRADES[k].label}: ${TRADES[k].text}`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
+  for (const k of MEANS_ORDER) {
+    card.text(cols[1], y, k === 'hand' ? 'free' : k === 'horn' ? `${HORN.cost}g` : `${WORD_STATS[k].cost}a`, 'F5', 8, INK);
+    card.text(cols[1] + 34, y, MEANS[k].label, 'F3', 8, INK);
+    y = card.paragraph(cols[1] + 34, y - 9, MEANS[k].short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
   }
-  // Column 3: arrivals, waves
+  // Column 3: arrivals, waves, trades
   y = top;
   card.text(cols[2], y, 'WHO ARRIVES', 'F4', 7.5, SOFT);
   y -= 12;
@@ -711,6 +742,13 @@ card.newPage();
       y = card.paragraph(cols[2], y, `${w.at}s: ${composition(w, true)}`, { size: 6.8, width: colW - 12, leading: 8 }) - 1;
     }
     y -= 4;
+  }
+  y -= 4;
+  card.text(cols[2], y, 'THE EMISSARY’S TERMS', 'F4', 7.5, SOFT);
+  y -= 12;
+  for (const k of Object.keys(TRADES)) {
+    card.text(cols[2], y, `${TRADES[k].cost}g`, 'F5', 8, INK);
+    y = card.paragraph(cols[2] + 34, y, `${TRADES[k].label}: ${TRADES[k].text}`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
   }
   card.text(
     20,

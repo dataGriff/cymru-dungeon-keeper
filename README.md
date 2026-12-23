@@ -44,15 +44,17 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 
 | Action | How |
 | --- | --- |
-| Pick a tool | Toolbar buttons, or keys `G` Hand · `D` Dig · `L` Lair · `H` Hatchery · `T` Treasury · `P` Pool · `I` Pit · `B` Boulder · `S` Snare |
+| Pick a tool | Toolbar buttons, or keys `G` Hand · `D` Dig · `L` Lair · `H` Hatchery · `T` Treasury · `P` Pool · `I` Pit · `B` Boulder · `S` Snare · `N` Horn · `Q` Mend · `W` Dark · `E` Haste · `F` Fall |
 | Mark rock for digging | Dig tool: click or drag across rock. Right-click, or click a marked tile, to unmark. |
 | Build a room | Room tool: click or drag on floor. Lair 15g, Hatchery 25g, Treasury 30g, Pool 40g. Rooms are contiguous regions; bigger is better. |
 | Sell a room | Right-click it, or click it again with the same tool. Half back. |
 | Lay a trap | Pit, Boulder or Snare on floor; a Coblyn builds it. Click again to cancel. |
-| Pick up a creature | Hand tool: click it (opens its page), then click a tile to send it there. |
+| Move creatures yourself | Hand tool: click up to three to lift them, even out of a fight, then click a tile to set the last one down. Or drag. Right-click sets them all down. Not within two tiles of a mortal. |
+| Sound the horn | Horn tool: click floor to plant it, or to move it. Click it again, or right-click anywhere, to take it up. |
+| Speak a word | Mend, Dark or Fall, then click where it is wanted; Haste is spoken at once. The tool you had comes back afterwards. `Escape` or right-click thinks better of it. |
 | Read about a creature | Dig or Hand tool: click it. Or use the tabs on the manual page. |
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
-| Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` picks a creature up, `Enter` on a tile sends it there and `Backspace` lets go. |
+| Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` lifts a creature, `Enter` on a tile sets it down and `Backspace` sets them all down. |
 | Touch | Tap to use the tool, drag to paint, press and hold for the right-click. |
 | Save and load | The hall saves itself after each wave and whenever you leave the page; any key on the title continues it. The Hall menu has three more slots, and Export / Import use a file. |
 | Fullscreen, timings | `F11`, `F3`. Settings has text size, board scale, reduced motion, steady torches and colour-blind safe bars. |
@@ -63,6 +65,7 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 - **Coblynau** dig what you mark. Gold seams leave a 25-gold pile that a Coblyn carries to a Treasury with room; gold on the floor is not yours, and a mortal who walks over it pockets it. They build traps, flee heroes, and are replaced from the Portal while fewer than three remain.
 - **Denizens** arrive through the Portal every 7 seconds if the rooms are right (and the level allows them): **Cŵn Annwn** (Lair 4, Hatchery 2), **Pwca** (Lair 2, Treasury 2), **Gwyllgi** (Lair 6, Treasury 3), **Ceffyl Dŵr** (Pool 3, Lair 4), **Afanc** (Lair 9, Treasury 4, 300 gold), and the **Tylwyth Teg emissary** when the vault holds 150, with terms. Room sizes are the largest contiguous region. They eat, sleep, squabble with creatures they dislike, draw wages on payday, and rush mortals. Starve or stiff them and they leave.
 - **Mortals** come through the Gates on the level's schedule: knights, priests who heal, the Cantref Lord who hunts your strongest creature, levies who break when the first dies, and the reliquary bearer near whom nothing of yours will fight. They have nerve; lose it and they run for the Gate. They tunnel through rock at a quarter speed if you give them no corridor.
+- **The steward** has three means of taking a hand. The **Hand** lifts and carries creatures, who arrive dazed for a second. The **Horn** costs 3 gold every 5 seconds; creatures gather at it and fight only near it, except the hungry and the angry. **Words of power** are paid for in **awen**, which gathers by itself and faster in battle: Mend heals one creature, Dark shakes mortals' nerve, Haste doubles the Coblynau's work, Fall turns a floor tile back into rock. The campaign teaches them as it goes.
 - **Engines**: a pit, a boulder for a straight corridor, a cold iron snare. One use each.
 - **Win** by clearing the schedule, or on the last level by holding until the Hunt returns. **Lose** when the Heart's 100 points reach zero.
 
@@ -74,7 +77,7 @@ src/render/   canvas drawing, sprite sheet + rectangle fallback (drawBeast), aut
 src/ui/       title, briefing, HUD, toolbar, log, manual panel, overlay, editor, settings, audio and mixer
 src/design/   tokens (every colour, size and font), themes, contrast and colour-vision checks
 src/styles/   the stylesheet in @layers; tokens.css is generated from src/design
-src/data/     bestiary.ts (every creature, engine and trade), waves.ts, levels.ts (the campaign), rooms.ts
+src/data/     bestiary.ts (every creature, engine and trade), steward.ts (hand, horn, words), waves.ts, levels.ts (the campaign), rooms.ts
 art/          figures.json (creatures), pixels.json (every other pixel map), fonts/ (OFL);
               scripts/ renders the sheet, the manual, the box, the release
 src-tauri/    the desktop wrapper

@@ -71,6 +71,31 @@ Starting gold stayed at 150 (raised from 120 in M1 so a Lair of 4, a Hatchery
 of 2 and a one-tile Treasury are all affordable before the first payday).
 Hero stats are untouched from the original brief.
 
+## The steward's own hands (M10)
+
+The scripted steward plays the Cairn with traps and trades, and optionally
+one of the new means. 240 seeds each; the standard error is about 3 points.
+
+| Uses | Won | Slain | Creatures left |
+| --- | --- | --- | --- |
+| None of them | 133 (55%) | 8.0 | 2.3 |
+| The horn | 135 (56%) | 7.9 | 2.6 |
+| The hand | 189 (79%) | 9.7 | 3.9 |
+| Mend | 209 (87%) | 10.9 | 3.9 |
+
+- **The hand is strong when it brings fresh creatures to a fight** and
+  harmful when it only rescues the hurt: that version of the bot won 85 of
+  240.
+- **The horn does not help this bot.** With the horn free it wins 162 of 240
+  (68%), so the cost matters: at 3 gold the bot is broke about a quarter of
+  the times it wants to plant it. It also knows only one place to plant it.
+  Whether a person does better is untested.
+- **Mend was too strong.** Healing half for 25 awen won 221 of 240 (92%). It
+  now heals a third for 30.
+- The bot does not use Dark, Haste or Fall, so their figures are a guess.
+- These bots have opted in. The build's own survival check still plays
+  without any of the three.
+
 ## Still open
 
 - The four losing seeds all die on wave 3 with no creatures left. A human
