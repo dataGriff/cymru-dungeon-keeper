@@ -27,7 +27,7 @@ export function gainXp(s: GameState, e: Entity, xp: number): void {
   e.hp += more;
   emit(s, { kind: 'rank', x: e.x, y: e.y });
   const trait = before < TRAIT_RANK && after >= TRAIT_RANK ? ` ${traitOf(e.kind) ?? ''}` : '';
-  addLog(s, `${fullName(e)} is ${(RANKS[after] as Rank).name} now.${trait}`);
+  addLog(s, `${fullName(e)} is ${(RANKS[after] as Rank).name} now.${trait}`, { about: 'beasts', at: e });
 }
 
 /** Blows teach by what they took off, not by what was swung. */
@@ -53,7 +53,7 @@ export function welcome(s: GameState, veterans: readonly Veteran[], spots: reado
     e.xp = v.xp;
     e.maxHp = e.hp = vigourOf(e);
     e.hunger = e.sleep = -FED; // time to dig them a Hatchery and a Lair
-    addLog(s, `${fullName(e)}, ${(RANKS[rankOf(e)] as Rank).name}, has followed you down.`);
+    addLog(s, `${fullName(e)}, ${(RANKS[rankOf(e)] as Rank).name}, has followed you down.`, { about: 'beasts', at: e });
   });
 }
 const FED = 30;

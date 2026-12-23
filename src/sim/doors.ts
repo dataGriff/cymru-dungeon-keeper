@@ -110,18 +110,18 @@ export function workOnDoor(s: GameState, d: Door, dt: number): boolean {
   if (!d.built) {
     d.built = true;
     bar(s, d.x, d.y, d, true);
-    addLog(s, `The Coblynau have hung the ${name}. They went through it four times to be sure.`);
+    addLog(s, `The Coblynau have hung the ${name}. They went through it four times to be sure.`, { about: 'works', at: d });
   } else if (spend(s, mendCost(d))) {
     d.hp = hp;
     bar(s, d.x, d.y, d, false);
-    addLog(s, `The ${name} is mended.`);
+    addLog(s, `The ${name} is mended.`, { about: 'works', at: d });
   }
   return true;
 }
 
 /** A mortal lays into a door in his way. */
 export function strikeDoor(s: GameState, d: Door, e: Entity): void {
-  if (d.hp === DOORS[d.kind].stats.hp) addLog(s, `Axes on the ${DOORS[d.kind].name.toLowerCase()}.`);
+  if (d.hp === DOORS[d.kind].stats.hp) addLog(s, `Axes on the ${DOORS[d.kind].name.toLowerCase()}.`, { about: 'works', urgent: true, at: d });
   hurtDoor(s, d, e.kind === 'sapper' ? SAPPER.door : Math.max(DOOR.shove, attackOf(e)));
 }
 
@@ -132,7 +132,7 @@ export function hurtDoor(s: GameState, d: Door, amount: number): void {
   emit(s, { kind: 'door', what: gone ? 'break' : 'knock', door: d.kind, x: d.x, y: d.y });
   if (gone) {
     s.doors.splice(s.doors.indexOf(d), 1);
-    addLog(s, `The ${DOORS[d.kind].name.toLowerCase()} is down.`);
+    addLog(s, `The ${DOORS[d.kind].name.toLowerCase()} is down.`, { about: 'works', urgent: true, at: d });
   }
   bar(s, d.x, d.y, gone ? null : d, gone);
 }

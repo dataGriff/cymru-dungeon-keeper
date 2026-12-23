@@ -22,6 +22,7 @@ export const ICON_NAMES = [
   'play',
   'restart',
   'undo',
+  'ways',
   'horn',
   'coin',
   'heart',

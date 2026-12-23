@@ -10,7 +10,7 @@ import { DARK, HORN } from '../data/steward';
 import { type Entity, isCreature, rankOf, unseen } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, PRINT_SECONDS, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
 import { defiesHorn } from '../sim/horn';
-import { Tile, tilesOf, GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
+import { type Grid, Tile, tilesOf, GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
 import { type Light, type LightingOptions, collectLights, createLightMap, drawLighting, lightAt } from './lighting';
 import { alpha } from '../design/color';
 import { B, look } from './colors';
@@ -238,6 +238,27 @@ function drawHand(ctx: CanvasRenderingContext2D, hand: readonly Entity[], at: Ve
   });
 }
 
+/** What the steward has asked to have pointed out. */
+export interface Shown {
+  /** The mortals' way in from each Gate, Gate first. */
+  ways?: readonly (readonly Vec[])[];
+  /** The id of whoever has been picked out. */
+  picked?: number | null;
+}
+
+/** A chevron on every tile of the way, or a cross where it goes through rock. */
+function drawWay(ctx: CanvasRenderingContext2D, g: Grid, way: readonly Vec[]): void {
+  ctx.fillStyle = B.refuse;
+  const dot = (p: Vec, x: number, y: number): void => ctx.fillRect(p.x * TILE + TILE / 2 + (x - 0.5) * 2 * PX, p.y * TILE + TILE / 2 + (y - 0.5) * 2 * PX, 2 * PX, 2 * PX);
+  for (let i = 1; i < way.length - 1; i++) {
+    const [p, to] = [way[i] as Vec, way[i + 1] as Vec];
+    const [dx, dy] = [to.x - p.x, to.y - p.y];
+    const rock = isRock(tileAt(g, p.x, p.y));
+    if (rock) for (const [x, y] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) dot(p, x, y);
+    else for (const [on, off] of [[1, 0], [0, -1], [0, 1], [-1, -2], [-1, 2]] as const) dot(p, dx * on + dy * off, dy * on + dx * off);
+  }
+}
+
 /**
  * Draw everything. Order: the cached stone, animated water and coin, things
  * on the floor, shadows, then the light map; then what glows by its own
@@ -254,6 +275,7 @@ export function drawBoard(
   aim: Aim | null = null,
   lit = true,
   pointed: readonly Vec[] = [],
+  shown: Shown = {},
 ): void {
   const { ctx } = view;
   const g = s.grid;
@@ -412,6 +434,13 @@ export function drawBoard(
   if (s.horn) ring(ctx, s.horn, HORN.hold, B.gold);
   for (const d of s.darks) ring(ctx, d, DARK.radius, B.awen);
   ctx.globalAlpha = 1;
+  if (shown.ways) {
+    ctx.globalAlpha = 0.75;
+    for (const way of shown.ways) drawWay(ctx, g, way);
+    ctx.globalAlpha = 1;
+  }
+  const picked = shown.picked == null ? undefined : s.entities.find((e) => e.id === shown.picked);
+  if (picked) brackets(ctx, picked.px + (picked.x - picked.px) * alpha, picked.py + (picked.y - picked.py) * alpha, B.bone, 4 * PX);
   // What the lesson is talking about: every tile of it, and an arrow over the last.
   for (const p of pointed) brackets(ctx, p.x, p.y, B.bone, 6 * PX);
   const last = pointed.at(-1);

@@ -76,7 +76,7 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
     name: 'Steward',
     tools: [
       { tool: 'hand', label: 'Hand', icon: 'hand', hint: `${MEANS.hand.short} Right-click sets them all down.` },
-      { tool: 'dig', label: 'Dig', icon: 'dig', hint: 'Mark rock for the Coblynau. Click or drag; right-click or click again to unmark. Click a creature to read its page.' },
+      { tool: 'dig', label: 'Dig', icon: 'dig', hint: 'Mark rock for the Coblynau. Click or drag; right-click or click again to unmark. Click a creature to see how it does and read its page.' },
     ],
   },
   { name: 'Voice', tools: VOICE },
@@ -123,6 +123,7 @@ export interface ToolbarHandlers {
   onSpeed(speed: number): void;
   onRestart(): void;
   onUndo(): void;
+  onWays(): void;
 }
 
 export interface Toolbar {
@@ -134,6 +135,8 @@ export interface Toolbar {
   setSound(on: boolean): void;
   /** Whether there is a stroke to take back. */
   setUndo(can: boolean): void;
+  /** Whether the mortals' way in is being shown. */
+  setWays(on: boolean): void;
   setPaused(paused: boolean): void;
   setSpeed(speed: number): void;
   /** Grey out what the purse or the awen cannot pay for, count down resting words, and show only the words this level allows. */
@@ -202,6 +205,11 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   undo.setAttribute('aria-keyshortcuts', 'Z');
   undo.disabled = true;
   undo.addEventListener('click', h.onUndo);
+  const ways = el('button', { className: 'btn btn--square', title: "Show the mortals' way in from each Gate (full stop). A cross is rock they would dig through. It shows by itself while you place an engine or a door." }, [iconCanvas('ways', 2)]);
+  ways.setAttribute('aria-label', "The mortals' way in, key full stop");
+  ways.setAttribute('aria-keyshortcuts', '.');
+  ways.setAttribute('aria-pressed', 'false');
+  ways.addEventListener('click', h.onWays);
   const soundIcon = iconCanvas('horn', 2);
   const soundLabel = el('span', { className: 'tool-label', text: 'Off' });
   const sound = el('button', { className: 'btn btn--tool', title: 'Sound: three drones and a dripping roof.' }, [soundIcon, soundLabel]);
@@ -209,7 +217,7 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   sound.setAttribute('aria-label', 'Sound: off');
   sound.addEventListener('click', h.onSound);
   // Beside the Steward's own tools: on screen on a phone, and clear of the Mixer when that is open.
-  root.children[0]!.querySelector('.tool-group-row')!.append(undo);
+  root.children[0]!.querySelector('.tool-group-row')!.append(undo, ways);
   root.children[0]!.after(group('Time', [pause, ...speedButtons, restart]), group('Sound', [sound]));
   const bar: Toolbar = {
     root,
@@ -232,6 +240,10 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
     },
     setUndo(can) {
       if (undo.disabled === can) undo.disabled = !can;
+    },
+    setWays(on) {
+      ways.setAttribute('aria-pressed', String(on));
+      ways.classList.toggle('active', on);
     },
     setPaused(paused) {
       setIcon(pauseIcon, paused ? 'play' : 'pause', 2);

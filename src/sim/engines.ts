@@ -43,7 +43,7 @@ export function armTrap(s: GameState, t: Trap): void {
     return;
   }
   const name = ENGINES[t.kind].name.toLowerCase();
-  addLog(s, t.spent ? `The ${name} is set again.` : `The Coblynau have finished the ${name}. It is now a surprise.`);
+  addLog(s, t.spent ? `The ${name} is set again.` : `The Coblynau have finished the ${name}. It is now a surprise.`, { about: 'works', at: t });
   if (!t.spent) s.book.engines += 1;
   Object.assign(t, { progress: 1, built: true, spent: false, until: 0 } satisfies Partial<Trap>);
 }
@@ -57,7 +57,7 @@ function spendTrap(s: GameState, t: Trap): void {
 export function smashTrap(s: GameState, t: Trap): void {
   Object.assign(t, { progress: 0, built: false, spent: true, until: 0 } satisfies Partial<Trap>);
   emit(s, { kind: 'smash', x: t.x, y: t.y });
-  addLog(s, `The sapper has had the ${ENGINES[t.kind].name.toLowerCase()} to pieces. It wants setting again.`);
+  addLog(s, `The sapper has had the ${ENGINES[t.kind].name.toLowerCase()} to pieces. It wants setting again.`, { about: 'works', urgent: true, at: t });
 }
 
 /** Down to the waist: hurt first, then slowed, so the pit's own blow is an ordinary one. */
@@ -72,7 +72,7 @@ export function springTrap(s: GameState, t: Trap, e: Entity): void {
   const who = BESTIARY[e.kind].name;
   if (t.kind === 'pit') {
     spendTrap(s, t);
-    addLog(s, `The ${who} goes into the pit to the waist, and comes out slower.`);
+    addLog(s, `The ${who} goes into the pit to the waist, and comes out slower.`, { about: 'mortals', at: t });
     intoPit(s, e);
   } else if (t.kind === 'snare') {
     spendTrap(s, t);
@@ -81,7 +81,7 @@ export function springTrap(s: GameState, t: Trap, e: Entity): void {
       return;
     }
     e.held = st.effect;
-    addLog(s, `Cold iron closes on the ${who}'s ankle. ${st.effect} seconds is a long time.`);
+    addLog(s, `Cold iron closes on the ${who}'s ankle. ${st.effect} seconds is a long time.`, { about: 'mortals', at: t });
   } else if (t.kind === 'bell') {
     spendTrap(s, t);
     s.alarm = { x: t.x, y: t.y, until: s.time + st.effect };
@@ -89,7 +89,7 @@ export function springTrap(s: GameState, t: Trap, e: Entity): void {
       if (isHero(o) && distBetween(o, t) <= BELL.dread) o.morale = Math.max(0, o.morale - BELL.nerve);
       if (isCreature(o) && o.task === 'sleep' && hearsBell(s, o)) Object.assign(o, { task: 'idle', timer: 0 } satisfies Partial<Entity>);
     }
-    addLog(s, `The ${who} has rung himself in. The hall is up, and coming.`);
+    addLog(s, `The ${who} has rung himself in. The hall is up, and coming.`, { about: 'mortals', urgent: true, at: t });
   }
 }
 
@@ -123,7 +123,7 @@ export function grabHoard(s: GameState, t: Trap, e: Entity): void {
   e.held = ENGINES.hoard.stats.effect;
   if (t.until > 0) return;
   t.until = s.time + HOARD.open;
-  addLog(s, `The ${BESTIARY[e.kind].name} has found the hoard, and is filling his pockets with lead.`);
+  addLog(s, `The ${BESTIARY[e.kind].name} has found the hoard, and is filling his pockets with lead.`, { about: 'mortals', at: e });
 }
 
 // ---------- the boulder ----------
@@ -150,7 +150,7 @@ function releaseBoulder(s: GameState, t: Trap): void {
       if (!s.entities.some((e) => isHero(e) && isReal(e) && Math.round(e.x) === x && Math.round(e.y) === y)) continue;
       spendTrap(s, t);
       s.boulders.push({ x: t.x, y: t.y, dx: d.x, dy: d.y, travelled: 0, hit: [], pushed: [] });
-      addLog(s, 'The wedge is kicked. The boulder has somewhere to be.');
+      addLog(s, 'The wedge is kicked. The boulder has somewhere to be.', { about: 'works' });
       return;
     }
   }
@@ -192,7 +192,7 @@ function roll(s: GameState, b: Boulder, dt: number): void {
     }
     if (there) {
       if (pit.built) spendTrap(s, pit);
-      addLog(s, `The boulder puts ${b.pushed.length === 1 ? 'a mortal' : `${b.pushed.length} mortals`} in the pit and rolls on over the top.`);
+      addLog(s, `The boulder puts ${b.pushed.length === 1 ? 'a mortal' : `${b.pushed.length} mortals`} in the pit and rolls on over the top.`, { about: 'mortals' });
     }
     if (there || !pit) b.pushed = [];
   }

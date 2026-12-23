@@ -127,7 +127,7 @@ export function tickBeds(s: GameState, dt: number): void {
     s.bedless = 0;
     return;
   }
-  if (s.bedless === 0) addLog(s, `${freeDry === -1 ? 'Somebody has' : `${-freeDry} have`} no bed. Lay more Lair, or they will find another hall.`);
+  if (s.bedless === 0) addLog(s, `${freeDry === -1 ? 'Somebody has' : `${-freeDry} have`} no bed. Lay more Lair, or they will find another hall.`, { about: 'beasts', urgent: true });
   s.bedless += dt;
   if (s.bedless < HALL.patience) return;
   const newest = s.entities.filter(isCreature).reduce<Entity | null>((a, b) => (a && a.id > b.id ? a : b), null);
@@ -135,5 +135,5 @@ export function tickBeds(s: GameState, dt: number): void {
   if (!newest) return;
   removeEntity(s, newest);
   writeOff(s, newest, 'homeless');
-  addLog(s, `With nowhere to lie down, ${fullName(newest)} has gone.`);
+  addLog(s, `With nowhere to lie down, ${fullName(newest)} has gone.`, { about: 'beasts', urgent: true });
 }

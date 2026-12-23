@@ -64,7 +64,7 @@ export function putDown(s: GameState, e: Entity): void {
 export function tipIn(s: GameState, e: Entity): void {
   if (!e.captive) return;
   s.brews.push({ who: e.captive, left: CAULDRON.seconds, lit: false });
-  addLog(s, `${fullName(e.captive)} goes into the Cauldron.`);
+  addLog(s, `${fullName(e.captive)} goes into the Cauldron.`, { about: 'beasts', at: e });
   e.captive = null;
 }
 
@@ -77,7 +77,7 @@ function rise(s: GameState, who: Entity, p: Vec): void {
   s.entities.push(who);
   strikeOut(s, who);
   emit(s, { kind: 'whole', x: p.x, y: p.y });
-  addLog(s, `${fullName(who)} climbs out of the Cauldron as good as ever, and says nothing about it.`);
+  addLog(s, `${fullName(who)} climbs out of the Cauldron as good as ever, and says nothing about it.`, { about: 'beasts', at: who });
 }
 
 export function tickCauldron(s: GameState, dt: number): void {
@@ -88,7 +88,7 @@ export function tickCauldron(s: GameState, dt: number): void {
   const [tile] = cauldronTiles(s);
   if (!tile) {
     s.brews = [];
-    addLog(s, 'The Cauldron has gone, and whoever was in it.');
+    addLog(s, 'The Cauldron has gone, and whoever was in it.', { about: 'beasts', urgent: true });
     return;
   }
   if (!first.lit) {
