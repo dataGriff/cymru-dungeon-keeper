@@ -71,6 +71,7 @@ import {
   tilesOf,
   regionSizeAt,
 } from './grid';
+import { cauldronTiles, nextBody, putDown, takeUp, tipIn, uneasy } from './cauldron';
 import { dropCaptive, emptyCells, letOut, lockUp, nextToFetch, rescueFor, shoulder } from './cells';
 import { eatAt, eggsAt, foundBare, fullNests } from './hatchery';
 import { heedsHorn, hornPost } from './horn';
@@ -253,7 +254,7 @@ export function flee(s: GameState, e: Entity, threat: Vec, dt: number): void {
 /** Close on `foe` and swing when in reach. False if there is no way to him, and then it stops trying for a while. */
 export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: Mover): boolean {
   if (e.task !== 'chase' || e.targetId !== foe.id) {
-    if (e.task !== 'chase' && (e.kind === 'cwn' || e.kind === 'gwyllgi')) emit(s, { kind: 'bay', x: e.x, y: e.y, id: e.id });
+    if (e.task !== 'chase' && (e.kind === 'cwn' || e.kind === 'gwyllgi') && !e.silent) emit(s, { kind: 'bay', x: e.x, y: e.y, id: e.id });
     e.task = 'chase';
     e.targetId = foe.id;
     e.repath = 0;
@@ -328,14 +329,15 @@ function squabble(s: GameState, e: Entity, dt: number): void {
   const region = regionsOf(s.grid, t).find((r) => r.some((p) => sameTile(p, here)));
   if (!region) return;
   for (const o of s.entities) {
-    if (o === e || !isCreature(o) || !dislikes(e.kind, o.kind)) continue;
+    if (o === e || !isCreature(o) || !(dislikes(e.kind, o.kind) || uneasy(e, o))) continue;
     const ot = tileOf(o);
     if (!region.some((p) => sameTile(p, ot))) continue;
     e.temper = Math.min(100, e.temper + SQUABBLE_RATE * dt);
     if (s.time - s.squabbleLogAt >= SQUABBLE_LOG_GAP) {
       s.squabbleLogAt = s.time;
       const room = t === Tile.Lair ? 'Lair' : 'Pool';
-      addLog(s, `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`);
+      const [quick, dead] = e.silent ? [o, e] : [e, o];
+      addLog(s, uneasy(e, o) ? `${fullName(quick)} does not care to share a ${room} with ${fullName(dead)}, who has been dead. Build them separate rooms.` : `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`);
     }
   }
 }
@@ -355,7 +357,7 @@ function claimedTrap(s: GameState, id: number, self: Entity): boolean {
   return s.entities.some((o) => o !== self && o.task === 'build' && o.targetId === id);
 }
 
-/** An engine to build or set again, else a beaten mortal to fetch, else the nearest pile (if the Treasury has room for it), else the nearest unclaimed marked rock. */
+/** An engine to build or set again, else a beaten mortal to fetch, else the nearest pile (if the Treasury has room for it), else one of the hall's dead, else the nearest unclaimed marked rock. */
 function findWork(s: GameState, e: Entity): boolean {
   const here = tileOf(e);
   const field = dijkstra(s.grid, here, 'worker');
@@ -400,6 +402,12 @@ function findWork(s: GameState, e: Entity): boolean {
   if (bestDrop && setPath(s, e, bestDrop, 'floor')) {
     e.task = 'gather';
     e.target = bestDrop;
+    return true;
+  }
+  // The hall's own dead last a minute, so they come after the gold.
+  for (const body of nextBody(s, e)) {
+    if (steps(body) === Infinity || !setPath(s, e, body, 'floor')) continue;
+    Object.assign(e, { task: 'toFallen', target: { x: body.x, y: body.y }, targetId: body.who.id } satisfies Partial<Entity>);
     return true;
   }
   let bestRock: Vec | null = null;
@@ -476,6 +484,24 @@ export function updateWorker(s: GameState, e: Entity, dt: number): void {
       lockUp(s, e.captive, cell);
       e.captive = null;
       idle(e, 0.3);
+    }
+    return;
+  }
+  if (e.captive) {
+    const pot = cauldronTiles(s).sort((a, b) => distBetween(e, a) - distBetween(e, b))[0];
+    if (!pot) putDown(s, e);
+    else if (seekTile(s, e, pot, 'toCauldron', dt)) {
+      tipIn(s, e);
+      idle(e, 0.3);
+    }
+    return;
+  }
+  if (e.task === 'toFallen') {
+    const body = s.fallen.find((f) => f.who.id === e.targetId);
+    if (!body) idle(e, 0);
+    else if (walk(s, e, dt)) {
+      takeUp(s, e, body);
+      idle(e, 0);
     }
     return;
   }

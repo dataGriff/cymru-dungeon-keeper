@@ -9,6 +9,8 @@ export const ROOM_COST: Record<RoomTile, number> = {
   [Tile.Pool]: roomCost('pool'),
   [Tile.Sparring]: roomCost('sparring'),
   [Tile.Cells]: roomCost('cells'),
+  /** For the whole of it. */
+  [Tile.Cauldron]: roomCost('cauldron'),
 };
 
 /** The tile each room is painted with. */
@@ -19,6 +21,7 @@ export const ROOM_TILE: Record<RoomKey, RoomTile> = {
   pool: Tile.Pool,
   sparring: Tile.Sparring,
   cells: Tile.Cells,
+  cauldron: Tile.Cauldron,
 };
 
 export const GOLD_SEAM_PAYOUT = 25;

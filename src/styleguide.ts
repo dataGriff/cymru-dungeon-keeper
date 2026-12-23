@@ -243,6 +243,7 @@ function tiles(): HTMLElement {
     [Tile.Pool, 'pool'],
     [Tile.Sparring, 'sparring floor'],
     [Tile.Cells, 'cells'],
+    [Tile.Cauldron, 'cauldron'],
     [Tile.Portal, 'portal'],
     [Tile.Heart, 'heart'],
     [Tile.Gate, 'gate'],
@@ -253,6 +254,7 @@ function tiles(): HTMLElement {
     const g = createGrid(3, 3, t === Tile.Rock || t === Tile.Gold ? Tile.Floor : t);
     for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) if (t === Tile.Portal || t === Tile.Heart || t === Tile.Gate) setTile(g, x, y, Tile.Floor);
     setTile(g, 1, 1, t);
+    if (t === Tile.Cauldron) for (const i of [0, 1, 2]) for (const [x, y] of [[2, i], [i, 2]] as const) setTile(g, x, y, Tile.Floor); // two by two
     if (t === Tile.Rock || t === Tile.Gold) for (let x = 0; x < 3; x++) setTile(g, x, 0, t);
     const c = canvas(3 * TILE, 3 * TILE, (ctx) => {
       for (let y = 0; y < 3; y++)

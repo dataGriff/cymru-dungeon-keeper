@@ -12,7 +12,8 @@ import {
   type TradeKind, type HeroKind } from '../data/bestiary';
 import { DOORS, DOOR_ORDER, type DoorKind, isDoor } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
-import { MANUAL_DOORS_FIRST_PAGE, MANUAL_ENGINES_FIRST_PAGE, MANUAL_MEANS_FIRST_PAGE } from '../data/pages';
+import { PAGED_ROOMS, type PagedRoom, ROOM_PAGES, isPagedRoom } from '../data/room-pages';
+import { MANUAL_DOORS_FIRST_PAGE, MANUAL_ENGINES_FIRST_PAGE, MANUAL_MEANS_FIRST_PAGE, MANUAL_ROOMS_FIRST_PAGE } from '../data/pages';
 import { MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
 import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
@@ -29,7 +30,7 @@ export interface Manual {
   /** Turn to the Engines of the Hall section, which has the doors in it. */
   openEngine(kind: EngineKind | DoorKind): void;
   /** Turn to the hand, the horn or a word of power. */
-  openMeans(kind: MeansKind): void;
+  openMeans(kind: MeansKind | PagedRoom): void;
   /** Who is in the hall, for the names on their kind's page. */
   setHall(entities: readonly Entity[]): void;
   /** Unlock state per page; re-renders the open page when it changes. */
@@ -55,7 +56,7 @@ const APPETITE_LABEL: Record<string, string> = {
 };
 
 /** The means are drawn with their toolbar icons. */
-const MEANS_ICON: Record<MeansKind, IconName> = { hand: 'hand', horn: 'call', mend: 'mend', dark: 'dark', haste: 'haste', fall: 'fall' };
+const MEANS_ICON: Record<MeansKind | PagedRoom, IconName> = { cells: 'cells', cauldron: 'cauldron', hand: 'hand', horn: 'call', mend: 'mend', dark: 'dark', haste: 'haste', fall: 'fall' };
 
 const PORTRAIT = 112;
 const PORTRAIT_PX = 7; // 16x16 logical pixels at 7px = 112x112
@@ -65,11 +66,15 @@ export function createManual(h: ManualHandlers): Manual {
   let pages: Pages | null = null;
   /** When set, the page shows an engine, or one of the steward's means, instead of a beast. */
   let engine: EngineKind | DoorKind | null = null;
-  let means: MeansKind | null = null;
+  let means: MeansKind | PagedRoom | null = null;
   const meansTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   meansTabs.setAttribute('role', 'tablist');
   meansTabs.setAttribute('aria-label', "The Steward's Means");
   const meansButtons = new Map<MeansKind, HTMLButtonElement>();
+  const roomTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
+  roomTabs.setAttribute('role', 'tablist');
+  roomTabs.setAttribute('aria-label', 'Rooms');
+  const roomButtons = new Map<PagedRoom, HTMLButtonElement>();
   const engineTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   engineTabs.setAttribute('role', 'tablist');
   engineTabs.setAttribute('aria-label', 'Engines of the Hall');
@@ -123,6 +128,7 @@ export function createManual(h: ManualHandlers): Manual {
     sectionLabel,
     tabs,
     engineTabs,
+    roomTabs,
     meansTabs,
     el('div', { className: 'manual-head' }, [portrait, el('div', { className: 'manual-title' }, [name, gloss])]),
     faded,
@@ -145,8 +151,8 @@ export function createManual(h: ManualHandlers): Manual {
   const stateOf = (kind: BeastKind): 'unseen' | 'seen' | 'studied' => pages?.[kind] ?? 'studied';
 
   /** Show which tab is open, in whichever section it is. */
-  const markTabs = (open: BeastKind | EngineKind | DoorKind | MeansKind): void => {
-    for (const group of [tabButtons, engineButtons, meansButtons]) {
+  const markTabs = (open: BeastKind | EngineKind | DoorKind | MeansKind | PagedRoom): void => {
+    for (const group of [tabButtons, engineButtons, roomButtons, meansButtons]) {
       for (const [k, b] of group) {
         b.classList.toggle('active', k === open);
         b.setAttribute('aria-selected', String(k === open));
@@ -194,11 +200,18 @@ export function createManual(h: ManualHandlers): Manual {
     ]);
   };
 
-  const openMeans = (kind: MeansKind): void => {
+  const openMeans = (kind: MeansKind | PagedRoom): void => {
     if (means !== kind) turnPage();
     means = kind;
     engine = null;
     markTabs(kind);
+    if (isPagedRoom(kind)) {
+      const { source = '', ...entry } = ROOM_PAGES[kind];
+      openPlain('Rooms', MANUAL_ROOMS_FIRST_PAGE + PAGED_ROOMS.indexOf(kind), entry, entry.figures);
+      story.textContent = `The story. ${source}`;
+      story.classList.toggle('hidden', source === '');
+      return;
+    }
     openPlain("The Steward's Means", MANUAL_MEANS_FIRST_PAGE + MEANS_ORDER.indexOf(kind), MEANS[kind], MEANS[kind].figures);
   };
 
@@ -300,6 +313,13 @@ export function createManual(h: ManualHandlers): Manual {
     b.addEventListener('click', () => openEngine(kind));
     engineButtons.set(kind, b);
     engineTabs.append(b);
+  }
+  for (const kind of PAGED_ROOMS) {
+    const b = el('button', { className: 'btn btn--tab', text: ROOM_PAGES[kind].name });
+    b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => openMeans(kind));
+    roomButtons.set(kind, b);
+    roomTabs.append(b);
   }
   for (const kind of MEANS_ORDER) {
     const b = el('button', { className: 'btn btn--tab', text: MEANS[kind].name });

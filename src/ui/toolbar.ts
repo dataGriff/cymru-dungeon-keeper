@@ -9,7 +9,7 @@ import { type RoomTile, Tile } from '../sim/grid';
 import { el } from './dom';
 import { type IconName, iconCanvas, setIcon } from './icons';
 
-export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells' | EngineKind | DoorKind;
+export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells' | 'cauldron' | EngineKind | DoorKind;
 export type TrapTool = EngineKind;
 export const isTrapTool = (t: Tool): t is TrapTool => t in ENGINES;
 
@@ -20,6 +20,7 @@ export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind 
   pool: Tile.Pool,
   sparring: Tile.Sparring,
   cells: Tile.Cells,
+  cauldron: Tile.Cauldron,
 };
 
 /** Keyboard shortcut per tool. */
@@ -32,6 +33,7 @@ export const TOOL_KEYS: Record<Tool, string> = {
   pool: 'p',
   sparring: 'a',
   cells: 'x',
+  cauldron: 'v',
   pit: 'i',
   boulder: 'b',
   snare: 's',
@@ -97,6 +99,7 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
       { tool: 'pool', label: 'Pool', icon: 'pool', cost: ROOM_COST[Tile.Pool], hint: 'Paint onto floor. The water-beasts rest here. Right-click or click again to sell for half.' },
       { tool: 'sparring', label: 'Sparring', icon: 'sparring', cost: ROOM_COST[Tile.Sparring], hint: `Paint onto floor. Idle creatures practise here, a gold piece a bout, until they are ${RANKS[SPARRING.upTo]?.name ?? ''}. Right-click or click again to sell for half.` },
       { tool: 'cells', label: 'Cells', icon: 'cells', cost: ROOM_COST[Tile.Cells], hint: 'Paint onto floor. Beaten mortals are carried here alive, one to a tile; what to do with them is asked beside the manual. Right-click or click again to sell for half.' },
+      { tool: 'cauldron', label: 'Cauldron', icon: 'cauldron', cost: ROOM_COST[Tile.Cauldron], hint: 'Set down whole, on two tiles by two. The hall\'s dead are carried to it, and for awen they come back without a voice. One to a hall. Right-click or click again to sell for half.' },
     ],
   },
   {

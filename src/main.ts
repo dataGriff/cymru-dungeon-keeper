@@ -1,6 +1,7 @@
 import { BESTIARY } from './data/bestiary';
 import { isDoor } from './data/doors';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
+import { isPagedRoom } from './data/room-pages';
 import { DARK, HORN, MEANS, type WordKind, isWord } from './data/steward';
 import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
 import { loadSpriteSheet } from './render/sprites';
@@ -251,6 +252,7 @@ function main(): void {
     } else if (tool === 'horn') manual.openMeans(tool);
     toolbar.setActive(tool);
     if (isTrapTool(tool) || isDoor(tool)) manual.openEngine(tool);
+    else if (isPagedRoom(tool)) manual.openMeans(tool);
   };
   const toolbar = createToolbar({
     onTool: pickTool,
@@ -547,6 +549,7 @@ function main(): void {
       return;
     }
     const room = TOOL_ROOM[tool];
+    if (tool === 'cauldron' && !firstClick) return;
     if (secondary) {
       if (t === room) paintRoom(state, p.x, p.y, room);
     } else if (t === Tile.Floor || (firstClick && t === room)) paintRoom(state, p.x, p.y, room);
@@ -663,9 +666,9 @@ function main(): void {
   /** How the board should mark the tile under the pointer for the tool in hand. */
   const aimAt = (p: Vec): Aim | null => {
     const tool = toolbar.active;
-    if (tool !== 'horn' && !isWord(tool) && !isDoor(tool) && !(tool === 'hand' && state.hand.length > 0)) return null;
+    if (tool !== 'horn' && tool !== 'cauldron' && !isWord(tool) && !isDoor(tool) && !(tool === 'hand' && state.hand.length > 0)) return null;
     const ok = refusal(state, p, tool) === '';
-    return tool === 'horn' ? { ok, radius: HORN.hold } : tool === 'dark' ? { ok, radius: DARK.radius } : { ok };
+    return tool === 'horn' ? { ok, radius: HORN.hold } : tool === 'dark' ? { ok, radius: DARK.radius } : tool === 'cauldron' ? { ok, big: tileAt(state.grid, p.x, p.y) !== Tile.Cauldron } : { ok };
   };
   const cursorCreature = (): Entity | null => {
     if (!cursor) return null;

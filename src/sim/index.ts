@@ -11,6 +11,7 @@ export * from './engines';
 export * from './doors';
 export * from './horn';
 export * from './awen';
+export * from './cauldron';
 export * from './cells';
 export * from './veterans';
 

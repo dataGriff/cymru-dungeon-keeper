@@ -310,6 +310,31 @@ function cellsGrid(g: Grid, x: number, y: number): TileGrid {
   return out;
 }
 
+function cauldronGrid(g: Grid, x: number, y: number): TileGrid {
+  // A quarter of it: which quarter is told by the neighbours.
+  const out = floorGrid(g, x, y, (X, Y) => (hash2(X, Y, 111) < 0.2 ? B.cauldron.soot : hash2(X, Y, 112) < 0.5 ? B.cauldron.flag[0] : B.cauldron.flag[1]));
+  stamp(out, 'tile.cauldron', tileAt(g, x - 1, y) === Tile.Cauldron ? -LP : 0, tileAt(g, x, y - 1) === Tile.Cauldron ? -LP : 0);
+  roomEdges(out, g, x, y, B.cauldron.edge, B.cauldron.edgeDark);
+  return out;
+}
+
+/** The surface of it, over the static tiles: still when it is empty, and on the move when it is not. */
+export function drawBroth(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, busy: boolean): void {
+  const still = busy ? t : 0;
+  for (let i = 0; i < (busy ? 9 : 4); i++) {
+    const a = i * 2.4 + Math.floor(still * 3 + i * 0.7) * 1.7;
+    const [lx, ly] = [14 + Math.round(Math.cos(a) * 6.5), 9 + Math.round(Math.sin(a) * 1.6)];
+    ctx.fillStyle = B.cauldron.broth[busy ? 1 + (i % 2) : 1] as string;
+    ctx.fillRect(x * TILE + lx * PX, y * TILE + ly * PX, PX * (1 + (i % 2)), PX);
+    if (busy && i < 4) {
+      const up = (still * 5 + i * 3.1) % 9;
+      ctx.globalAlpha = 1 - up / 9;
+      ctx.fillRect(x * TILE + (8 + i * 4) * PX, y * TILE + Math.round(6 - up) * PX, PX, PX);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
 /** The front of a cell, over whoever is in it. */
 export const drawBars = (ctx: CanvasRenderingContext2D, x: number, y: number): void => drawPixels(ctx, 'tile.bars', x * TILE, y * TILE, PX);
 
@@ -388,6 +413,8 @@ export function tileGrid(g: Grid, x: number, y: number): TileGrid {
       return sparringGrid(g, x, y);
     case Tile.Cells:
       return cellsGrid(g, x, y);
+    case Tile.Cauldron:
+      return cauldronGrid(g, x, y);
     case Tile.Heart:
       return heartGrid(g, x, y);
     case Tile.Portal:

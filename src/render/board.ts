@@ -1,7 +1,9 @@
 import { BESTIARY, HAFGAN } from '../data/bestiary';
 import { hidden } from '../sim/ai';
 import { eggsAt } from '../sim/hatchery';
+import { CAULDRON } from '../data/cauldron';
 import { CELLS } from '../data/cells';
+import { cauldronPlot } from '../sim/cauldron';
 import { prisonerAt, secondsFor } from '../sim/cells';
 import { DOORS } from '../data/doors';
 import { DARK, HORN } from '../data/steward';
@@ -16,7 +18,7 @@ import { Particles } from './particles';
 import { drawPixels, mapSize } from './pixels';
 import { type BeastTint, drawBeast, drawDoor, drawEngine } from './sprites';
 import { TileLayer, createTileLayer, syncTileLayer } from './tilelayer';
-import { PX, TILE, drawAnimatedTile, drawBars, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
+import { PX, TILE, drawAnimatedTile, drawBars, drawBroth, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
 
 export interface BoardView {
   canvas: HTMLCanvasElement;
@@ -98,6 +100,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
     tints.push({ color: B.ink, alpha: (1 - lit) * 0.72 });
     if (look.figureWash > 0) tints.push({ color: B.huntWash, alpha: look.figureWash });
   }
+  if (e.silent) tints.push({ color: B.cauldron.broth[1], alpha: 0.35 });
   if (e.flash > 0) tints.push({ color: B.hitFlash, alpha: Math.min(1, e.flash * 4) * 0.75 });
   // While Gwydion is hidden, he and his images are all beasts with a gold shine on them.
   const masked = glamour && e.kind === 'gwydion';
@@ -132,6 +135,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
   }
   if (e.dazed > 0) drawPixels(ctx, 'glyph.dazed', cx - 2 * PX, top - PX, PX, { color: B.gold });
   if (deaf) drawPixels(ctx, 'glyph.deaf', cx + 4 * PX, top, PX, { color: B.bone });
+  if (e.silent) drawPixels(ctx, 'glyph.silent', cx + 3 * PX, top - PX, PX);
   if (e.turned) drawPixels(ctx, 'glyph.turned', cx - 2 * PX, top - 3 * PX, PX);
   if (e.task === 'felled' || e.task === 'downed') {
     // How long he has been let alone, out of how long he must be; or how long he has left.
@@ -206,6 +210,8 @@ export interface Aim {
   ok: boolean;
   /** How far it reaches, in tiles. */
   radius?: number;
+  /** It takes up two tiles by two, and this is the top left. */
+  big?: boolean;
 }
 
 function ring(ctx: CanvasRenderingContext2D, at: Vec, radius: number, color: string): void {
@@ -265,6 +271,22 @@ export function drawBoard(
     ctx.globalAlpha = Math.max(0, 1 - (s.time - c.t) / CORPSE_SECONDS);
     drawBeast(ctx, c.kind, (c.x + 0.5) * TILE, (c.y + 1) * TILE - 2, SPRITE_PX, { facing: c.facing, action: 'dead' });
     ctx.globalAlpha = 1;
+  }
+  for (const f of s.fallen) {
+    ctx.globalAlpha = 0.4 + 0.6 * (f.left / CAULDRON.cold);
+    drawBeast(ctx, f.who.kind, (f.x + 0.5) * TILE, (f.y + 1) * TILE - 2, SPRITE_PX, { facing: f.who.facing, action: 'dead' });
+    ctx.globalAlpha = 1;
+  }
+  const [pot] = tilesOf(g, Tile.Cauldron);
+  if (pot) {
+    const brew = s.brews[0];
+    drawBroth(ctx, pot.x, pot.y, reduced ? 0 : t, brew?.lit ?? false);
+    if (brew) {
+      ctx.fillStyle = B.hp.back;
+      ctx.fillRect(pot.x * TILE + 12, (pot.y + 2) * TILE - 5, 32, 3);
+      ctx.fillStyle = B.awen;
+      ctx.fillRect(pot.x * TILE + 12, (pot.y + 2) * TILE - 5, Math.round(32 * (1 - brew.left / CAULDRON.seconds)), 3);
+    }
   }
   for (const d of s.drops) drawDrop(ctx, d.x, d.y, d.gold);
   for (const trap of s.traps) {
@@ -388,6 +410,7 @@ export function drawBoard(
   if (aim?.radius && aim.ok) ring(ctx, hover, aim.radius, B.bone);
   drawHand(ctx, s.hand, hover, t, reduced);
   const refused = aim !== null && !aim.ok;
+  if (aim?.big) for (const p of cauldronPlot(hover).slice(1)) if (inBounds(g, p.x, p.y)) brackets(ctx, p.x, p.y, refused ? B.refuse : B.bone, 4 * PX);
   brackets(ctx, hover.x, hover.y, refused ? B.refuse : isRock(tileAt(g, hover.x, hover.y)) ? B.markHover : B.bone, 4 * PX);
   if (refused) drawPixels(ctx, 'glyph.deaf', hover.x * TILE + 4.5 * PX, hover.y * TILE + 4.5 * PX, PX, { color: B.refuse });
 }

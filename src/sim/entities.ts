@@ -26,6 +26,8 @@ export type Task =
   | 'lulled'
   | 'felled'
   | 'downed'
+  | 'toFallen'
+  | 'toCauldron'
   | 'toDowned'
   | 'toCell'
   | 'toPrisoner'
@@ -114,6 +116,8 @@ export interface Entity {
   wise: boolean;
   /** One of Gwydion's images: how many blows before a creature sees through it. 0 for anything that is really there. */
   image: number;
+  /** Back from the dead, and without a voice. */
+  silent: boolean;
   /** His purse is already on the floor. */
   robbed: boolean;
   /** A mortal who has come round to it, and serves the hall. */
@@ -255,6 +259,7 @@ export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
     noFoe: 0,
     wise: false,
     image: 0,
+    silent: false,
     robbed: false,
     turned: false,
     captive: null,

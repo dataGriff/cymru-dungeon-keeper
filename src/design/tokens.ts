@@ -161,6 +161,13 @@ export const board = {
     edge: '#5e6270',
     edgeDark: '#101016',
   },
+  cauldron: {
+    flag: ['#2a2430', '#221d28'],
+    soot: '#16121a',
+    edge: '#6a5a78',
+    edgeDark: '#0e0a12',
+    broth: ['#1f5a52', '#3f9486', '#9fe8d8'],
+  },
   portal: {
     pit: '#06040a',
     rim: '#120a1c',
@@ -191,6 +198,7 @@ export const board = {
     treasury: '#ffc85a',
     pool: '#5aaaff',
     cells: '#9ab0d0',
+    cauldron: '#7fe0c8',
     coblyn: '#ffb45a',
     mortal: '#ffdca0',
     pwca: '#ffe650',

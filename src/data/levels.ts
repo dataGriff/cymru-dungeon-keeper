@@ -3,7 +3,7 @@
  * may answer the portal, the wave schedule, and how the level is won.
  *
  * Map legend:  # rock   * gold seam   . floor   H Heart   P Portal   G Gate
- *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor   C Cells
+ *              L Lair   F Hatchery    T Treasury   W Pool   S Sparring Floor   C Cells   K Cauldron
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
 import type { RoomKey } from './rooms';
@@ -53,6 +53,7 @@ export const LEGEND = {
   W: 'pool',
   S: 'sparring',
   C: 'cells',
+  K: 'cauldron',
 } as const;
 export type LegendChar = keyof typeof LEGEND;
 
@@ -116,7 +117,7 @@ export const THE_CAIRN: Level = {
   startGold: 150,
   goldFraction: 0.09,
   allowed: ['cwn', 'gwyllgi', 'teg'],
-  without: ['cells'],
+  without: ['cells', 'cauldron'],
   words: ['mend'],
   schedule: CAIRN,
   win: { kind: 'waves' },
@@ -151,7 +152,7 @@ export const THE_SEAM: Level = {
   startGold: 90,
   goldFraction: 0,
   allowed: ['cwn', 'pwca', 'gwyllgi', 'teg'],
-  without: ['cells'],
+  without: ['cells', 'cauldron'],
   words: ['mend', 'haste'],
   schedule: {
     name: 'The Seam',
@@ -197,6 +198,7 @@ export const THE_POOL: Level = {
   startGold: 180,
   goldFraction: 0.05,
   allowed: ALL_DENIZENS,
+  without: ['cauldron'],
   words: ['mend', 'dark', 'haste'],
   schedule: {
     name: 'The Pool',
