@@ -8,7 +8,9 @@ import { type Aim, type BoardView, boardReact, createBoardView, drawBoard, entit
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
+import { HONOURS, huntLightFor, titleFor } from './data/tasks';
 import { reportOn } from './sim/book';
+import { taskDone } from './sim/tasks';
 import { adviceFor } from './sim/advice';
 import { callWave } from './sim/calling';
 import { type Veteran, veteransOf } from './sim/veterans';
@@ -35,10 +37,11 @@ import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } fr
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTaught, setVeteransFor, slotInfo, slotText, taught, veteransFor } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, allTasksDone, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
+import { createTasksMenu } from './ui/tasks';
 import { createTitleScreen } from './ui/title';
 import { fromJSON, toJSON } from './sim/save';
 import { DOOR_SAYS, DROP_SAYS, HORN_SAYS, LIFT_SAYS, NOBODY_SAYS, WORD_SAYS } from './ui/refusals';
@@ -233,7 +236,7 @@ function main(): void {
   /** Brief the steward for a campaign hall, and go down. */
   const descend = async (index: number): Promise<void> => {
     const level = CAMPAIGN[index] ?? CAMPAIGN[0]!;
-    const { brought, year } = await showBriefing(app, level, index, veteransFor(index), chosenYear());
+    const { brought, year } = await showBriefing(app, level, index, veteransFor(index), chosenYear(), tasksDone(index));
     setChosenYear(year);
     startLevel(level, brought, undefined, year);
   };
@@ -416,17 +419,24 @@ function main(): void {
     });
     return el('label', { className: 'mixer-row' }, [el('span', { text: label }), sel]);
   };
+  /** Puts the Hunt's light among the themes once enough tasks are done. */
+  let offerHuntLight = (): void => {};
   const themeSelect = (): HTMLElement => {
     const sel = el('select');
-    for (const name of PICKABLE) {
+    const offer = (name: Settings['theme']): void => {
       const o = el('option', { text: THEMES[name].label });
       o.value = name;
       o.selected = settings.theme === name;
       sel.append(o);
-    }
+    };
+    PICKABLE.forEach(offer);
+    offerHuntLight = () => {
+      if (huntLightFor(allTasksDone()) && sel.options.length === PICKABLE.length) offer('hunt');
+    };
+    offerHuntLight();
     sel.setAttribute('aria-label', 'Theme');
     sel.addEventListener('change', () => {
-      settings.theme = sel.value === 'contrast' ? 'contrast' : 'hall';
+      settings.theme = sel.value as Settings['theme'];
       saveSettings(settings);
       applySettings(settings);
       applyTheme();
@@ -458,7 +468,8 @@ function main(): void {
   const hall = el('details', { className: 'desk-menu' }, [el('summary', { className: 'btn btn--menu', text: 'Hall' }), hallMenu.panel]);
   hall.addEventListener('toggle', hallMenu.refresh);
   // Only one desk menu open at a time.
-  const menus = [hall, mixer, settingsPanel];
+  const tasksMenu = createTasksMenu();
+  const menus = [hall, tasksMenu.root, mixer, settingsPanel];
   for (const m of menus) m.addEventListener('toggle', () => {
     if (m.open) for (const o of menus) if (o !== m) o.open = false;
   });
@@ -860,7 +871,8 @@ function main(): void {
   const auto = slotInfo('auto');
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
-    levels: CAMPAIGN.map((l, i) => ({ name: l.name, lesson: l.lesson, kept: keptIn(i) })),
+    levels: CAMPAIGN.map((l, i) => ({ name: l.name, lesson: l.lesson, kept: keptIn(i), tasks: tasksDone(i) })),
+    rank: titleFor(allTasksDone()),
     taught: taught(),
     autosave: typeof auto === 'object' ? `${auto.level}, wave ${auto.wave} of ${auto.waves}` : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
@@ -947,6 +959,7 @@ function main(): void {
     hud.update(state, paused, speed);
     toolbar.update(state);
     log.update(state);
+    tasksMenu.update(state);
     const advice = started ? adviceFor(state) : null;
     if (lesson && advice?.key !== 'novault') {
       if (pointedOut?.key !== lesson.key) pointedOut = { key: lesson.key, where: whereabouts(lesson) };
@@ -972,12 +985,19 @@ function main(): void {
       lastStatus = state.status;
       clearAutosaveOf(state);
       const campaignIndex = campaignIndexOf(state.level);
-      if (state.status === 'won' && campaignIndex !== null) setKept(campaignIndex, state.year);
+      let honours: string[] = [];
+      if (state.status === 'won' && campaignIndex !== null) {
+        setKept(campaignIndex, state.year);
+        const before = allTasksDone();
+        setTasksDone(campaignIndex, (state.level.tasks ?? []).filter((k) => taskDone(state, k)));
+        honours = HONOURS.filter((h) => h.from > before && h.from <= allTasksDone()).map((h) => h.text);
+        offerHuntLight();
+      }
       if (state.status === 'won' && campaignIndex !== null && campaignIndex + 1 < CAMPAIGN.length) {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         setVeteransFor(nextIndex, veteransOf(state));
-        overlay.show('won', reportOn(state)!, {
+        overlay.show('won', reportOn(state)!, honours, {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
@@ -987,7 +1007,7 @@ function main(): void {
       } else {
         if (state.status === 'won' && campaignIndex !== null) setCampaignProgress(campaignIndex);
         const report = reportOn(state);
-        if (state.status !== 'playing' && report) overlay.show(state.status, report);
+        if (state.status !== 'playing' && report) overlay.show(state.status, report, honours);
       }
     }
     requestAnimationFrame(frame);

@@ -87,7 +87,8 @@ export function deserialize(raw: SaveData): GameState {
     graceUntil: rest.graceUntil ?? 0,
     late: rest.late ?? 0,
     held: rest.held ?? 0,
-    book: rest.book ?? newBook(),
+    book: { ...newBook(), ...structuredClone(rest.book ?? {}) },
+    taskSaid: rest.taskSaid ?? [],
     lesson: rest.lesson ?? null,
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };

@@ -555,6 +555,35 @@
     padding-left: var(--sp-5);
     border-left: 2px solid var(--danger);
   }
+  .tasks {
+    display: grid;
+    gap: var(--sp-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .task {
+    display: flex;
+    gap: var(--sp-5);
+    justify-content: space-between;
+    font-size: var(--fs-small);
+  }
+  .task-now {
+    flex: none;
+    font-family: var(--font-hud);
+    color: var(--text-dim);
+  }
+  .task--done .task-now,
+  .task--held .task-now {
+    color: var(--awen);
+  }
+  .account-tasks {
+    margin: var(--sp-5) 0;
+  }
+  .account-honour {
+    margin: 0 0 var(--sp-4);
+    color: var(--accent);
+  }
   .account-figures {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -637,6 +666,19 @@
     background: var(--surface);
     border: 1px solid var(--accent-dim);
     box-shadow: var(--shadow-card);
+  }
+  /* On a narrow screen every panel starts from the desk's own left edge, whichever button opened it. */
+  @media (max-width: 720px) {
+    .desk {
+      position: relative;
+    }
+    .desk-menu {
+      position: static;
+    }
+    .desk-panel {
+      z-index: var(--z-menu);
+      max-width: 100%;
+    }
   }
   .desk-column {
     flex-direction: column;

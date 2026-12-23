@@ -3,6 +3,8 @@
  * autosave, written after each wave and whenever the page is hidden, and
  * three slots the player fills by hand.
  */
+import { CAMPAIGN } from '../data/levels';
+import { type Task, taskKey } from '../data/tasks';
 import { YEARS, type YearKey, isYear } from '../data/years';
 import type { GameState } from '../sim/game';
 import { type Veteran, readVeterans } from '../sim/veterans';
@@ -130,6 +132,33 @@ export function chosenYear(): YearKey {
 export function setChosenYear(year: YearKey): void {
   try {
     localStorage.setItem(YEAR_KEY, year);
+  } catch {
+    /* ignore */
+  }
+}
+
+const TASKS_KEY = 'annwn.tasks.v1';
+/** The tasks done in each campaign hall, by the names in data/tasks.ts, whichever game each was done in. */
+function readTasks(): Record<string, string[]> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TASKS_KEY) ?? '{}') as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : []]));
+  } catch {
+    return {};
+  }
+}
+/** Which of a campaign hall's tasks have been done, in the order it asks for them. */
+export function tasksDone(index: number): boolean[] {
+  const done = readTasks()[String(index)] ?? [];
+  return (CAMPAIGN[index]?.tasks ?? []).map((t) => done.includes(taskKey(t)));
+}
+export const allTasksDone = (): number => CAMPAIGN.reduce((n, _, i) => n + tasksDone(i).filter(Boolean).length, 0);
+export function setTasksDone(index: number, tasks: readonly Task[]): void {
+  try {
+    const all = readTasks();
+    all[String(index)] = [...new Set([...(all[String(index)] ?? []), ...tasks.map(taskKey)])];
+    localStorage.setItem(TASKS_KEY, JSON.stringify(all));
   } catch {
     /* ignore */
   }

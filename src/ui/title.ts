@@ -43,7 +43,9 @@ export type TitleChoice =
 export interface TitleMenu {
   /** Furthest campaign level reached, 0-based. */
   progress: number;
-  levels: { name: string; lesson: string; kept: YearKey[] }[];
+  levels: { name: string; lesson: string; kept: YearKey[]; tasks: boolean[] }[];
+  /** What the steward has come to be called, for tasks done. */
+  rank: string | null;
   /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
   taught: boolean;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
@@ -89,6 +91,12 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
       const inWords = YEARS.filter((y) => l.kept.includes(y.key)).map((y) => y.name.toLowerCase());
       const pips = el('span', { className: 'kept', title: `Kept in ${inWords.join(', ')}` }, YEARS.map((y) => el('span', { className: `kept-pip${l.kept.includes(y.key) ? ' is-kept' : ''}` })));
       b.append(pips, el('span', { className: 'sr-only', text: `. Kept in ${inWords.join(', ')}` }));
+    }
+    const done = l.tasks.filter(Boolean).length;
+    if (done > 0) {
+      const said = `${done} of ${l.tasks.length} tasks done`;
+      const marks = el('span', { className: 'kept kept--tasks', title: said }, l.tasks.map((d) => el('span', { className: `kept-pip${d ? ' is-kept' : ''}` })));
+      b.append(marks, el('span', { className: 'sr-only', text: `. ${said}` }));
     }
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -150,7 +158,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     el('p', { className: 'title-credits-foot', text: 'Press any key to close.' }),
   ]);
   const install = el('pre', { className: 'title-install hidden' });
-  const card = el('div', { className: 'title-card' }, [art, press, menuEl, el('div', { className: 'title-row' }, [creditsBtn, options]), credits, install]);
+  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, options]), credits, install]);
   const root = el('div', { className: 'title' }, [card]);
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', 'Title screen');

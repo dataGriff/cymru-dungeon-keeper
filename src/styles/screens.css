@@ -186,6 +186,29 @@
     background: var(--accent);
     border-color: var(--accent);
   }
+  /* The tasks' marks are round, and stand a little apart from the years'. */
+  .kept--tasks .kept-pip {
+    border-radius: 50%;
+  }
+  .kept + .sr-only + .kept--tasks {
+    margin-left: var(--sp-3);
+  }
+  .title-rank {
+    margin: 0;
+    font-family: var(--font-display);
+    color: var(--accent);
+    text-align: center;
+  }
+  .briefing-asked {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--fs-small);
+    font-weight: 400;
+  }
+  .editor-tasks select {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
   .briefing-body {
     color: var(--text);
   }

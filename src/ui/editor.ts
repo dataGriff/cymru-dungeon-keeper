@@ -3,6 +3,7 @@
  * and Play / Export / Import. Output is a Level the loader accepts.
  */
 import { ALL_DENIZENS, type Level, endlessSchedule, validateLevel } from '../data/levels';
+import { MOST_TASKS, TASK_CHOICES, type Task, taskKey, taskText } from '../data/tasks';
 import { type Grid, Tile, createGrid, gridFromRows, setTile } from '../sim/grid';
 import { mulberry32 } from '../sim/rng';
 import { levelFromGrid, parseLevel } from '../sim/sandbox';
@@ -47,6 +48,28 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
   const briefing = el('textarea');
   briefing.value = 'A hall of my own drawing. The stair is where I put it, which is the trouble.';
   briefing.rows = 2;
+  // Up to three tasks. One from a file that is not among the choices is kept, as a choice of its own.
+  const choices: Task[] = [...TASK_CHOICES];
+  const asked = Array.from({ length: MOST_TASKS }, (_, i) => {
+    const sel = el('select');
+    sel.setAttribute('aria-label', `Task ${i + 1}`);
+    return sel;
+  });
+  const showTasks = (tasks: readonly Task[]): void => {
+    for (const t of tasks) if (!choices.some((c) => taskKey(c) === taskKey(t))) choices.push(t);
+    asked.forEach((sel, i) => {
+      const none = el('option', { text: 'No task' });
+      none.value = '';
+      sel.replaceChildren(none, ...choices.map((t) => {
+        const o = el('option', { text: taskText(t) });
+        o.value = taskKey(t);
+        return o;
+      }));
+      const t = tasks[i];
+      sel.value = t ? taskKey(t) : '';
+    });
+  };
+  showTasks([]);
   const status = el('p', { className: 'editor-status' });
   const brushes = new Map<Tile, HTMLButtonElement>();
   const palette = el('div', { className: 'editor-palette' });
@@ -82,6 +105,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
           startGold: Math.max(0, Number(gold.value) || 0),
           allowed: ALL_DENIZENS,
           schedule: endlessSchedule(8),
+          tasks: asked.flatMap((sel) => choices.filter((t) => taskKey(t) === sel.value)),
         });
         return { level };
       } catch (e) {
@@ -99,6 +123,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
         name.value = level.name;
         gold.value = String(level.startGold);
         briefing.value = level.briefing;
+        showTasks(level.tasks ?? []);
       }
       handlers.onGridChange();
     },
@@ -161,6 +186,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
   editor.root = el('div', { className: 'editor' }, [
     el('div', { className: 'editor-row' }, [el('label', { text: 'Name ' }, [name]), el('label', { text: 'Start gold ' }, [gold])]),
     el('label', { className: 'editor-brief', text: 'Briefing ' }, [briefing]),
+    el('div', { className: 'editor-row editor-tasks' }, asked),
     palette,
     el('div', { className: 'toolbar' }, [play, exportBtn, importBtn, clear]),
     status,

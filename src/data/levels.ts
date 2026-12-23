@@ -7,6 +7,7 @@
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
 import { type Ending, PLAIN } from './endings.ts';
+import { type Task, taskErrors } from './tasks.ts';
 import type { RoomKey } from './rooms';
 import type { BeastKind, HeroKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
@@ -41,6 +42,8 @@ export interface Level {
   /** Who else is in every wave but the first in a bad year (see years.ts). */
   worse?: readonly HeroKind[];
   win: WinCondition;
+  /** Asked for besides, up to three (see tasks.ts). */
+  tasks?: readonly Task[];
   /** What is said at the end. A hall without its own gets the plain words in endings.ts. */
   ending?: { won: Ending; lost: Ending };
 }
@@ -104,6 +107,7 @@ export function validateLevel(level: Level): string[] {
   });
   if (level.win.kind === 'hunt' && level.win.at <= 0) errors.push('hunt time must be positive');
   for (const w of level.words ?? []) if (!isWord(w)) errors.push(`unknown word '${String(w)}'`);
+  errors.push(...taskErrors(level.tasks));
   if (!level.briefing) errors.push('briefing is required');
   return errors;
 }
@@ -125,6 +129,7 @@ export const THE_CAIRN: Level = {
   without: ['cells', 'cauldron'],
   words: ['mend'],
   schedule: CAIRN,
+  tasks: [{ kind: 'heart', n: 100 }, { kind: 'losses', n: 0 }, { kind: 'called', n: 2 }],
   win: { kind: 'waves' },
   ending: {
     won: {
@@ -177,6 +182,7 @@ export const THE_SEAM: Level = {
       { at: 170, gate: 0, heroes: ['knight', 'knight', 'priest', 'robber', 'levy', 'levy', 'levy'] },
     ],
   },
+  tasks: [{ kind: 'vault' }, { kind: 'hoard', n: 100 }, { kind: 'bare' }],
   win: { kind: 'waves' },
   ending: {
     won: {
@@ -234,6 +240,7 @@ export const THE_POOL: Level = {
       { at: 225, gate: 1, heroes: ['lord', 'knight', 'knight', 'knight', 'sapper', 'amaethon', 'priest', 'levy', 'levy', 'levy'] },
     ],
   },
+  tasks: [{ kind: 'company', n: 4 }, { kind: 'taken', n: 2 }, { kind: 'hounds' }],
   win: { kind: 'waves' },
   ending: {
     won: {
@@ -291,6 +298,7 @@ export const THE_FAIR_COURT: Level = {
       { at: 215, gate: 1, heroes: ['lord', 'knight', 'harper', 'priest', 'relic', 'robber', 'gwydion'] },
     ],
   },
+  tasks: [{ kind: 'terms' }, { kind: 'shrine' }, { kind: 'losses', n: 3 }],
   win: { kind: 'waves' },
   ending: {
     won: {
@@ -347,6 +355,7 @@ export const THE_HUNT_RETURNS: Level = {
       { at: 240, gate: 0, heroes: ['hafgan', 'lord', 'knight', 'knight', 'knight', 'knight', 'sapper', 'priest', 'harper', 'relic', 'robber'] },
     ],
   },
+  tasks: [{ kind: 'king' }, { kind: 'heart', n: 80 }, { kind: 'taken', n: 3 }],
   win: { kind: 'hunt', at: 285 },
   ending: {
     won: {
@@ -375,7 +384,7 @@ export function campaignIndexOf(level: Level): number | null {
 }
 
 /** A siege on the Pool map, for free play. */
-export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER, ending: PLAIN };
+export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER, ending: PLAIN, tasks: [] };
 
 /** The waves a sandbox keeps throwing: the classic shape, growing, forever. */
 export function endlessSchedule(waves = 12): WaveSchedule {

@@ -273,7 +273,7 @@ export function engage(s: GameState, e: Entity, foe: Entity, dt: number, mover: 
       const before = foe.hp;
       const real = isReal(foe);
       const down = foe.task === 'felled';
-      damage(s, foe, attackOf(e));
+      damage(s, foe, attackOf(e), e);
       // Whoever strikes the blow that fells Hafgan, or the one that raises him, has learned not to strike the next.
       if (foe.kind === 'hafgan' && (foe.task === 'felled') !== down) e.wise = true;
       if (isHero(foe) && real) learnFromBlow(s, e, before - Math.max(0, foe.hp));

@@ -23,6 +23,7 @@ export function callWave(s: GameState): CallBlock | null {
   if (block) return block;
   const gold = callPay(s);
   s.book.earned += gold;
+  s.book.called += 1;
   refund(s, gold); // in hand, whether or not there is a vault
   s.nextWaveAt = s.time;
   addLog(s, `You call up the stair, and they come. Arawn pays ${gold} gold for the time saved.`);
