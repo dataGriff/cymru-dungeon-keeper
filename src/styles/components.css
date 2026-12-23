@@ -236,6 +236,14 @@
     }
   }
 
+  /* Five tools with costs still fit on one row of the smallest phones. */
+  @media (max-width: 400px) {
+    .btn--tool {
+      gap: 3px;
+      padding-inline: var(--sp-1) 5px;
+    }
+  }
+
   /* ---------- groups of tools ---------- */
   .tool-group {
     display: flex;

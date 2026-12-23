@@ -1,4 +1,4 @@
-import { ENGINES } from '../data/bestiary';
+import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
 import { HAND, HORN, MEANS, WORD_ORDER, WORD_STATS, type WordKind, isWord } from '../data/steward';
 import { wordWait, wordsOf } from '../sim/awen';
 import { RANKS, SPARRING } from '../data/veterans';
@@ -8,9 +8,9 @@ import { type RoomTile, Tile } from '../sim/grid';
 import { el } from './dom';
 import { type IconName, iconCanvas, setIcon } from './icons';
 
-export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'pit' | 'boulder' | 'snare';
-export type TrapTool = 'pit' | 'boulder' | 'snare';
-export const isTrapTool = (t: Tool): t is TrapTool => t === 'pit' || t === 'boulder' || t === 'snare';
+export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | EngineKind;
+export type TrapTool = EngineKind;
+export const isTrapTool = (t: Tool): t is TrapTool => t in ENGINES;
 
 export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool>, RoomTile> = {
   lair: Tile.Lair,
@@ -32,12 +32,16 @@ export const TOOL_KEYS: Record<Tool, string> = {
   pit: 'i',
   boulder: 'b',
   snare: 's',
+  bell: 'k',
+  hoard: 'o',
   horn: 'n',
   mend: 'q',
   dark: 'w',
   haste: 'e',
   fall: 'f',
 };
+
+const ENGINE_LABEL: Record<EngineKind, string> = { pit: 'Pit', boulder: 'Boulder', snare: 'Snare', bell: 'Bell', hoard: 'Hoard' };
 
 interface ToolDef {
   tool: Tool;
@@ -82,9 +86,13 @@ const GROUPS: { name: string; tools: ToolDef[] }[] = [
   {
     name: 'Engines',
     tools: [
-      { tool: 'pit', label: 'Pit', icon: 'pit', cost: ENGINES.pit.stats.cost, hint: 'Plan on floor; a Coblyn digs it. Hurts and slows the first mortal to step in. Click again to cancel.' },
-      { tool: 'boulder', label: 'Boulder', icon: 'boulder', cost: ENGINES.boulder.stats.cost, hint: 'Plan at the top of a straight corridor. Rolls at the first mortal in line. Click again to cancel.' },
-      { tool: 'snare', label: 'Snare', icon: 'snare', cost: ENGINES.snare.stats.cost, hint: 'Plan on floor. Holds the first mortal fast for four seconds. Hurts the Fair Folk. Click again to cancel.' },
+      ...ENGINE_ORDER.map((tool) => ({
+        tool,
+        label: ENGINE_LABEL[tool],
+        icon: tool,
+        cost: ENGINES[tool].stats.cost,
+        hint: `${ENGINES[tool].name}: ${ENGINES[tool].short} Plan on floor and a Coblyn builds it; once sprung, he sets it again for ${ENGINES[tool].stats.reset} gold. Click again to cancel a planned one or clear a spent one.`,
+      })),
     ],
   },
 ];
@@ -171,7 +179,8 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   sound.dataset['sound'] = '';
   sound.setAttribute('aria-label', 'Sound: off');
   sound.addEventListener('click', h.onSound);
-  root.append(group('Time', [pause, ...speedButtons, restart]), group('Sound', [sound]));
+  // Beside the Steward's own tools: on screen on a phone, and clear of the Mixer when that is open.
+  root.children[0]!.after(group('Time', [pause, ...speedButtons, restart]), group('Sound', [sound]));
   const bar: Toolbar = {
     root,
     active: 'dig',

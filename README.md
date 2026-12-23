@@ -44,11 +44,11 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 
 | Action | How |
 | --- | --- |
-| Pick a tool | Toolbar buttons, or keys `G` Hand · `D` Dig · `L` Lair · `H` Hatchery · `T` Treasury · `P` Pool · `A` Sparring Floor · `I` Pit · `B` Boulder · `S` Snare · `N` Horn · `Q` Mend · `W` Dark · `E` Haste · `F` Fall |
+| Pick a tool | Toolbar buttons, or keys `G` Hand · `D` Dig · `L` Lair · `H` Hatchery · `T` Treasury · `P` Pool · `A` Sparring Floor · `I` Pit · `B` Boulder · `S` Snare · `K` Bell · `O` Hoard · `N` Horn · `Q` Mend · `W` Dark · `E` Haste · `F` Fall |
 | Mark rock for digging | Dig tool: click or drag across rock. Right-click, or click a marked tile, to unmark. |
 | Build a room | Room tool: click or drag on floor. Lair 15g, Hatchery 25g, Treasury 30g, Pool 40g, Sparring Floor 10g. Rooms are contiguous regions; bigger is better. |
 | Sell a room | Right-click it, or click it again with the same tool. Half back. |
-| Lay a trap | Pit, Boulder or Snare on floor; a Coblyn builds it. Click again to cancel. |
+| Lay an engine | Pit, Boulder, Snare, Bell or Hoard on floor; a Coblyn builds it. Click again to cancel a planned one or clear a spent one. |
 | Move creatures yourself | Hand tool: click up to three to lift them, even out of a fight, then click a tile to set the last one down. Or drag. Right-click sets them all down. Not within two tiles of a mortal. |
 | Sound the horn | Horn tool: click floor to plant it, or to move it. Click it again, or right-click anywhere, to take it up. |
 | Speak a word | Mend, Dark or Fall, then click where it is wanted; Haste is spoken at once. The tool you had comes back afterwards. `Escape` or right-click thinks better of it. |
@@ -67,7 +67,7 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 - **Veterans**: creatures have names, and learn by fighting and by seeing waves out. There are five ranks, shown as pips at their feet; each adds a tenth to vigour and blow, and the fourth brings a trait for the kind. On a **Sparring Floor** idle creatures practise as far as the third rank, a gold piece a bout. In the campaign, up to two with a rank can follow you to the next level.
 - **Mortals** come through the Gates on the level's schedule: knights, priests who heal, the Cantref Lord who hunts your strongest creature, levies who break when the first dies, and the reliquary bearer near whom nothing of yours will fight. They have nerve; lose it and they run for the Gate. They tunnel through rock at a quarter speed if you give them no corridor.
 - **The steward** has three means of taking a hand. The **Hand** lifts and carries creatures, who arrive dazed for a second. The **Horn** costs 3 gold every 5 seconds; creatures gather at it and fight only near it, except the hungry and the angry. **Words of power** are paid for in **awen**, which gathers by itself and faster in battle: Mend heals one creature, Dark shakes mortals' nerve, Haste doubles the Coblynau's work, Fall turns a floor tile back into rock. The campaign teaches them as it goes.
-- **Engines**: a pit, a boulder for a straight corridor, a cold iron snare. One use each.
+- **Engines**: a pit hurts and slows, a boulder rolls down a straight corridor, a cold iron snare holds, a passing bell wakes the hall and frightens mortals, and a false hoard draws the greedy. A sprung engine stays as a spent frame until a Coblyn sets it again for a few gold. They are worth more together: held or slowed mortals take half as much again from every blow, and a boulder knocks mortals into a pit.
 - **Win** by clearing the schedule, or on the last level by holding until the Hunt returns. **Lose** when the Heart's 100 points reach zero.
 
 ## Layout
@@ -78,7 +78,7 @@ src/render/   canvas drawing, sprite sheet + rectangle fallback (drawBeast), aut
 src/ui/       title, briefing, HUD, toolbar, log, manual panel, overlay, editor, settings, audio and mixer
 src/design/   tokens (every colour, size and font), themes, contrast and colour-vision checks
 src/styles/   the stylesheet in @layers; tokens.css is generated from src/design
-src/data/     bestiary.ts (every creature, engine and trade), steward.ts (hand, horn, words), veterans.ts (ranks, traits, names), waves.ts, levels.ts (the campaign), rooms.ts
+src/data/     bestiary.ts (every creature and trade), engines.ts (what each engine costs and does), steward.ts (hand, horn, words), veterans.ts (ranks, traits, names), waves.ts, levels.ts (the campaign), rooms.ts
 art/          figures.json (creatures), pixels.json (every other pixel map), fonts/ (OFL);
               scripts/ renders the sheet, the manual, the box, the release
 src-tauri/    the desktop wrapper
