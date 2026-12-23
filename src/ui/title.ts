@@ -3,6 +3,7 @@
  * install on first run (skippable, can be turned off), and the credits.
  */
 import { el } from './dom';
+import type { Slot } from './saves';
 
 const INSTALLED_KEY = 'annwn.installed.v1';
 const NO_INSTALL_KEY = 'annwn.noinstall';
@@ -35,13 +36,16 @@ export type TitleChoice =
   | { mode: 'campaign'; index: number }
   | { mode: 'sandbox'; seed: number }
   | { mode: 'editor' }
-  | { mode: 'load' };
+  | { mode: 'load'; slot: Slot };
 
 export interface TitleMenu {
   /** Furthest campaign level reached, 0-based. */
   progress: number;
   levels: { name: string; lesson: string }[];
-  hasSave: string | null;
+  /** The hall that was last being played, if it is not over: any key goes back to it. */
+  autosave: string | null;
+  /** The slots with a hall in them. */
+  saves: { slot: Slot; text: string }[];
 }
 
 export interface TitleScreen {
@@ -66,11 +70,11 @@ const write = (k: string, v: string): void => {
 };
 
 export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen {
-  let choice: TitleChoice = { mode: 'campaign', index: menu.progress };
+  let choice: TitleChoice = menu.autosave ? { mode: 'load', slot: 'auto' } : { mode: 'campaign', index: menu.progress };
   const art = el('img', { className: 'title-art' });
   art.src = artUrl;
   art.alt = 'Steward of Annwn. A white hound with red ears faces a small knight beneath a cairn.';
-  const press = el('p', { className: 'title-press', text: menu.progress > 0 ? `Press any key · continue at level ${menu.progress + 1}` : 'Press any key' });
+  const press = el('p', { className: 'title-press', text: menu.autosave ? `Press any key · continue ${menu.autosave}` : menu.progress > 0 ? `Press any key · continue at level ${menu.progress + 1}` : 'Press any key' });
   const creditsBtn = el('button', { className: 'btn btn--ghost btn--small', text: 'Credits' });
   // The menu: pick a level, a sandbox seed, the editor, or the saved game.
   const levelButtons = menu.levels.map((l, i) => {
@@ -100,16 +104,21 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     choice = { mode: 'editor' };
     pick();
   });
-  const loadBtn = el('button', { className: 'btn btn--level', text: menu.hasSave ? `Load save (${menu.hasSave})` : 'No saved game' });
-  loadBtn.disabled = !menu.hasSave;
-  loadBtn.addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    choice = { mode: 'load' };
-    pick();
-  });
+  const loadButton = (label: string, slot: Slot): HTMLButtonElement => {
+    const b = el('button', { className: 'btn btn--level', text: label });
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      choice = { mode: 'load', slot };
+      pick();
+    });
+    return b;
+  };
+  const saveButtons = menu.saves.map(({ slot, text }) => loadButton(`${slot}. ${text}`, slot));
+  if (menu.autosave) saveButtons.unshift(loadButton(`Continue ${menu.autosave}`, 'auto'));
   const menuEl = el('div', { className: 'title-menu' }, [
     el('div', { className: 'title-menu-group', text: 'Campaign' }, levelButtons),
-    el('div', { className: 'title-menu-group', text: 'Free play' }, [el('span', { className: 'title-seed' }, ['Seed ', seedInput]), sandboxBtn, editorBtn, loadBtn]),
+    el('div', { className: 'title-menu-group', text: 'Free play' }, [el('span', { className: 'title-seed' }, ['Seed ', seedInput]), sandboxBtn, editorBtn]),
+    ...(saveButtons.length > 0 ? [el('div', { className: 'title-menu-group title-menu-wide', text: 'Saved halls' }, saveButtons)] : []),
   ]);
   let pick: () => void = () => {};
   const noInstall = el('input');

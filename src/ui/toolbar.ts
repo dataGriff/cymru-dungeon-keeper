@@ -135,6 +135,7 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
   const soundIcon = iconCanvas('horn', 2);
   const soundLabel = el('span', { className: 'tool-label', text: 'Off' });
   const sound = el('button', { className: 'btn btn--tool', title: 'Sound: three drones and a dripping roof.' }, [soundIcon, soundLabel]);
+  sound.dataset['sound'] = '';
   sound.setAttribute('aria-label', 'Sound: off');
   sound.addEventListener('click', h.onSound);
   root.append(group('Time', [pause, ...speedButtons, restart]), group('Sound', [sound]));

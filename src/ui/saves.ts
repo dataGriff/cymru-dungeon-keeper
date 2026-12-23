@@ -1,37 +1,73 @@
-/** Save slots in localStorage, plus file export and import. */
+/**
+ * Save slots in localStorage, plus file export and import. There is one
+ * autosave, written after each wave and whenever the page is hidden, and
+ * three slots the player fills by hand.
+ */
 import type { GameState } from '../sim/game';
-import { type SaveData, fromJSON, toJSON } from '../sim/save';
+import { type SaveSummary, describeSave, fromJSON, toJSON } from '../sim/save';
 
-export const SLOT_KEY = 'annwn.save.v1';
+export type Slot = 'auto' | 1 | 2 | 3;
+export const MANUAL_SLOTS = [1, 2, 3] as const;
+
+/** Slot 1 keeps the key of the single slot the game first shipped with, so that save is still there. */
+export const SLOT_KEYS: Record<Slot, string> = {
+  auto: 'annwn.autosave.v1',
+  1: 'annwn.save.v1',
+  2: 'annwn.save.v1.2',
+  3: 'annwn.save.v1.3',
+};
 export const CAMPAIGN_KEY = 'annwn.campaign.v1';
 
-export function saveToSlot(s: GameState): boolean {
+export function saveToSlot(s: GameState, slot: Slot): boolean {
   try {
-    localStorage.setItem(SLOT_KEY, toJSON(s));
+    localStorage.setItem(SLOT_KEYS[slot], toJSON(s));
     return true;
   } catch {
     return false;
   }
 }
 
-export function loadFromSlot(): GameState | null {
+/** The hall in a slot, or null if there is none or it cannot be read. */
+export function loadFromSlot(slot: Slot): GameState | null {
   try {
-    const raw = localStorage.getItem(SLOT_KEY);
+    const raw = localStorage.getItem(SLOT_KEYS[slot]);
     return raw ? fromJSON(raw) : null;
   } catch {
     return null;
   }
 }
 
-export function slotInfo(): { level: string; savedAt: number } | null {
+/** What is in a slot, without opening it. */
+export function slotInfo(slot: Slot): SaveSummary | 'empty' | 'unreadable' {
   try {
-    const raw = localStorage.getItem(SLOT_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw) as SaveData;
-    return { level: typeof data.level === 'string' ? data.level : data.level.name, savedAt: data.savedAt };
+    const raw = localStorage.getItem(SLOT_KEYS[slot]);
+    return raw ? describeSave(raw) : 'empty';
   } catch {
-    return null;
+    return 'unreadable';
   }
+}
+
+export function clearSlot(slot: Slot): void {
+  try {
+    localStorage.removeItem(SLOT_KEYS[slot]);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Forget the autosave if it is of this hall: its story is over. Another hall's autosave is left alone. */
+export function clearAutosaveOf(s: GameState): void {
+  const info = slotInfo('auto');
+  if (typeof info === 'object' && info.seed === s.seed && info.level === s.level.name) clearSlot('auto');
+}
+
+/** 95 seconds as "1:35". */
+export const playTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+
+/** "The Cairn · wave 2 of 3 · 1:35 · 23 Dec, 14:05" */
+export function slotText(info: SaveSummary): string {
+  const when = new Date(info.savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return `${info.level} · wave ${info.wave} of ${info.waves} · ${playTime(info.time)} · ${when}`;
 }
 
 /** Campaign progress: the index of the furthest level reached. */

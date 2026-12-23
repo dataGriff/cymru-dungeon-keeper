@@ -500,6 +500,27 @@
   .mixer input[type='range'] {
     width: 160px;
   }
+  .saves {
+    width: min(92vw, 420px);
+    font-family: var(--font-hud);
+    font-size: var(--fs-hud);
+    color: var(--text-dim);
+  }
+  .save-slot {
+    display: grid;
+    gap: var(--sp-1);
+    padding-bottom: var(--sp-3);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .save-slot-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .btn.is-armed {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
   .save-note {
     align-self: center;
     margin-left: var(--sp-3);

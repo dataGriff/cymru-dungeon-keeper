@@ -1,11 +1,10 @@
-import { CAMPAIGN, type Level } from './data/levels';
-import { type BoardView, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
+import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
+import { type BoardView, beastName, boardReact, createBoardView, drawBoard, entityAt } from './render/board';
 import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { nudge } from './sim/ai';
-import type { Entity } from './sim/entities';
-import { type GameState, type Pages, createGame, emissary, freshPages, markDig, paintRoom, planTrap, takeEvents, trade } from './sim/game';
-import { isHero } from './sim/entities';
+import { type GameState, type Pages, createGame, emissary, freshPages, markDig, mergePages, paintRoom, planTrap, takeEvents, trade } from './sim/game';
+import { type Entity, entityOnTile, isHero, nextEntity, tileOf } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
 import { TICK, advance } from './sim/index';
@@ -18,13 +17,14 @@ import { createOverlay } from './ui/overlay';
 import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } from './ui/toolbar';
 import { showBriefing } from './ui/briefing';
 import { createEditor } from './ui/editor';
-import { campaignProgress, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, slotInfo } from './ui/saves';
+import { createHallMenu } from './ui/hallmenu';
+import { MANUAL_SLOTS, type Slot, campaignProgress, clearAutosaveOf, download, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, slotInfo, slotText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
 import { createTitleScreen } from './ui/title';
 import { fromJSON, toJSON } from './sim/save';
-import { createTooltip } from './ui/tooltip';
+import { createTooltip, describe } from './ui/tooltip';
 import { PICKABLE, THEMES } from './design/themes';
 import { setBoardTheme } from './render/colors';
 import { fitBoard, fixedBoard } from './render/scale';
@@ -70,13 +70,12 @@ function main(): void {
   let selectedId: number | null = null;
   let paused = false;
   let speed = 1;
-  /** Which campaign level is being played, or null for free play. */
-  let campaignIndex: number | null = 0;
   /** Editor mode: the board shows the editor's grid and the tools paint tiles. */
   let editing = false;
 
   const canvas = el('canvas', { className: 'board' });
-  canvas.setAttribute('aria-label', 'The hall. Click or drag to mark rock and paint rooms; click a creature to read about it.');
+  canvas.setAttribute('role', 'application'); // so a screen reader passes the arrow keys through
+  canvas.setAttribute('aria-label', 'The hall. Arrow keys move the cursor, Enter uses the tool, Backspace undoes. C goes to the next creature, M to the next mortal.');
   let view: BoardView = createBoardView(canvas, state.grid.w, state.grid.h);
   /**
    * Size the board so every art pixel is a whole number of device pixels:
@@ -137,11 +136,27 @@ function main(): void {
   };
 
   const setPaused = (p: boolean): void => {
-    if (state.status !== 'playing') return;
+    if (state.status !== 'playing' || overlay.mode === 'confirm') return;
     paused = p;
+    leaveAnyway = false;
     toolbar.setPaused(p);
     if (p) overlay.pause();
     else overlay.hide();
+  };
+  /** "Back to the title" has already failed to save once; the next press goes regardless. */
+  let leaveAnyway = false;
+  /** Where the keyboard was before the restart dialog took it. */
+  let focusBefore: Element | null = null;
+  const askRestart = (): void => {
+    if (overlay.mode === 'confirm') return;
+    focusBefore = document.activeElement;
+    overlay.confirmRestart();
+  };
+  /** Leave the restart dialog with the hall just as it was: running, or paused with its banner. */
+  const dismissRestart = (): void => {
+    overlay.hide();
+    if (paused) overlay.pause();
+    if (focusBefore instanceof HTMLElement) focusBefore.focus();
   };
   const setSpeed = (sp: number): void => {
     speed = sp;
@@ -165,9 +180,12 @@ function main(): void {
     toolbar.setPaused(false);
     overlay.hide();
     lastStatus = 'playing';
+    lastWaveActive = false;
   };
   const restart = (): void => startLevel(state.level);
+  /** Take up a saved hall. Every load comes through here; the campaign level follows from state.level. */
   const adoptState = (next: GameState): void => {
+    next.pages = mergePages(state.pages, next.pages);
     state = next;
     fitBoardTo(state.grid.w, state.grid.h);
     clock.acc = 0;
@@ -176,19 +194,34 @@ function main(): void {
     editing = false;
     editorPanel.root.classList.add('hidden');
     toolbar.root.classList.remove('hidden');
+    toolbar.setPaused(false);
     overlay.hide();
-    lastStatus = state.status;
+    lastStatus = 'playing'; // so a hall saved after its end shows how it ended
+    lastWaveActive = state.waveActive;
+  };
+  /** Keep the hall in the autosave. True if there was nothing worth keeping, or it was kept. */
+  const autosave = (): boolean => {
+    if (!started || editing || still !== null || state.status !== 'playing' || state.time === 0) return true;
+    return saveToSlot(state, 'auto');
+  };
+  const toTitle = (): void => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('start');
+    if (url.href === window.location.href) window.location.reload();
+    else window.location.assign(url);
   };
   const overlay = createOverlay({
     onRestart: restart,
     onResume: () => {
-      if (overlay.mode === 'confirm') {
-        overlay.hide();
-        if (paused) overlay.pause();
-      } else setPaused(false);
+      if (overlay.mode === 'confirm') dismissRestart();
+      else setPaused(false);
     },
     onTitle: () => {
-      window.location.reload();
+      if (autosave() || leaveAnyway) toTitle();
+      else {
+        leaveAnyway = true;
+        overlay.leaveUnsaved();
+      }
     },
   });
   const pickTool = (tool: Tool): void => {
@@ -202,47 +235,54 @@ function main(): void {
     },
     onPause: () => setPaused(!paused),
     onSpeed: setSpeed,
-    onRestart: () => overlay.confirmRestart(),
+    onRestart: askRestart,
   });
 
+  // The sound was on last time: the first click or key brings it back. The Sound button speaks for itself.
+  if (audio.wasOn && still === null) {
+    const wake = (ev: Event): void => {
+      if (ev instanceof KeyboardEvent && ev.key === 'Escape') return; // browsers do not count it as a gesture
+      if (ev.target instanceof Element && ev.target.closest('[data-sound]')) {
+        if (ev.type !== 'click') return;
+      } else if (!audio.on) void audio.toggle().then((on) => toolbar.setSound(on));
+      window.removeEventListener('click', wake, true);
+      window.removeEventListener('keydown', wake, true);
+    };
+    window.addEventListener('click', wake, true);
+    window.addEventListener('keydown', wake, true);
+  }
+
   // Save, load, export, import.
-  const saveRow = el('div', { className: 'desk-panel saves' });
-  const mkBtn = (label: string, title: string, fn: () => void): HTMLButtonElement => {
-    const b = el('button', { className: 'btn btn--small', text: label, title });
-    b.addEventListener('click', fn);
-    saveRow.append(b);
-    return b;
+  const hallMenu = createHallMenu({
+    inPlay: () => started && !editing && state.status === 'playing' && state.time > 0,
+    onSave: (slot) => saveToSlot(state, slot),
+    onLoad: (slot) => loadSlot(slot),
+    onExport: () => download(`annwn-${state.level.id}-${Math.round(state.time)}s.json`, toJSON(state)),
+    onImport: () => {
+      void pickFile().then((text) => {
+        if (!text) return;
+        try {
+          adoptState(fromJSON(text));
+          hallMenu.say(`Loaded ${state.level.name}.`);
+        } catch (e) {
+          hallMenu.say(e instanceof Error ? e.message : String(e));
+        }
+      });
+    },
+  });
+  const loadSlot = (slot: Slot): void => {
+    const loaded = loadFromSlot(slot);
+    if (loaded) adoptState(loaded);
+    hallMenu.say(loaded ? `Loaded ${loaded.level.name}.` : 'That save cannot be read.');
   };
-  const saveNote = el('span', { className: 'save-note' });
-  mkBtn('Save', 'Keep this hall in the browser', () => {
-    saveNote.textContent = saveToSlot(state) ? `Saved ${state.level.name} at ${Math.round(state.time)}s.` : 'Could not save.';
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') autosave();
   });
-  mkBtn('Load', 'Resume the saved hall', () => {
-    const loaded = loadFromSlot();
-    if (!loaded) {
-      saveNote.textContent = 'Nothing saved.';
-      return;
-    }
-    adoptState(loaded);
-    saveNote.textContent = `Loaded ${loaded.level.name}.`;
-  });
-  mkBtn('Export', 'Download this hall as a file', () => download(`annwn-${state.level.id}-${Math.round(state.time)}s.json`, toJSON(state)));
-  mkBtn('Import', 'Load a hall from a file', () => {
-    void pickFile().then((text) => {
-      if (!text) return;
-      try {
-        adoptState(fromJSON(text));
-        saveNote.textContent = `Loaded ${state.level.name}.`;
-      } catch (e) {
-        saveNote.textContent = e instanceof Error ? e.message : String(e);
-      }
-    });
-  });
+  window.addEventListener('pagehide', () => autosave());
 
   // The editor.
   const editorPanel = createEditor({
     onPlay: (level) => {
-      campaignIndex = null;
       void showBriefing(app, level, null).then(() => startLevel(level));
     },
     onGridChange: () => {
@@ -338,17 +378,21 @@ function main(): void {
       [3, '3×'],
       [4, '4×'],
     ]),
-    el('p', { className: 'settings-hint', text: 'F11 fullscreen · F3 frame timings · arrow keys move the cursor on the board, Enter uses the tool, Backspace is the right-click.' }),
+    el('p', { className: 'settings-hint', text: 'F11 fullscreen · F3 frame timings · arrow keys move the cursor on the board, Enter uses the tool, Backspace is the right-click · C and M find the next creature and mortal, Shift goes back.' }),
     ]),
   ]);
-  const hall = el('details', { className: 'desk-menu' }, [el('summary', { className: 'btn btn--menu', text: 'Hall' }), saveRow]);
+  const hall = el('details', { className: 'desk-menu' }, [el('summary', { className: 'btn btn--menu', text: 'Hall' }), hallMenu.panel]);
+  hall.addEventListener('toggle', hallMenu.refresh);
   // Only one desk menu open at a time.
   const menus = [hall, mixer, settingsPanel];
   for (const m of menus) m.addEventListener('toggle', () => {
     if (m.open) for (const o of menus) if (o !== m) o.open = false;
   });
-  const desk = el('div', { className: 'desk' }, [...menus, saveNote]);
-  const left = el('section', { className: 'play' }, [title, hud.root, boardWrap, toolbar.root, editorPanel.root, log.root, desk]);
+  const desk = el('div', { className: 'desk' }, [...menus, hallMenu.note]);
+  /** Says what is under the keyboard cursor, for a screen reader. */
+  const boardVoice = el('div', { className: 'sr-only' });
+  boardVoice.setAttribute('aria-live', 'polite');
+  const left = el('section', { className: 'play' }, [title, hud.root, boardWrap, boardVoice, toolbar.root, editorPanel.root, log.root, desk]);
   boardWrap.append(profiler.root);
   app.append(el('div', { className: 'layout' }, [left, manual.root]));
   new ResizeObserver(sizeBoard).observe(left);
@@ -357,12 +401,20 @@ function main(): void {
 
   // ---------- input ----------
   let hover: Vec | null = null;
-  /** Keyboard cursor on the board, for playing without a mouse. */
+  /** Keyboard cursor on the board, for playing without a mouse. Kept while focus is elsewhere. */
   let cursor: Vec | null = null;
+  /** The keyboard, not the pointer, moved last: the cursor is the hover and the tooltip follows it. */
+  let byKeys = false;
+  /** The creature the cursor is keeping up with, after C or M. */
+  let followId: number | null = null;
   let painting = false;
   let digMode = true;
-  /** The press in progress: where it started, whether it has become a drag, and what it hit. */
-  let press: { x: number; y: number; dragging: boolean; creature: Entity | null; secondary: boolean; timer: number } | null =
+  /**
+   * The press in progress: where it started, whether it has become a drag,
+   * and what it hit. `waiting` is a touch that is not yet a tap, a drag or
+   * a long press, and so has done nothing.
+   */
+  let press: { x: number; y: number; tile: Vec; dragging: boolean; waiting: boolean; creature: Entity | null; secondary: boolean; timer: number } | null =
     null;
 
   const boardPoint = (ev: PointerEvent): { bx: number; by: number; cx: number; cy: number } => {
@@ -373,6 +425,12 @@ function main(): void {
   };
   const tileAtPoint = (bx: number, by: number): Vec => ({ x: Math.floor(bx / TILE), y: Math.floor(by / TILE) });
 
+  const heldCreature = (): Entity | undefined => state.entities.find((e) => e.id === selectedId);
+  /** Open a creature's page and, with the Hand, pick it up. Mortals are only read about. */
+  const take = (e: Entity): void => {
+    manual.open(e.kind);
+    if (toolbar.active === 'hand' && !isHero(e)) selectedId = e.id;
+  };
   /** Apply the active tool. `secondary` is the right-click action: unmark or sell. */
   const applyTool = (tool: Tool, p: Vec, secondary: boolean, firstClick: boolean): void => {
     if (editing) {
@@ -388,7 +446,7 @@ function main(): void {
         selectedId = null;
         return;
       }
-      const held = state.entities.find((e) => e.id === selectedId);
+      const held = heldCreature();
       if (held) nudge(state, held, p);
       return;
     }
@@ -416,28 +474,34 @@ function main(): void {
 
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
   canvas.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 && ev.button !== 2) return;
+    if ((ev.button !== 0 && ev.button !== 2) || !ev.isPrimary) return;
     const { bx, by } = boardPoint(ev);
     const p = tileAtPoint(bx, by);
     if (!inBounds(state.grid, p.x, p.y)) return;
     canvas.setPointerCapture(ev.pointerId);
+    cursor = p; // the keyboard takes over from where the pointer was
+    byKeys = false;
+    followId = null;
     const secondary = ev.button === 2;
     // Under the Dig tool a click on a creature opens its page (dig does nothing on floor anyway);
     // room tools always paint, so wandering Coblynau cannot eat your clicks.
     const creature = secondary || (toolbar.active !== 'dig' && toolbar.active !== 'hand') ? null : entityAt(state, bx, by);
-    press = { x: ev.clientX, y: ev.clientY, dragging: false, creature, secondary, timer: 0 };
+    press = { x: ev.clientX, y: ev.clientY, tile: p, dragging: false, waiting: false, creature, secondary, timer: 0 };
     if (creature) {
       // Decide on release: a click opens the manual (and, with the Hand, picks the creature up); a drag paints.
       return;
     }
     if (ev.pointerType === 'touch' && !secondary) {
-      // Touch: wait for a long press before treating it as the secondary action.
+      // Nothing is built until we know which it is: a tap acts on release, a drag as it
+      // starts, and a long press is the secondary action and only that.
+      press.waiting = true;
       press.timer = window.setTimeout(() => {
-        if (press && !press.dragging) {
-          press.secondary = true;
-          beginPaint(p, true);
-        }
+        if (!press?.waiting) return;
+        press.waiting = false;
+        press.secondary = true;
+        beginPaint(press.tile, true);
       }, LONG_PRESS_MS);
+      return;
     }
     beginPaint(p, secondary);
   });
@@ -445,7 +509,9 @@ function main(): void {
     const { bx, by, cx, cy } = boardPoint(ev);
     const p = tileAtPoint(bx, by);
     hover = inBounds(state.grid, p.x, p.y) ? p : null;
-    if (hover && !painting) tooltip.show(state, hover, entityAt(state, bx, by), cx, cy);
+    byKeys = false;
+    followId = null;
+    if (hover && !painting) tooltip.show(describe(state, hover, entityAt(state, bx, by), toolbar.active), cx, cy);
     else tooltip.hide();
     if (!press) return;
     if (!press.dragging && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > DRAG_PX) {
@@ -454,38 +520,95 @@ function main(): void {
       if (press.creature) {
         press.creature = null;
         beginPaint(p, press.secondary);
+      } else if (press.waiting) {
+        press.waiting = false;
+        beginPaint(press.tile, false);
       }
     }
     if (painting && hover) applyTool(toolbar.active, p, press.secondary, false);
   });
-  const release = (): void => {
-    if (press) {
-      window.clearTimeout(press.timer);
-      if (press.creature && !press.dragging) {
-        manual.open(press.creature.kind);
-        if (toolbar.active === 'hand') selectedId = press.creature.id;
-      }
-    }
+  const endPress = (): void => {
+    if (press) window.clearTimeout(press.timer);
     press = null;
     painting = false;
   };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerup', (ev) => {
+    if (!ev.isPrimary) return;
+    if (press?.creature && !press.dragging) take(press.creature);
+    else if (press?.waiting) beginPaint(press.tile, false); // a tap
+    endPress();
+  });
+  // The browser took the gesture (a scroll, a call): whatever was undecided is not done.
+  canvas.addEventListener('pointercancel', endPress);
   canvas.addEventListener('pointerleave', () => {
     hover = null;
     tooltip.hide();
   });
 
   canvas.tabIndex = 0;
+  const cursorCreature = (): Entity | null => {
+    if (!cursor) return null;
+    const followed = state.entities.find((e) => e.id === followId);
+    return followed ?? entityOnTile(state.entities, cursor);
+  };
+  /** Draw the cursor and its tooltip; `aloud` also tells a screen reader, so only on the player's own moves. */
+  const showCursor = (aloud: boolean): void => {
+    if (!cursor || editing) return;
+    hover = cursor;
+    const text = describe(state, cursor, cursorCreature(), toolbar.active);
+    tooltip.show(text, (cursor.x + 0.5) * (canvas.clientWidth / state.grid.w), (cursor.y + 0.5) * (canvas.clientHeight / state.grid.h));
+    if (aloud) boardVoice.textContent = `${text}. Column ${cursor.x + 1}, row ${cursor.y + 1}.`;
+  };
+  /** Enter and Backspace on the board: what a click and a right-click would do. */
+  const useCursor = (secondary: boolean): void => {
+    if (!cursor) return;
+    const found = editing || secondary ? null : cursorCreature();
+    const tool = toolbar.active;
+    if (found && (tool === 'hand' ? found.id !== selectedId : tool === 'dig' && !isRock(tileAt(state.grid, cursor.x, cursor.y)))) {
+      take(found);
+      followId = null;
+      boardVoice.textContent = selectedId === found.id ? `${beastName(found)} in hand.` : `The manual is open at the ${beastName(found)}.`;
+      return;
+    }
+    if (tool === 'hand' && !editing) {
+      const held = heldCreature();
+      if (secondary) selectedId = null;
+      const went = !secondary && held !== undefined && nudge(state, held, cursor);
+      boardVoice.textContent = !held ? 'Nothing in hand.' : secondary ? `${beastName(held)} let go.` : went ? `${beastName(held)} sent.` : `The ${beastName(held)} will not go there now.`;
+      return;
+    }
+    if (tool === 'dig' && !secondary) digMode = isRock(tileAt(state.grid, cursor.x, cursor.y)) ? !isMarked(state.grid, cursor.x, cursor.y) : true;
+    applyTool(tool, cursor, secondary, true);
+    showCursor(true);
+  };
+  /** C and M: put the cursor on the next creature or mortal, and keep it there as they walk. */
+  const cycle = (side: 'hall' | 'mortals', back: boolean): void => {
+    const next = nextEntity(state.entities, followId ?? cursorCreature()?.id ?? null, side, back);
+    canvas.focus();
+    byKeys = true;
+    if (!next) {
+      boardVoice.textContent = side === 'hall' ? 'No creatures in the hall.' : 'No mortals in the hall.';
+      return;
+    }
+    followId = next.id;
+    cursor = tileOf(next);
+    showCursor(true);
+  };
   canvas.addEventListener('focus', () => {
-    if (!cursor) cursor = { x: Math.floor(state.grid.w / 2), y: Math.floor(state.grid.h / 2) };
+    if (!cursor || !inBounds(state.grid, cursor.x, cursor.y)) cursor = { x: Math.floor(state.grid.w / 2), y: Math.floor(state.grid.h / 2) };
     hover = cursor;
   });
   canvas.addEventListener('blur', () => {
-    cursor = null;
+    if (byKeys) {
+      hover = null;
+      tooltip.hide();
+    }
+    byKeys = false;
+    followId = null;
   });
   window.addEventListener('keydown', (ev) => {
     if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement || ev.target instanceof HTMLSelectElement) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // the browser's own shortcuts
     if (ev.key === 'F3') {
       ev.preventDefault();
       profiler.toggle();
@@ -502,35 +625,38 @@ function main(): void {
       const d = move[ev.key];
       if (d) {
         ev.preventDefault();
+        byKeys = true;
+        followId = null;
         cursor = { x: Math.max(0, Math.min(state.grid.w - 1, cursor.x + d[0])), y: Math.max(0, Math.min(state.grid.h - 1, cursor.y + d[1])) };
         hover = cursor;
-        tooltip.show(state, cursor, null, (cursor.x + 0.5) * (canvas.clientWidth / state.grid.w), (cursor.y + 0.5) * (canvas.clientHeight / state.grid.h));
+        showCursor(true);
         return;
       }
       if (ev.key === 'Enter' || ev.key === 'Backspace' || ev.key === 'Delete') {
         ev.preventDefault();
-        const secondary = ev.key !== 'Enter';
-        if (!secondary && toolbar.active === 'dig') digMode = isRock(tileAt(state.grid, cursor.x, cursor.y)) ? !isMarked(state.grid, cursor.x, cursor.y) : true;
-        applyTool(toolbar.active, cursor, secondary, true);
-        tooltip.show(state, cursor, null, (cursor.x + 0.5) * (canvas.clientWidth / state.grid.w), (cursor.y + 0.5) * (canvas.clientHeight / state.grid.h));
+        byKeys = true;
+        useCursor(ev.key !== 'Enter');
         return;
       }
     }
     const key = ev.key.toLowerCase();
     if (key === ' ') {
       ev.preventDefault();
-      if (overlay.mode === 'confirm') return;
       setPaused(!paused);
       return;
     }
     if (key === 'escape') {
-      if (overlay.mode === 'confirm') overlay.hide();
+      if (overlay.mode === 'confirm') dismissRestart();
       else if (paused) setPaused(false);
       return;
     }
     if (key === 'r') {
-      if (state.status === 'playing') overlay.confirmRestart();
+      if (state.status === 'playing') askRestart();
       else restart();
+      return;
+    }
+    if ((key === 'c' || key === 'm') && started && !editing && overlay.mode !== 'confirm') {
+      cycle(key === 'c' ? 'hall' : 'mortals', ev.shiftKey);
       return;
     }
     if (editing && /^[0-9]$/.test(ev.key)) {
@@ -550,10 +676,15 @@ function main(): void {
   });
 
   // ---------- title ----------
+  const auto = slotInfo('auto');
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
     levels: CAMPAIGN.map((l) => ({ name: l.name, lesson: l.lesson })),
-    hasSave: slotInfo()?.level ?? null,
+    autosave: typeof auto === 'object' ? `${auto.level}, wave ${auto.wave} of ${auto.waves}` : null,
+    saves: MANUAL_SLOTS.flatMap((slot) => {
+      const info = slotInfo(slot);
+      return typeof info === 'object' ? [{ slot, text: slotText(info) }] : [];
+    }),
   });
   app.append(titleScreen.root);
   let started = false;
@@ -565,24 +696,18 @@ function main(): void {
     : titleScreen.wait();
   void chosen.then(async (choice) => {
     if (choice.mode === 'campaign') {
-      campaignIndex = choice.index;
       const level = CAMPAIGN[choice.index] ?? CAMPAIGN[0]!;
       if (!quickLevel) await showBriefing(app, level, choice.index);
       startLevel(level);
     } else if (choice.mode === 'sandbox') {
-      campaignIndex = null;
       const level = generateSandbox(choice.seed);
       await showBriefing(app, level, null);
       startLevel(level, state.pages, choice.seed);
     } else if (choice.mode === 'load') {
-      const loaded = loadFromSlot();
-      if (loaded) adoptState(loaded);
-      campaignIndex = CAMPAIGN.findIndex((l) => l.id === state.level.id);
-      if (campaignIndex < 0) campaignIndex = null;
+      loadSlot(choice.slot);
     } else {
       // Editor: the board shows the editor's grid; the editor panel replaces the toolbar.
       editing = true;
-      campaignIndex = null;
       editorPanel.load(generateSandbox(Math.floor(Math.random() * 100000)), false);
       editorPanel.root.classList.remove('hidden');
       toolbar.root.classList.add('hidden');
@@ -594,6 +719,7 @@ function main(): void {
   // ---------- loop ----------
   let last = performance.now();
   let lastStatus = state.status;
+  let lastWaveActive = state.waveActive;
   const frame = (now: number): void => {
     const elapsed = (now - last) / 1000;
     last = now;
@@ -606,7 +732,9 @@ function main(): void {
       requestAnimationFrame(frame);
       return;
     }
-    const alpha = paused || !started || still !== null ? Math.min(1, clock.acc / TICK) : advance(state, clock, elapsed, speed);
+    // The restart dialog holds the hall as a pause does.
+    const holding = paused || !started || still !== null || overlay.mode === 'confirm';
+    const alpha = holding ? Math.min(1, clock.acc / TICK) : advance(state, clock, elapsed, speed);
     profiler.mark('sim', performance.now() - f0);
     const events = takeEvents(state);
     boardReact(view, state, events);
@@ -616,7 +744,13 @@ function main(): void {
       return best;
     });
     const t = still === null ? now / 1000 : 0;
-    if (selectedId !== null && !state.entities.some((e) => e.id === selectedId)) selectedId = null;
+    if (selectedId !== null && !heldCreature()) selectedId = null;
+    if (byKeys) {
+      const followed = state.entities.find((e) => e.id === followId);
+      if (followed) cursor = tileOf(followed);
+      else followId = null;
+      showCursor(false);
+    }
     drawBoard(view, state, t, hover, alpha, selectedId);
     profiler.mark('tiles', view.timings.tiles);
     profiler.mark('entities', view.timings.entities);
@@ -635,15 +769,19 @@ function main(): void {
     manual.tick(t);
     profiler.mark('ui', performance.now() - u0);
     profiler.frame(performance.now() - f0, state.entities.length);
+    // A wave has just been cleared: the hall is worth keeping as it stands.
+    if (lastWaveActive && !state.waveActive) autosave();
+    lastWaveActive = state.waveActive;
     if (state.status !== lastStatus) {
       lastStatus = state.status;
+      clearAutosaveOf(state);
+      const campaignIndex = campaignIndexOf(state.level);
       if (state.status === 'won' && campaignIndex !== null && campaignIndex + 1 < CAMPAIGN.length) {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         overlay.show('won', {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
-            campaignIndex = nextIndex;
             overlay.hide();
             const level = CAMPAIGN[nextIndex]!;
             void showBriefing(app, level, nextIndex).then(() => startLevel(level));

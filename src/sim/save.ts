@@ -74,3 +74,24 @@ export function deserialize(raw: SaveData): GameState {
 
 export const toJSON = (s: GameState): string => JSON.stringify(serialize(s));
 export const fromJSON = (json: string): GameState => deserialize(JSON.parse(json) as SaveData);
+
+/** What a save slot shows before it is opened. */
+export interface SaveSummary {
+  level: string;
+  /** With `level`, says which hall this is: a restart or another level has another seed. */
+  seed: number;
+  wave: number;
+  waves: number;
+  /** Sim seconds played. */
+  time: number;
+  /** Wall-clock milliseconds. */
+  savedAt: number;
+}
+
+/** Describe a save without building its hall. Throws if it is not a save this version can open. */
+export function describeSave(json: string): SaveSummary {
+  const data = migrate(JSON.parse(json) as SaveData);
+  const level = typeof data.level === 'string' ? levelById(data.level) : data.level;
+  if (!level) throw new Error(`unknown level ${String(data.level)}`);
+  return { level: level.name, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.waves.length, time: data.state.time, savedAt: data.savedAt };
+}

@@ -173,3 +173,26 @@ export function nearest(
   }
   return best;
 }
+
+/** Whoever is standing on a tile, the one nearest its centre first, or null. */
+export const entityOnTile = (list: readonly Entity[], tile: Vec): Entity | null =>
+  nearest(
+    tile,
+    list.filter((e) => Math.round(e.x) === tile.x && Math.round(e.y) === tile.y),
+    1,
+    () => true,
+  );
+
+/**
+ * The next of the hall's own (or of the mortals) after `currentId`, going
+ * round. Fighters come before Coblynau, which come before the emissary, and
+ * each group is in order of arrival. `back` goes the other way.
+ */
+export function nextEntity(list: readonly Entity[], currentId: number | null, side: 'hall' | 'mortals', back = false): Entity | null {
+  const rank = (e: Entity): number => (isCreature(e) ? 0 : isWorker(e) ? 1 : 2);
+  const ring = list.filter((e) => isHero(e) === (side === 'mortals')).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+  if (ring.length === 0) return null;
+  const at = ring.findIndex((e) => e.id === currentId);
+  if (at < 0) return (back ? ring[ring.length - 1] : ring[0]) ?? null;
+  return ring[(at + (back ? ring.length - 1 : 1)) % ring.length] ?? null;
+}

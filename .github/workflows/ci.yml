@@ -11,7 +11,9 @@ permissions:
 jobs:
   check:
     name: task check (lint + test + build) and visual tests
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: the pinned Playwright (package.json) supports up to 24.04, and the
+    # visual baselines are checked there. Move both together.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v2
@@ -22,11 +24,11 @@ jobs:
         run: npm ci
       - name: Lint, test, build
         run: task check
-      - name: Install Chromium for the visual tests
+      - name: Install Chromium for the browser tests
         run: npx playwright install --with-deps chromium
-      - name: Visual regression (the game in ?still mode and the style guide)
+      - name: Browser tests (playing the game, and visual regression)
         run: npx playwright test
-      - name: Upload the visual diff report
+      - name: Upload the browser test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:

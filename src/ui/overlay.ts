@@ -21,15 +21,19 @@ export interface Overlay {
   show(status: Status, next?: { label: string; onNext: () => void }): void;
   pause(): void;
   confirmRestart(): void;
+  /** Say that the hall could not be saved, and let a second press leave anyway. */
+  leaveUnsaved(): void;
   hide(): void;
 }
+
+const TO_TITLE = 'Back to the title';
 
 export function createOverlay(handlers: { onRestart: () => void; onResume: () => void; onTitle: () => void }): Overlay {
   const title = el('h2', { className: 'overlay-title' });
   const body = el('p', { className: 'overlay-body' });
   const primary = el('button', { className: 'btn btn--primary' });
   const secondary = el('button', { className: 'btn btn--ghost' });
-  const toTitle = el('button', { className: 'btn btn--ghost', text: 'Back to the title' });
+  const toTitle = el('button', { className: 'btn btn--ghost', text: TO_TITLE });
   toTitle.addEventListener('click', handlers.onTitle);
   const buttons = el('div', { className: 'overlay-buttons' }, [primary, secondary, toTitle]);
   const card = el('div', { className: 'overlay-card' }, [title, body, buttons]);
@@ -48,6 +52,8 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
         return;
       }
       overlay.mode = status;
+      toTitle.textContent = TO_TITLE;
+      toTitle.title = '';
       root.classList.remove('overlay-pause');
       title.textContent = TEXT[status].title;
       body.textContent = TEXT[status].body;
@@ -74,7 +80,9 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
       primary.textContent = 'Resume (Space)';
       primary.onclick = handlers.onResume;
       secondary.classList.add('hidden');
-      toTitle.classList.add('hidden');
+      toTitle.textContent = TO_TITLE;
+      toTitle.title = 'Saves the hall first; Continue on the title comes back to it';
+      toTitle.classList.remove('hidden');
       root.classList.remove('overlay-lost');
       root.classList.add('overlay-pause');
       root.classList.remove('hidden');
@@ -93,6 +101,9 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
       root.classList.remove('overlay-lost');
       root.classList.remove('hidden');
       secondary.focus();
+    },
+    leaveUnsaved() {
+      toTitle.textContent = 'Could not save. Leave anyway?';
     },
     hide() {
       overlay.mode = 'hidden';
