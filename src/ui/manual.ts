@@ -11,16 +11,21 @@ import {
   TRADES,
   type TradeKind,
 } from '../data/bestiary';
+import { MANUAL_MEANS_FIRST_PAGE, MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
+import { drawPixels, mapSize } from '../render/pixels';
 import { crispSize } from '../render/scale';
 import { drawBeast, drawEngine } from '../render/sprites';
 import type { Pages } from '../sim/game';
 import { el } from './dom';
+import { type IconName, iconMap } from './icons';
 
 export interface Manual {
   root: HTMLElement;
   open(kind: BeastKind): void;
   /** Turn to the Engines of the Hall section. */
   openEngine(kind: EngineKind): void;
+  /** Turn to the hand, the horn or a word of power. */
+  openMeans(kind: MeansKind): void;
   /** Unlock state per page; re-renders the open page when it changes. */
   setPages(pages: Pages): void;
   /** Show (or hide) the emissary's trade card. */
@@ -40,14 +45,22 @@ const APPETITE_LABEL: Record<string, string> = {
   ruinous: 'Ruinous',
 };
 
+/** The means are drawn with their toolbar icons. */
+const MEANS_ICON: Record<MeansKind, IconName> = { hand: 'hand', horn: 'call', mend: 'mend', dark: 'dark', haste: 'haste', fall: 'fall' };
+
 const PORTRAIT = 112;
 const PORTRAIT_PX = 7; // 16x16 logical pixels at 7px = 112x112
 
 export function createManual(h: ManualHandlers): Manual {
   const header = el('div', { className: 'manual-header' });
   let pages: Pages | null = null;
-  /** When set, the page shows an engine instead of a beast. */
+  /** When set, the page shows an engine, or one of the steward's means, instead of a beast. */
   let engine: EngineKind | null = null;
+  let means: MeansKind | null = null;
+  const meansTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
+  meansTabs.setAttribute('role', 'tablist');
+  meansTabs.setAttribute('aria-label', "The Steward's Means");
+  const meansButtons = new Map<MeansKind, HTMLButtonElement>();
   const engineTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   engineTabs.setAttribute('role', 'tablist');
   engineTabs.setAttribute('aria-label', 'Engines of the Hall');
@@ -86,6 +99,7 @@ export function createManual(h: ManualHandlers): Manual {
     sectionLabel,
     tabs,
     engineTabs,
+    meansTabs,
     el('div', { className: 'manual-head' }, [portrait, el('div', { className: 'manual-title' }, [name, gloss])]),
     faded,
     flavour,
@@ -102,20 +116,20 @@ export function createManual(h: ManualHandlers): Manual {
 
   const stateOf = (kind: BeastKind): 'unseen' | 'seen' | 'studied' => pages?.[kind] ?? 'studied';
 
-  const openEngine = (kind: EngineKind): void => {
-    if (engine !== kind) turnPage();
-    engine = kind;
-    const entry = ENGINES[kind];
-    header.textContent = `ENGINES OF THE HALL · p. ${MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind)}`;
-    sectionLabel.textContent = 'Engines of the Hall';
-    for (const [k, b] of engineButtons) {
-      b.classList.toggle('active', k === kind);
-      b.setAttribute('aria-selected', String(k === kind));
+  /** Show which tab is open, in whichever section it is. */
+  const markTabs = (open: BeastKind | EngineKind | MeansKind): void => {
+    for (const group of [tabButtons, engineButtons, meansButtons]) {
+      for (const [k, b] of group) {
+        b.classList.toggle('active', k === open);
+        b.setAttribute('aria-selected', String(k === open));
+      }
     }
-    for (const [, b] of tabButtons) {
-      b.classList.remove('active');
-      b.setAttribute('aria-selected', 'false');
-    }
+  };
+
+  /** An engine or a means: always legible, with its own table of figures. */
+  const openPlain = (section: string, pageNo: number, entry: { name: string; gloss: string; flavour: string; notes: readonly string[] }, rows: readonly (readonly [string, string])[]): void => {
+    header.textContent = `${section.toUpperCase()} · p. ${pageNo}`;
+    sectionLabel.textContent = section;
     faded.classList.add('hidden');
     flavour.classList.remove('hidden');
     stats.classList.remove('hidden');
@@ -125,18 +139,32 @@ export function createManual(h: ManualHandlers): Manual {
     name.textContent = entry.name;
     gloss.textContent = entry.gloss;
     flavour.textContent = entry.flavour;
-    stats.replaceChildren();
-    const st = entry.stats;
-    const rows: [string, string][] = [
+    stats.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+    notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
+  };
+
+  const openEngine = (kind: EngineKind): void => {
+    if (engine !== kind) turnPage();
+    engine = kind;
+    means = null;
+    markTabs(kind);
+    const st = ENGINES[kind].stats;
+    openPlain('Engines of the Hall', MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind), ENGINES[kind], [
       ['Cost', `${st.cost}g`],
       ['Labour', `${st.build}s`],
       [kind === 'snare' ? 'Bite' : 'Blow', kind === 'snare' ? `${st.damage}/s` : String(st.damage)],
       [kind === 'boulder' ? 'Reach' : kind === 'pit' ? 'Slow' : 'Hold', kind === 'boulder' ? `${st.effect} tiles` : `${st.effect}s`],
       ['Uses', 'One'],
       ['Builder', 'Coblyn'],
-    ];
-    for (const [k, v] of rows) stats.append(el('dt', { text: k }), el('dd', { text: v }));
-    notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
+    ]);
+  };
+
+  const openMeans = (kind: MeansKind): void => {
+    if (means !== kind) turnPage();
+    means = kind;
+    engine = null;
+    markTabs(kind);
+    openPlain("The Steward's Means", MANUAL_MEANS_FIRST_PAGE + MEANS_ORDER.indexOf(kind), MEANS[kind], MEANS[kind].figures);
   };
 
   /** A page-turn flourish, skipped when motion is reduced. */
@@ -147,30 +175,23 @@ export function createManual(h: ManualHandlers): Manual {
   };
 
   const open = (kind: BeastKind): void => {
-    if (engine !== null || current !== kind) turnPage();
+    if (engine !== null || means !== null || current !== kind) turnPage();
     engine = null;
+    means = null;
+    markTabs(kind);
     current = kind;
     const entry = BESTIARY[kind];
     const state = stateOf(kind);
     const pageNo = MANUAL_FIRST_PAGE + BESTIARY_ORDER.indexOf(kind);
     header.textContent = `BESTIARY · p. ${pageNo}`;
     sectionLabel.textContent = BESTIARY[kind].stats.allegiance === 'mortal' ? 'Mortals' : 'Denizens';
-    for (const [, b] of engineButtons) {
-      b.classList.remove('active');
-      b.setAttribute('aria-selected', 'false');
-    }
     faded.classList.toggle('hidden', state !== 'unseen');
     flavour.classList.toggle('hidden', state === 'unseen');
     stats.classList.toggle('hidden', state === 'unseen');
     notesTitle.classList.toggle('hidden', state === 'unseen');
     notes.classList.toggle('hidden', state !== 'studied');
     notesFaded.classList.toggle('hidden', state !== 'seen');
-    for (const [k, b] of tabButtons) {
-      const active = k === kind;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', String(active));
-      b.tabIndex = active ? 0 : -1;
-    }
+    for (const [k, b] of tabButtons) b.tabIndex = k === kind ? 0 : -1;
     name.textContent = entry.name;
     gloss.textContent = entry.gloss;
     flavour.textContent = entry.flavour;
@@ -223,6 +244,13 @@ export function createManual(h: ManualHandlers): Manual {
     engineButtons.set(kind, b);
     engineTabs.append(b);
   }
+  for (const kind of MEANS_ORDER) {
+    const b = el('button', { className: 'btn btn--tab', text: MEANS[kind].name });
+    b.setAttribute('role', 'tab');
+    b.addEventListener('click', () => openMeans(kind));
+    meansButtons.set(kind, b);
+    meansTabs.append(b);
+  }
   page.setAttribute('role', 'tabpanel');
   page.setAttribute('aria-live', 'polite');
   open(current);
@@ -233,13 +261,15 @@ export function createManual(h: ManualHandlers): Manual {
     root,
     open,
     openEngine,
+    openMeans,
     setPages(next) {
       const key = JSON.stringify(next);
       if (key === pagesKey) return;
       pagesKey = key;
       pages = next;
       for (const [k, b] of tabButtons) b.classList.toggle('is-unseen', stateOf(k) === 'unseen');
-      open(current);
+      // A page unlocked elsewhere does not turn the steward away from the one being read.
+      if (engine === null && means === null) open(current);
     },
     setEmissary(present, gold) {
       const key = `${present}:${gold}`;
@@ -256,6 +286,12 @@ export function createManual(h: ManualHandlers): Manual {
       pctx.clearRect(0, 0, PORTRAIT, PORTRAIT);
       if (engine) {
         drawEngine(pctx, engine, PORTRAIT / 2, PORTRAIT / 2, 7);
+        return;
+      }
+      if (means) {
+        const map = iconMap(MEANS_ICON[means]);
+        const { w, h } = mapSize(map);
+        drawPixels(pctx, map, (PORTRAIT - w * PORTRAIT_PX) / 2, (PORTRAIT - h * PORTRAIT_PX) / 2, PORTRAIT_PX);
         return;
       }
       drawBeast(pctx, current, PORTRAIT / 2, PORTRAIT - 2, PORTRAIT_PX, {

@@ -8,7 +8,10 @@
  */
 import type { TradeKind } from '../data/bestiary';
 import { ROOM_COST } from './economy';
-import { isCreature } from './entities';
+import { speak } from './awen';
+import { distBetween, isCreature, isHero, tileOf } from './entities';
+import { dropBlock, lift, setDown } from './hand';
+import { plantHorn } from './horn';
 import { type GameState, emissary, markDig, paintRoom, planTrap, trade } from './game';
 import { GATE_POS, HEART_POS, type RoomTile, Tile, type Vec, tileAt } from './grid';
 
@@ -17,6 +20,12 @@ export interface BotOptions {
   traps?: boolean;
   /** Deal with the emissary. */
   trades?: boolean;
+  /** Plant the horn outside the chamber when mortals are close, and take it up after. */
+  horn?: boolean;
+  /** Lift creatures with nothing to do and set them down by the fight. */
+  hand?: boolean;
+  /** Mend whoever is worst hurt in a fight. */
+  words?: boolean;
 }
 
 interface Plan {
@@ -55,17 +64,60 @@ function digPlan(s: GameState): Vec[] {
   return out.filter((p) => p.x >= 0 && p.y >= 0 && p.x < s.grid.w && p.y < s.grid.h);
 }
 
+/** Where the scripted steward plants the horn: in the corridor, just outside the chamber. */
+const STAND: Vec = { x: HEART_POS.x + 6, y: HEART_POS.y + 2 };
+
+/** The nearest tile to a fight that the hand may set a creature down on, within five. */
+function dropNear(s: GameState, fight: Vec): Vec | null {
+  let best: Vec | null = null;
+  let bestD = 5;
+  for (let y = 0; y < s.grid.h; y++) {
+    for (let x = 0; x < s.grid.w; x++) {
+      const d = distBetween({ x, y }, fight);
+      if (d < bestD && dropBlock(s, { x, y }) === null) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
+}
+
+/** The things a steward does in person, twice a second at most. */
+function inPerson(s: GameState, opts: BotOptions): void {
+  const mortals = s.entities.filter(isHero);
+  const near = (e: Vec, d: number): boolean => mortals.some((m) => distBetween(m, e) <= d);
+  if (opts.horn && near(STAND, 6) !== (s.horn !== null)) plantHorn(s, s.horn ?? STAND);
+  const hall = s.entities.filter(isCreature);
+  if (opts.words) {
+    const hurt = hall.find((e) => e.hp < e.maxHp * 0.4 && near(e, 2));
+    if (hurt) speak(s, 'mend', tileOf(hurt));
+  }
+  if (opts.hand) {
+    const fight = hall.find((e) => e.task === 'chase' && near(e, 1.5));
+    const fresh = hall.find((e) => e.hp > e.maxHp * 0.5 && e.mood !== 'angry' && !near(e, 5));
+    if (fight && fresh) lift(s, fresh);
+    const spot = s.hand.length > 0 ? ((fight && dropNear(s, fight)) ?? { x: HEART_POS.x, y: HEART_POS.y + 2 }) : null;
+    if (spot) setDown(s, spot, true);
+  }
+}
+
 export type Bot = (s: GameState) => void;
 
 export function createBot(opts: BotOptions = {}): Bot {
   let marked = false;
   let trapsLaid = 0;
   let lastAct = -Infinity;
+  let lastHand = -Infinity;
   return (s) => {
     if (s.status !== 'playing') return;
     if (!marked) {
       marked = true;
       for (const p of digPlan(s)) markDig(s, p.x, p.y, true);
+    }
+    if (s.time - lastHand >= 0.5) {
+      lastHand = s.time;
+      inPerson(s, opts);
     }
     if (s.time - lastAct < 1) return;
     lastAct = s.time;

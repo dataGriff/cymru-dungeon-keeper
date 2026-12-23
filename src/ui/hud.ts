@@ -1,6 +1,8 @@
 import { BESTIARY } from '../data/bestiary';
+import { AWEN } from '../data/steward';
 import { crispSize } from '../render/scale';
 import { drawBeast } from '../render/sprites';
+import { wordsOf } from '../sim/awen';
 import { isCreature } from '../sim/entities';
 import { type GameState, finalWave, heroCount, looseGold, nextWave, treasuryCapacity, vaultGold } from '../sim/game';
 import { el } from './dom';
@@ -24,6 +26,10 @@ export function createHud(): Hud {
   const heart = heartCell.text;
   const heartBar = el('span', { className: 'hud-bar' }, [el('span', { className: 'hud-bar-fill' })]);
   heartCell.box.append(heartBar);
+  const awenCell = cell('awen', 'hud-awen');
+  const awen = awenCell.text;
+  const awenBar = el('span', { className: 'hud-bar' }, [el('span', { className: 'hud-bar-fill' })]);
+  awenCell.box.append(awenBar);
   const waveCell = cell('wave');
   const wave = waveCell.text;
   const creaturesCell = cell('paw');
@@ -33,7 +39,7 @@ export function createHud(): Hud {
   const tally = el('span', { className: 'hud-item hud-tally' });
   const preview = el('span', { className: 'hud-preview' });
   preview.setAttribute('aria-label', 'Next wave');
-  const root = el('div', { className: 'hud' }, [goldCell.box, heartCell.box, waveCell.box, creaturesCell.box, tally, clock, status, preview]);
+  const root = el('div', { className: 'hud' }, [goldCell.box, heartCell.box, awenCell.box, waveCell.box, creaturesCell.box, tally, clock, status, preview]);
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Hall status');
   status.setAttribute('aria-label', 'Next wave or mortals');
@@ -68,6 +74,9 @@ export function createHud(): Hud {
     root,
     update(s, paused, speed) {
       renderPreview(s);
+      awenCell.box.classList.toggle('hidden', wordsOf(s.level).length === 0);
+      awen.textContent = `Awen ${Math.floor(s.awen)}`;
+      (awenBar.firstElementChild as HTMLElement).style.width = `${(100 * s.awen) / AWEN.cap}%`;
       const loose = looseGold(s);
       const cap = treasuryCapacity(s.grid);
       const banked = vaultGold(s);
@@ -77,8 +86,9 @@ export function createHud(): Hud {
       heartCell.box.classList.toggle('hud-danger', s.heartHp < 35);
       (heartBar.firstElementChild as HTMLElement).style.width = `${Math.max(0, s.heartHp)}%`;
       wave.textContent = `Wave ${s.wave}/${finalWave(s)}`;
-      creatures.textContent = `${s.entities.filter(isCreature).length}`;
-      creatures.setAttribute('aria-label', `Creatures ${s.entities.filter(isCreature).length}`);
+      const kept = [...s.entities, ...s.hand].filter(isCreature).length;
+      creatures.textContent = `${kept}`;
+      creatures.setAttribute('aria-label', `Creatures ${kept}`);
       tally.textContent = s.slain + s.fled > 0 ? `Slain ${s.slain} · Fled ${s.fled}` : '';
       clock.textContent = (paused ? 'Paused ' : speed === 1 ? '' : `${speed}× `) + (s.level.id.startsWith('sandbox') ? `· seed ${s.seed}` : `· ${s.level.name}`);
       const mortals = heroCount(s) + s.pendingHeroes.length;

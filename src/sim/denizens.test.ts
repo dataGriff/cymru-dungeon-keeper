@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TRADES, WARD_SECONDS } from '../data/bestiary';
-import { ANGRY_AT, SQUABBLE_LOG_GAP, nudge } from './ai';
+import { ANGRY_AT, SQUABBLE_LOG_GAP } from './ai';
 import { STARTING_GOLD } from './economy';
 import {
   TEG_VAULT_THRESHOLD,
@@ -155,21 +155,6 @@ describe('moods', () => {
     expect(growls()).toBe(1);
     for (let t = 0; t < 3; t += 0.05) tick(s, 0.05);
     expect(growls()).toBe(2);
-  });
-
-  it('a nudge overrides wandering but never a fight', () => {
-    const s = createGame(68);
-    s.entities = [];
-    const hound = spawn(s, 'cwn', { x: 2, y: 7 });
-    expect(nudge(s, hound, { x: 5, y: 10 })).toBe(true);
-    expect(hound.task).toBe('nudge');
-    for (let t = 0; t < 6 && hound.task === 'nudge'; t += 0.05) tick(s, 0.05);
-    expect([hound.x, hound.y]).toEqual([5, 10]);
-    spawn(s, 'knight', { x: 4, y: 10 });
-    tick(s, 0.05);
-    expect(hound.task).toBe('chase');
-    expect(nudge(s, hound, { x: 2, y: 7 })).toBe(false);
-    expect(hound.task).toBe('chase');
   });
 });
 

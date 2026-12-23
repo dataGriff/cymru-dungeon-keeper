@@ -1,14 +1,17 @@
 import { ENGINES } from '../data/bestiary';
+import { HAND, HORN, MEANS, WORD_ORDER, WORD_STATS, type WordKind, isWord } from '../data/steward';
+import { wordWait, wordsOf } from '../sim/awen';
 import { ROOM_COST } from '../sim/economy';
+import type { GameState } from '../sim/game';
 import { Tile } from '../sim/grid';
 import { el } from './dom';
 import { type IconName, iconCanvas, setIcon } from './icons';
 
-export type Tool = 'hand' | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'pit' | 'boulder' | 'snare';
+export type Tool = 'hand' | 'horn' | WordKind | 'dig' | 'lair' | 'hatchery' | 'treasury' | 'pool' | 'pit' | 'boulder' | 'snare';
 export type TrapTool = 'pit' | 'boulder' | 'snare';
 export const isTrapTool = (t: Tool): t is TrapTool => t === 'pit' || t === 'boulder' || t === 'snare';
 
-export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | TrapTool>, Tile.Lair | Tile.Hatchery | Tile.Treasury | Tile.Pool> = {
+export const TOOL_ROOM: Record<Exclude<Tool, 'dig' | 'hand' | 'horn' | WordKind | TrapTool>, Tile.Lair | Tile.Hatchery | Tile.Treasury | Tile.Pool> = {
   lair: Tile.Lair,
   hatchery: Tile.Hatchery,
   treasury: Tile.Treasury,
@@ -26,24 +29,43 @@ export const TOOL_KEYS: Record<Tool, string> = {
   pit: 'i',
   boulder: 'b',
   snare: 's',
+  horn: 'n',
+  mend: 'q',
+  dark: 'w',
+  haste: 'e',
+  fall: 'f',
 };
 
 interface ToolDef {
   tool: Tool;
   label: string;
   icon: IconName;
+  /** Gold, or awen for a word. */
   cost?: number;
   hint: string;
 }
+
+/** The horn, which always answers, and the words, which the level hides or shows. */
+const VOICE: ToolDef[] = [
+  { tool: 'horn', label: 'Horn', icon: 'call', cost: HORN.cost, hint: `${MEANS.horn.short} Click it again to take it up.` },
+  ...WORD_ORDER.map((tool) => ({
+    tool,
+    label: MEANS[tool].label,
+    icon: tool,
+    cost: WORD_STATS[tool].cost,
+    hint: `${MEANS[tool].name}: ${MEANS[tool].short}`,
+  })),
+];
 
 const GROUPS: { name: string; tools: ToolDef[] }[] = [
   {
     name: 'Steward',
     tools: [
-      { tool: 'hand', label: 'Hand', icon: 'hand', hint: 'Click a creature to read its page and pick it up; click a tile to send it there. Right-click lets go.' },
+      { tool: 'hand', label: 'Hand', icon: 'hand', hint: `${MEANS.hand.short} Right-click sets them all down.` },
       { tool: 'dig', label: 'Dig', icon: 'dig', hint: 'Mark rock for the Coblynau. Click or drag; right-click or click again to unmark. Click a creature to read its page.' },
     ],
   },
+  { name: 'Voice', tools: VOICE },
   {
     name: 'Rooms',
     tools: [
@@ -78,8 +100,8 @@ export interface Toolbar {
   setSound(on: boolean): void;
   setPaused(paused: boolean): void;
   setSpeed(speed: number): void;
-  /** Grey out what the purse cannot pay for. */
-  setGold(gold: number): void;
+  /** Grey out what the purse or the awen cannot pay for, count down resting words, and show only the words this level allows. */
+  update(s: GameState): void;
 }
 
 export const SPEEDS = [1, 2, 3] as const;
@@ -94,6 +116,9 @@ const group = (name: string, children: HTMLElement[]): HTMLElement => {
 export function createToolbar(h: ToolbarHandlers): Toolbar {
   const buttons = new Map<Tool, HTMLButtonElement>();
   const costs: { b: HTMLButtonElement; cost: number }[] = [];
+  const inHand = el('span', { className: 'tool-cost tool-cost--count' });
+  const words = new Map<WordKind, { b: HTMLButtonElement; chip: HTMLElement }>();
+
   const root = el('div', { className: 'toolbar' });
   root.setAttribute('role', 'toolbar');
   root.setAttribute('aria-label', 'Steward tools');
@@ -101,18 +126,22 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
     const row: HTMLElement[] = [];
     for (const { tool, label, icon, cost, hint } of tools) {
       const key = TOOL_KEYS[tool].toUpperCase();
-      const b = el('button', { className: 'btn btn--tool', title: `${label}${cost ? ` (${cost} gold)` : ''}. ${hint} Key ${key}.` });
+      const coin = isWord(tool) ? 'awen' : 'gold';
+      const b = el('button', { className: 'btn btn--tool', title: `${label}${cost ? ` (${cost} ${coin})` : ''}. ${hint} Key ${key}.` });
       // The visible contents are the accessible name ("Lair 15 gold"); the hint is the description.
       b.append(iconCanvas(icon, 2));
       b.append(el('span', { className: 'tool-label', text: label }));
-      if (cost) b.append(el('span', { className: 'tool-cost' }, [`${cost}`, el('span', { className: 'sr-only', text: ' gold' })]));
+      const chip = el('span', { className: `tool-cost${isWord(tool) ? ' tool-cost--awen' : ''}` }, [`${cost}`, el('span', { className: 'sr-only', text: ` ${coin}` })]);
+      if (tool === 'hand') b.append(inHand);
+      else if (cost) b.append(chip);
       const kbd = el('kbd', { className: 'tool-key', text: key });
       kbd.setAttribute('aria-hidden', 'true');
       b.append(kbd);
       b.setAttribute('aria-keyshortcuts', key);
       b.addEventListener('click', () => h.onTool(tool));
       buttons.set(tool, b);
-      if (cost) costs.push({ b, cost });
+      if (isWord(tool)) words.set(tool, { b, chip });
+      else if (cost) costs.push({ b, cost });
       row.push(b);
     }
     root.append(group(name, row));
@@ -167,8 +196,22 @@ export function createToolbar(h: ToolbarHandlers): Toolbar {
         b.setAttribute('aria-pressed', String(SPEEDS[i] === speed));
       });
     },
-    setGold(gold) {
-      for (const { b, cost } of costs) b.classList.toggle('is-poor', gold < cost);
+    update(s) {
+      const held = `${s.hand.length}/${HAND.size}`;
+      if (inHand.firstChild?.nodeValue !== held) inHand.replaceChildren(held, el('span', { className: 'sr-only', text: ' in hand' }));
+      for (const { b, cost } of costs) b.classList.toggle('is-poor', s.gold < cost);
+      const known = wordsOf(s.level);
+      for (const [word, { b, chip }] of words) {
+        b.classList.toggle('hidden', !known.includes(word));
+        const wait = Math.ceil(wordWait(s, word));
+        b.classList.toggle('is-resting', wait > 0);
+        b.classList.toggle('is-poor', wait === 0 && s.awen < WORD_STATS[word].cost);
+        const text = wait > 0 ? `${wait}s` : `${WORD_STATS[word].cost}`;
+        if (chip.firstChild && chip.firstChild.nodeValue !== text) {
+          chip.firstChild.nodeValue = text;
+          (chip.lastElementChild as HTMLElement).textContent = wait > 0 ? ' until it can be spoken' : ' awen';
+        }
+      }
     },
   };
   bar.setActive('dig');

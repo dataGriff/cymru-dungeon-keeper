@@ -130,6 +130,10 @@
     font-size: var(--fs-hud);
     color: var(--accent);
   }
+  .briefing-word {
+    padding-left: var(--sp-5);
+    border-left: 2px solid var(--awen);
+  }
   .briefing-body {
     color: var(--text);
   }

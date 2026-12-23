@@ -1,12 +1,14 @@
 import { BESTIARY } from '../data/bestiary';
+import { DARK, HORN } from '../data/steward';
 import type { Entity } from '../sim/entities';
 import { CORPSE_SECONDS, type GameState, RUBBLE_SECONDS, type SimEvent, heartOf, portalOf, treasuryCapacity, vaultGold, warded } from '../sim/game';
+import { defiesHorn } from '../sim/horn';
 import { GATE_POS, type Vec, inBounds, isRock, markedTiles, tileAt } from '../sim/grid';
 import { type Light, type LightingOptions, collectLights, createLightMap, drawLighting, lightAt } from './lighting';
 import { alpha } from '../design/color';
 import { B, look } from './colors';
 import { Particles } from './particles';
-import { drawPixels } from './pixels';
+import { drawPixels, mapSize } from './pixels';
 import { type BeastTint, drawBeast, drawEngine } from './sprites';
 import { TileLayer, createTileLayer, syncTileLayer } from './tilelayer';
 import { PX, TILE, drawAnimatedTile, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
@@ -72,22 +74,15 @@ function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' {
   return e.path.length > 0 ? 'walk' : 'idle';
 }
 
-/** Under the lighting: the shadow on the floor and the steward's selection ring. */
-function drawGround(ctx: CanvasRenderingContext2D, p: Placed, selected: boolean): void {
+/** Under the lighting: the shadow on the floor. */
+function drawGround(ctx: CanvasRenderingContext2D, p: Placed): void {
   ctx.fillStyle = alpha(B.shadow, 0.5);
   ctx.fillRect(p.cx - 5 * PX, p.baseY - PX, 10 * PX, 2 * PX);
   ctx.fillRect(p.cx - 3 * PX, p.baseY, 6 * PX, PX);
-  if (selected) {
-    ctx.strokeStyle = B.bone;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(p.cx, p.baseY, 12, 4, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
 }
 
 /** Over the lighting: the figure, dimmed by the dark it stands in, then its readouts. */
-function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean): void {
+function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights: readonly Light[] | null, safe: boolean, deaf: boolean): void {
   const { e, cx, baseY } = p;
   const action = actionOf(e);
   const tints: BeastTint[] = [];
@@ -124,6 +119,8 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
     const color = e.mood === 'angry' ? B.mood.angry : e.mood === 'hungry' ? B.mood.hungry : B.mood.other;
     drawPixels(ctx, glyph, cx - 7 * PX, top, PX, { color });
   }
+  if (e.dazed > 0) drawPixels(ctx, 'glyph.dazed', cx - 2 * PX, top - PX, PX, { color: B.gold });
+  if (deaf) drawPixels(ctx, 'glyph.deaf', cx + 4 * PX, top, PX, { color: B.bone });
   if (e.hp < e.maxHp) {
     const frac = Math.max(0, e.hp / e.maxHp);
     const hero = BESTIARY[e.kind].stats.allegiance === 'mortal';
@@ -171,6 +168,33 @@ function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, color: st
   }
 }
 
+/** What the steward is about to do with the pointer, for tools that aim. */
+export interface Aim {
+  /** Whether it would work here. A tile that would refuse is crossed as well as reddened. */
+  ok: boolean;
+  /** How far it reaches, in tiles. */
+  radius?: number;
+}
+
+function ring(ctx: CanvasRenderingContext2D, at: Vec, radius: number, color: string): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = PX;
+  ctx.setLineDash([3 * PX, 3 * PX]);
+  ctx.beginPath();
+  ctx.arc((at.x + 0.5) * TILE, (at.y + 0.5) * TILE, radius * TILE, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/** Creatures in the hand hang over the tile they would be set down on, the next to go in front. */
+function drawHand(ctx: CanvasRenderingContext2D, hand: readonly Entity[], at: Vec, t: number, reduced: boolean): void {
+  hand.forEach((e, i) => {
+    const sway = reduced ? 0 : Math.round(Math.sin(t * 4 + i * 2) * 2);
+    const cx = (at.x + 0.5) * TILE + (i - (hand.length - 1) / 2) * 6 * PX + sway;
+    drawBeast(ctx, e.kind, cx, (at.y + 1) * TILE - 7 * PX, SPRITE_PX, { t: 0, facing: e.facing, action: 'idle' });
+  });
+}
+
 /**
  * Draw everything. Order: the cached stone, animated water and coin, things
  * on the floor, shadows, then the light map; then what glows by its own
@@ -184,7 +208,7 @@ export function drawBoard(
   t: number,
   hover: Vec | null,
   alpha = 1,
-  selectedId: number | null = null,
+  aim: Aim | null = null,
   lit = true,
 ): void {
   const { ctx } = view;
@@ -220,18 +244,22 @@ export function drawBoard(
       ctx.fillRect(trap.x * TILE + 6, trap.y * TILE + TILE - 5, Math.round(16 * trap.progress), 3);
     }
   }
+  if (s.horn) {
+    const { w, h } = mapSize('horn.planted');
+    drawPixels(ctx, 'horn.planted', (s.horn.x + 0.5) * TILE - (w / 2) * PX, (s.horn.y + 0.5) * TILE - (h / 2) * PX, PX);
+  }
   for (const b of s.boulders) drawEngine(ctx, 'boulder', (b.x + 0.5) * TILE, (b.y + 0.5) * TILE, PX);
   const placed = [...s.entities].sort((a, b) => a.y - b.y).map((e) => place(e, alpha));
-  for (const p of placed) drawGround(ctx, p, p.e.id === selectedId);
+  for (const p of placed) drawGround(ctx, p);
 
   const t2 = performance.now();
-  const lights = lit ? collectLights(g, s.entities) : null;
+  const lights = lit ? collectLights(g, s.entities, s.darks) : null;
   if (lights) drawLighting(ctx, view.light, g, lights, t, view.lighting);
   view.timings.lighting = performance.now() - t2;
 
   const t3 = performance.now();
   for (const i of animated) drawEmissiveTile(ctx, g, i % g.w, Math.floor(i / g.w), t, reduced, s.heartHp);
-  for (const p of placed) drawFigure(ctx, p, t, lights, view.safeColours);
+  for (const p of placed) drawFigure(ctx, p, t, lights, view.safeColours, defiesHorn(s, p.e));
   if (warded(s)) {
     // The emissary's ward: a cold ring on the Gate.
     const gx = (GATE_POS.x + 0.5) * TILE;
@@ -262,8 +290,17 @@ export function drawBoard(
       ctx.fillRect(cx + k * PX - PX / 2, cy - k * PX - PX / 2, PX, PX);
     }
   }
+  // How far the horn and the dark reach, and how far what is being aimed would.
+  ctx.globalAlpha = 0.35;
+  if (s.horn) ring(ctx, s.horn, HORN.hold, B.gold);
+  for (const d of s.darks) ring(ctx, d, DARK.radius, B.awen);
   ctx.globalAlpha = 1;
-  if (hover && inBounds(g, hover.x, hover.y)) brackets(ctx, hover.x, hover.y, isRock(tileAt(g, hover.x, hover.y)) ? B.markHover : B.bone, 4 * PX);
+  if (!hover || !inBounds(g, hover.x, hover.y)) return;
+  if (aim?.radius && aim.ok) ring(ctx, hover, aim.radius, B.bone);
+  drawHand(ctx, s.hand, hover, t, reduced);
+  const refused = aim !== null && !aim.ok;
+  brackets(ctx, hover.x, hover.y, refused ? B.refuse : isRock(tileAt(g, hover.x, hover.y)) ? B.markHover : B.bone, 4 * PX);
+  if (refused) drawPixels(ctx, 'glyph.deaf', hover.x * TILE + 4.5 * PX, hover.y * TILE + 4.5 * PX, PX, { color: B.refuse });
 }
 
 /** The entity under a board pixel, if any (for opening the manual). */

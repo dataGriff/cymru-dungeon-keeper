@@ -6,9 +6,14 @@ export * from './economy';
 export * from './waves';
 export * from './game';
 export * from './ai';
+export * from './hand';
+export * from './horn';
+export * from './awen';
 
 import { updateEntity } from './ai';
+import { tickAwen } from './awen';
 import { type GameState, step } from './game';
+import { tickHorn } from './horn';
 
 /** The sim runs at a fixed 30 Hz; rendering interpolates between ticks. */
 export const TICK = 1 / 30;
@@ -17,6 +22,9 @@ export const MAX_FRAME = 0.25;
 
 /** Advance the whole sim by dt seconds with the standard behaviours. */
 export function tick(s: GameState, dt: number): void {
+  if (s.status !== 'playing') return;
+  tickHorn(s, dt);
+  tickAwen(s, dt);
   step(s, dt, updateEntity);
 }
 

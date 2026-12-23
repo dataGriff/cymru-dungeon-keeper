@@ -182,6 +182,17 @@
     background: rgb(var(--gold-rgb) / 0.1);
     border: 1px solid rgb(var(--gold-rgb) / 0.3);
   }
+  /* How many creatures the hand holds: always there, so filling it moves nothing. */
+  .tool-cost--count {
+    color: var(--text-dim);
+    background: transparent;
+    border-color: var(--line-strong);
+  }
+  .tool-cost--awen {
+    color: var(--awen);
+    background: rgb(var(--awen-rgb) / 0.1);
+    border-color: rgb(var(--awen-rgb) / 0.3);
+  }
   .tool-key {
     position: absolute;
     top: 1px;
@@ -200,6 +211,13 @@
     border-color: rgb(var(--danger-rgb) / 0.3);
     text-decoration: line-through;
   }
+  /* A word that has just been spoken: its chip counts down. */
+  .is-resting .tool-cost {
+    color: var(--text-dim);
+    background: transparent;
+    border-style: dashed;
+  }
+  .is-resting .pixel-icon,
   .is-poor .pixel-icon {
     opacity: 0.45;
   }
@@ -286,6 +304,7 @@
   .hud-danger.hud-cell {
     border-color: var(--danger-deep);
   }
+  .hud-awen,
   .hud-heart {
     position: relative;
     padding-bottom: 5px;
@@ -304,6 +323,12 @@
     height: 100%;
     background: linear-gradient(90deg, var(--heart), var(--heart-bright));
     transition: width var(--dur-base);
+  }
+  .hud-awen .hud-bar {
+    background: rgb(var(--awen-rgb) / 0.15);
+  }
+  .hud-awen .hud-bar-fill {
+    background: var(--awen);
   }
   .hud-danger .hud-bar-fill {
     background: var(--heart-bright);

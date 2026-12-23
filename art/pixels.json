@@ -399,6 +399,127 @@
    "rows": [
     "y.y"
    ]
+  },
+  "horn.planted": {
+   "palette": {"o": "#2a1a12", "W": "#e8dcc0", "w": "#b8a986", "g": "#e3b341", "s": "#8a6a40"},
+   "rows": [
+    ".........oo.",
+    "........oWWo",
+    "o......oWWWo",
+    "go....oWWWo.",
+    "gwo..oWWWwo.",
+    "owwooWWWwo..",
+    ".owwWWWwo...",
+    "..ogggoo....",
+    "....os......",
+    "....os......",
+    "...osso.....",
+    "..ooooo....."
+   ]
+  },
+  "icon.awen": {
+   "note": "Three rays of light, the sign later bards gave the awen.",
+   "palette": {"d": "#d8fff6", "r": "#4aa898", "a": "#7fd6c8"},
+   "rows": [
+    "..d.d.d..",
+    ".........",
+    "..r.a.r..",
+    "..r.a.r..",
+    ".r..a..r.",
+    ".r..a..r.",
+    "r...a...r",
+    "r...a...r"
+   ]
+  },
+  "icon.mend": {
+   "palette": {"o": "#123a30", "g": "#4fd1a0", "G": "#b8ffd8"},
+   "rows": [
+    "............",
+    "....oooo....",
+    "....oGgo....",
+    "....oGgo....",
+    ".ooooGgoooo.",
+    ".oGGGGgGGgo.",
+    ".oggggggggo.",
+    ".ooooGgoooo.",
+    "....oGgo....",
+    "....oGgo....",
+    "....oooo....",
+    "............"
+   ]
+  },
+  "icon.dark": {
+   "palette": {"m": "#5a4a86", "M": "#b8a6e6", "s": "#f1e9d8"},
+   "rows": [
+    "....mmmm....",
+    "..mmMMm.....",
+    ".mMMm...s...",
+    ".mMm........",
+    "mMMm........",
+    "mMMm.....s..",
+    "mMMm........",
+    "mMMm........",
+    ".mMMm.....m.",
+    ".mMMMm..mmm.",
+    "..mmMMMMmm..",
+    "....mmmm...."
+   ]
+  },
+  "icon.haste": {
+   "palette": {"o": "#6a3a08", "y": "#ffb04a"},
+   "rows": [
+    "............",
+    ".yo...yo....",
+    ".yyo..yyo...",
+    "..yyo..yyo..",
+    "...yyo..yyo.",
+    "....yyo..yyo",
+    "....yyo..yyo",
+    "...yyo..yyo.",
+    "..yyo..yyo..",
+    ".yyo..yyo...",
+    ".yo...yo....",
+    "............"
+   ]
+  },
+  "icon.fall": {
+   "palette": {"o": "#4a3e5e", "s": "#8a7a9c", "S": "#c4b6d2"},
+   "rows": [
+    "...s...s....",
+    "...s...s..s.",
+    ".......s..s.",
+    "...oooooo...",
+    "..oSSSSsso..",
+    ".oSSsssssso.",
+    ".oSssssosso.",
+    ".osssosssso.",
+    "..ossssssoo.",
+    "...ooooooo..",
+    "............",
+    "oooooooooooo"
+   ]
+  },
+  "glyph.dazed": {
+   "note": "Set down by the hand a moment ago. Recoloured at draw time.",
+   "palette": {"d": "#ffffff"},
+   "rows": [
+    "..d..",
+    "d.d.d",
+    ".ddd.",
+    "d.d.d",
+    "..d.."
+   ]
+  },
+  "glyph.deaf": {
+   "note": "Will not come to the horn; also marks a tile the steward's hand is refused. Recoloured at draw time.",
+   "palette": {"x": "#ffffff"},
+   "rows": [
+    "x...x",
+    ".x.x.",
+    "..x..",
+    ".x.x.",
+    "x...x"
+   ]
   }
  }
 }

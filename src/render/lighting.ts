@@ -5,7 +5,8 @@
  * onto the scene. The Heart glows red, the Portal violet, torches orange,
  * Pools cold blue. Torches flicker on two sines unless motion is reduced.
  */
-import type { Entity } from '../sim/entities';
+import { DARK } from '../data/steward';
+import type { Dark, Entity } from '../sim/entities';
 import { type Grid, Tile, tilesOf } from '../sim/grid';
 import { alpha } from '../design/color';
 import { B, look } from './colors';
@@ -31,12 +32,15 @@ export interface LightingOptions {
   reducedMotion: boolean;
 }
 
-export function collectLights(g: Grid, entities: readonly Entity[]): Light[] {
+/** Every light in the hall. Nothing burns inside a `dark` the steward has spoken, except the Heart. */
+export function collectLights(g: Grid, entities: readonly Entity[], darks: readonly Dark[] = []): Light[] {
   const lights: Light[] = [];
+  const heart = alpha(B.light.heart, 0.95);
   const add = (x: number, y: number, r: number, color: string, phase: number, flicker = 0.06, temper: Light['temper'] = 'none'): void => {
+    if (color !== heart && darks.some((d) => Math.hypot(d.x - x, d.y - y) <= DARK.radius)) return;
     lights.push({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, r, color, phase, flicker, temper });
   };
-  for (const p of tilesOf(g, Tile.Heart)) add(p.x, p.y, 120, alpha(B.light.heart, 0.95), 0, 0.04, 'warm');
+  for (const p of tilesOf(g, Tile.Heart)) add(p.x, p.y, 120, heart, 0, 0.04, 'warm');
   for (const p of tilesOf(g, Tile.Portal)) add(p.x, p.y, 74, alpha(B.light.portal, 0.9), 1.3, 0.05);
   for (const p of tilesOf(g, Tile.Gate)) add(p.x, p.y, 66, alpha(B.light.gate, 0.85), 2.1, 0.02, 'cold');
   tilesOf(g, Tile.Lair).forEach((p, i) => {

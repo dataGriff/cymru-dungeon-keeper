@@ -7,6 +7,7 @@
  * A level may also set goldFraction to sprinkle seams into plain rock.
  */
 import type { BeastKind } from './bestiary';
+import { WORD_ORDER, type WordKind, isWord } from './steward';
 import { CAIRN, SIEGE, type WaveSchedule, waveComposition, waveTime } from './waves';
 
 export type WinCondition =
@@ -30,6 +31,8 @@ export interface Level {
   goldFraction: number;
   /** Denizens the portal may send. Coblynau always come. */
   allowed: BeastKind[];
+  /** Words of power the steward may speak here; all of them if left out. */
+  words?: readonly WordKind[];
   schedule: WaveSchedule;
   win: WinCondition;
 }
@@ -89,6 +92,7 @@ export function validateLevel(level: Level): string[] {
     if (i > 0 && w.at <= (level.schedule.waves[i - 1]?.at ?? 0)) errors.push(`wave ${i + 1} is not after wave ${i}`);
   });
   if (level.win.kind === 'hunt' && level.win.at <= 0) errors.push('hunt time must be positive');
+  for (const w of level.words ?? []) if (!isWord(w)) errors.push(`unknown word '${String(w)}'`);
   if (!level.briefing) errors.push('briefing is required');
   return errors;
 }
@@ -107,6 +111,7 @@ export const THE_CAIRN: Level = {
   startGold: 150,
   goldFraction: 0.09,
   allowed: ['cwn', 'gwyllgi', 'teg'],
+  words: ['mend'],
   schedule: CAIRN,
   win: { kind: 'waves' },
 };
@@ -140,6 +145,7 @@ export const THE_SEAM: Level = {
   startGold: 90,
   goldFraction: 0,
   allowed: ['cwn', 'pwca', 'gwyllgi', 'teg'],
+  words: ['mend', 'haste'],
   schedule: {
     name: 'The Seam',
     waves: [
@@ -184,6 +190,7 @@ export const THE_POOL: Level = {
   startGold: 180,
   goldFraction: 0.05,
   allowed: ALL_DENIZENS,
+  words: ['mend', 'dark', 'haste'],
   schedule: {
     name: 'The Pool',
     waves: [
@@ -302,7 +309,7 @@ export function campaignIndexOf(level: Level): number | null {
 }
 
 /** A siege on the Pool map, for free play. */
-export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.' };
+export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER };
 
 /** The waves a sandbox keeps throwing: the classic shape, growing, forever. */
 export function endlessSchedule(waves = 12): WaveSchedule {
