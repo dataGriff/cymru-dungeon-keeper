@@ -4,6 +4,7 @@ import { MEANS } from '../data/steward';
 import { BESTIARY } from '../data/bestiary';
 import { HERO_ROLES } from '../data/waves';
 import { FOLLOWERS, RANKS, rankAt } from '../data/veterans';
+import { taskText } from '../data/tasks';
 import { YEARS, type YearKey, yearText } from '../data/years';
 import { wordsOf } from '../sim/awen';
 import type { Veteran } from '../sim/veterans';
@@ -17,7 +18,7 @@ export interface Going {
 }
 
 /** Resolves when the steward goes down. Only a campaign hall is asked what sort of year it is; any other is a common one. */
-export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common'): Promise<Going> {
+export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common', doneBefore: readonly boolean[] = []): Promise<Going> {
   return new Promise((resolve) => {
     const go = el('button', { className: 'btn btn--primary', text: 'Descend' });
     // The words this level adds to what the last one allowed.
@@ -70,12 +71,15 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
       })),
       exactly,
     ]);
+    const asked = (level.tasks ?? []).map((t, i) => el('li', { className: `task${doneBefore[i] ? ' task--done' : ''}` }, [el('span', { text: taskText(t) }), ...(doneBefore[i] ? [el('span', { className: 'task-now', text: 'Done before' })] : [])]));
+    const tasks = el('section', { className: 'briefing-veterans' }, [el('h3', { className: 'briefing-asked', text: 'If you can manage it besides' }), el('ul', { className: 'tasks' }, asked)]);
     const card = el('div', { className: 'overlay-card briefing-card' }, [
       el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : `Level ${index + 1} of 5 · ${level.lesson}` }),
       el('h2', { className: 'overlay-title', text: level.name }),
       el('p', { className: 'overlay-body briefing-body', text: level.briefing }),
       ...comers,
       ...taught,
+      ...(asked.length > 0 ? [tasks] : []),
       ...(picks.length > 0 ? [roster] : []),
       ...(index === null ? [] : [years]),
       go,

@@ -15,8 +15,8 @@ export interface Settings {
   scale: 0 | 1 | 2 | 3 | 4;
   /** Colour-blind safe health bars (blue for the hall, orange for mortals, patterned). */
   safeColours: boolean;
-  /** The look: the default hall or high contrast (see src/design/themes.ts). */
-  theme: 'hall' | 'contrast';
+  /** The look (see src/design/themes.ts). The Hunt's is earned, by tasks. */
+  theme: 'hall' | 'contrast' | 'hunt';
 }
 
 const KEY = 'annwn.settings.v1';

@@ -60,6 +60,7 @@ import { chooseArrival, tickBeds, wageOf } from './arrivals';
 import { type Book, countHeads, newBook, writeOff } from './book';
 import { type Brew, type Fallen, cauldronBlock, cauldronPlot, cauldronTiles, layOut, tickCauldron } from './cauldron';
 import { type Prisoner, dropCaptive, partyToCome, rescueParty, takeDown, tickCells } from './cells';
+import { type TaskState, tickTasks } from './tasks';
 import { type Nest, tickHatchery } from './hatchery';
 import { type Lesson, tickLesson } from './lesson';
 import { type Veteran, learnFromWave, nameFor, welcome } from './veterans';
@@ -199,6 +200,8 @@ export interface GameState {
   taken: number;
   /** What is written down for the end. */
   book: Book;
+  /** What has been said of each of the level's tasks, so that it is said once. */
+  taskSaid: TaskState[];
   /** Waves up to this one have been told of by somebody who should know. */
   known: number;
   /** When the steward was last told that the Hatchery was bare. */
@@ -294,6 +297,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     brews: [],
     taken: 0,
     book: newBook(),
+    taskSaid: [],
     known: 0,
     bareAt: -1e6,
     bedless: 0,
@@ -534,7 +538,9 @@ export const hasRoom = (t: Tile): t is RoomTile => isRoom(t);
 
 // ---------- damage and death ----------
 
-export function damage(s: GameState, target: Entity, amount: number): void {
+/** `by` is whoever of the hall struck the blow; an engine has nobody. */
+export function damage(s: GameState, target: Entity, amount: number, by: Entity | null = null): void {
+  if (target.kind === 'lord') s.book.lords[target.id] = s.book.lords[target.id] !== false && by?.kind === 'cwn';
   if (target.image > 0) {
     strikeImage(s, target);
     return;
@@ -609,6 +615,7 @@ export function slay(s: GameState, target: Entity): void {
     studyPage(s, kind);
     s.slain += 1;
     if (kind === 'hafgan') s.book.king = true;
+    if (s.book.lords[target.id]) s.book.hounded += 1;
     if (target.captive) letGo(s, target);
     const gold = spillPurse(s, target);
     addLog(s, DEATH_LOG[kind](gold));
@@ -718,6 +725,7 @@ export function offendEmissary(s: GameState, e: Entity, how: 'struck' | 'robbed'
 /** Buy one of the emissary's terms. Needs an emissary present and the gold. */
 export function trade(s: GameState, kind: TradeKind): boolean {
   if (!emissary(s) || !spend(s, TRADES[kind].cost)) return false;
+  s.book.trades += 1;
   if (kind === 'heal') {
     for (const e of s.entities) if (!isHero(e)) e.hp = e.maxHp;
     addLog(s, 'The emissary says a word in a language with no vowels, and every wound in the hall closes.');
@@ -949,6 +957,7 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickWaves(s, dt);
   tickHunt(s);
   countHeads(s);
+  tickTasks(s);
   for (const e of [...s.entities]) {
     if (!s.entities.includes(e)) continue;
     e.px = e.x;

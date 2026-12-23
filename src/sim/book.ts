@@ -1,8 +1,10 @@
 /** The hall's book: what is written down as it happens, and what it says at the end. */
 import { BESTIARY, type BeastKind, type HeroKind } from '../data/bestiary';
 import { BLAME, type BlameKey, type Ending, NOTICED, type NoticeKey, PLAIN, VERDICTS } from '../data/endings';
+import { taskText } from '../data/tasks';
 import { type Entity, isCreature } from './entities';
 import type { GameState } from './game';
+import { taskDone } from './tasks';
 
 export type Fate = 'slain' | 'unpaid' | 'unfed' | 'homeless' | 'taken';
 export interface Gone {
@@ -30,9 +32,18 @@ export interface Book {
   offended: number;
   /** Hafgan was killed. */
   king: boolean;
+  /** Cantref Lords, and whether only hounds have hurt each; and how many died of that. */
+  lords: Record<number, boolean>;
+  hounded: number;
+  /** Engines finished, waves called early, terms bought of the emissary. */
+  engines: number;
+  called: number;
+  trades: number;
+  /** The most sorts of creature at once. */
+  sorts: number;
 }
 
-export const newBook = (): Book => ({ gone: [], coblynau: 0, most: 0, earned: 0, stolen: 0, lifted: 0, struck: {}, offended: 0, king: false });
+export const newBook = (): Book => ({ gone: [], coblynau: 0, most: 0, earned: 0, stolen: 0, lifted: 0, struck: {}, offended: 0, king: false, lords: {}, hounded: 0, engines: 0, called: 0, trades: 0, sorts: 0 });
 
 /** Somebody of the hall's is not coming back, as far as anyone knows. */
 export function writeOff(s: GameState, e: Entity, how: Fate): void {
@@ -87,6 +98,8 @@ export interface Report {
   lines: { what: string; is: string }[];
   /** Everybody lost, by name. */
   gone: string[];
+  /** What it was asked for besides, and whether it was done. */
+  tasks: { text: string; done: boolean }[];
 }
 
 /** What Arawn sees when he comes in. Null where he does not come home. */
@@ -127,5 +140,6 @@ export function reportOn(s: GameState): Report | null {
       { what: 'Creatures lost', is: `${book.gone.length}${book.coblynau > 0 ? `, and ${book.coblynau} Coblyn${book.coblynau === 1 ? '' : 'au'}` : ''}` },
     ],
     gone: book.gone.map((g) => `${g.name ? `${g.name} the ${BESTIARY[g.kind].name}` : BESTIARY[g.kind].name}, ${FATE[g.how]}`),
+    tasks: (s.level.tasks ?? []).map((t) => ({ text: taskText(t), done: taskDone(s, t) })),
   };
 }

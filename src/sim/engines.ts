@@ -44,6 +44,7 @@ export function armTrap(s: GameState, t: Trap): void {
   }
   const name = ENGINES[t.kind].name.toLowerCase();
   addLog(s, t.spent ? `The ${name} is set again.` : `The Coblynau have finished the ${name}. It is now a surprise.`);
+  if (!t.spent) s.book.engines += 1;
   Object.assign(t, { progress: 1, built: true, spent: false, until: 0 } satisfies Partial<Trap>);
 }
 

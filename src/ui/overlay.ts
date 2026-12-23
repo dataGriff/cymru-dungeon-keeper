@@ -6,8 +6,8 @@ export type OverlayMode = 'hidden' | 'won' | 'lost' | 'paused' | 'confirm';
 export interface Overlay {
   root: HTMLElement;
   mode: OverlayMode;
-  /** How it ended. `next` is the label of a second button (e.g. the next level), if any. */
-  show(status: 'won' | 'lost', report: Report, next?: { label: string; onNext: () => void }): void;
+  /** How it ended. `honours`: what the tasks have just earned. `next` is the label of a second button (e.g. the next level), if any. */
+  show(status: 'won' | 'lost', report: Report, honours: readonly string[], next?: { label: string; onNext: () => void }): void;
   pause(): void;
   confirmRestart(): void;
   /** Say that the hall could not be saved, and let a second press leave anyway. */
@@ -18,7 +18,7 @@ export interface Overlay {
 const TO_TITLE = 'Back to the title';
 
 /** The verdict or the blame, the figures, and the names. */
-function accountOf(r: Report): HTMLElement[] {
+function accountOf(r: Report, honours: readonly string[]): HTMLElement[] {
   const out: HTMLElement[] = [];
   if (r.verdict) {
     out.push(
@@ -33,6 +33,13 @@ function accountOf(r: Report): HTMLElement[] {
       el('p', { className: 'account-blame' }, [el('strong', { text: 'Something to try. ' }), r.blame.try]),
     );
   }
+  if (r.tasks.length > 0) {
+    const tasks = r.tasks.map(({ text, done }) => el('li', { className: `task task--${done ? 'done' : 'lost'}` }, [el('span', { text }), el('span', { className: 'task-now', text: done ? 'Done' : 'Not done' })]));
+    const list = el('ul', { className: 'tasks account-tasks' }, tasks);
+    list.setAttribute('aria-label', 'Tasks');
+    out.push(list);
+  }
+  out.push(...honours.map((text) => el('p', { className: 'account-honour', text })));
   out.push(el('dl', { className: 'account-figures' }, r.lines.flatMap(({ what, is }) => [el('dt', { text: what }), el('dd', { text: is })])));
   if (r.gone.length > 0) {
     const names = el('ul', { className: 'account-gone' }, r.gone.map((text) => el('li', { text })));
@@ -67,14 +74,14 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
   const overlay: Overlay = {
     root,
     mode: 'hidden',
-    show(status, report, next) {
+    show(status, report, honours, next) {
       overlay.mode = status;
       toTitle.textContent = TO_TITLE;
       toTitle.title = '';
       root.classList.remove('overlay-pause');
       title.textContent = report.title;
       body.textContent = report.text;
-      account.replaceChildren(...accountOf(report));
+      account.replaceChildren(...accountOf(report, honours));
       account.classList.remove('hidden');
       root.classList.add('overlay--end');
       toTitle.classList.remove('hidden');

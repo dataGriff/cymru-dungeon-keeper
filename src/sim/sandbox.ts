@@ -65,6 +65,7 @@ export interface LevelMeta {
   allowed: Level['allowed'];
   schedule: Level['schedule'];
   win?: Level['win'];
+  tasks?: Level['tasks'];
 }
 
 /** The editor's export: a grid plus metadata becomes a level the loader accepts. */
@@ -82,6 +83,7 @@ export function levelFromGrid(g: Grid, meta: LevelMeta): Level {
     allowed: meta.allowed,
     schedule: meta.schedule,
     win: meta.win ?? { kind: 'waves' },
+    ...(meta.tasks && meta.tasks.length > 0 ? { tasks: meta.tasks } : {}),
   };
   const errors = validateLevel(level);
   if (errors.length > 0) throw new Error(`level is not sound: ${errors.join('; ')}`);

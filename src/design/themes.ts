@@ -83,8 +83,8 @@ export const THEMES = {
   },
 } satisfies Record<string, Theme>;
 
-/** What the player can pick in Settings; the Hunt arrives on its own. */
-export const PICKABLE: readonly ThemeName[] = ['hall', 'contrast'];
+/** What the player can always pick in Settings. The Hunt arrives on its own, and can be picked once it is earned (data/tasks.ts). */
+export const PICKABLE = ['hall', 'contrast'] as const satisfies readonly ThemeName[];
 
 export type ThemeName = keyof typeof THEMES;
 
