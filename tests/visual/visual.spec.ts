@@ -16,6 +16,8 @@ test.beforeEach(async ({ context }) => {
 async function openGame(page: Page, query: string): Promise<void> {
   await page.goto(`/?${query}`);
   await page.locator('canvas.board').waitFor();
+  // Not every Chromium build has a hyphenation dictionary, so words are kept whole here.
+  await page.addStyleTag({ content: '* { hyphens: manual !important; }' });
   await page.evaluate(() => document.fonts.ready);
   // A few frames, so the board, HUD and manual have drawn the held moment.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
