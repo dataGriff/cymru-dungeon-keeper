@@ -205,6 +205,34 @@
     font-size: var(--fs-small);
     font-weight: 400;
   }
+  .title-best {
+    margin: 0;
+    font-family: var(--font-hud);
+    font-size: var(--fs-small);
+    color: var(--text-dim);
+  }
+  .title-best:empty {
+    display: none;
+  }
+  .editor-waves {
+    margin: 0 0 var(--sp-4);
+    padding: var(--sp-3) var(--sp-5);
+    border: 1px solid var(--line-strong);
+  }
+  .wave-rows {
+    display: grid;
+    gap: var(--sp-3);
+    max-height: 220px;
+    margin: 0 0 var(--sp-3);
+    padding-left: 32px;
+    overflow-y: auto;
+  }
+  .wave-row > * {
+    margin: 0 var(--sp-2) var(--sp-1) 0;
+  }
+  .editor .wave-row input {
+    width: 64px;
+  }
   .editor-tasks select {
     flex: 1 1 200px;
     min-width: 0;

@@ -9,7 +9,8 @@ import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
 import { HONOURS, huntLightFor, titleFor } from './data/tasks';
-import { reportOn } from './sim/book';
+import { inWords, reportOn } from './sim/book';
+import { inFigures, scoreOf, shareText, weathered } from './sim/score';
 import { taskDone } from './sim/tasks';
 import { adviceFor } from './sim/advice';
 import { callWave } from './sim/calling';
@@ -32,12 +33,12 @@ import { type LessonView, beginLesson, endLesson, lessonFor } from './sim/lesson
 import { createNotice } from './ui/notice';
 import { createLog } from './ui/log';
 import { createManual } from './ui/manual';
-import { createOverlay } from './ui/overlay';
+import { type EndExtras, createOverlay } from './ui/overlay';
 import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } from './ui/toolbar';
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, allTasksDone, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -122,7 +123,8 @@ function main(): void {
       return;
     }
     const wrap = canvas.parentElement;
-    const column = wrap?.parentElement;
+    // The column, not the stage: the stage is as wide as the board, whatever that is.
+    const column = wrap?.closest('.play');
     if (!wrap || !column || column.clientWidth === 0) return;
     const cs = getComputedStyle(wrap);
     const frame = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
@@ -212,7 +214,8 @@ function main(): void {
   };
   /** Start a level (a fresh seed), carrying the bestiary pages over. */
   const startLevel = (level: Level, brought: readonly Veteran[] = [], seed?: number, year: YearKey = 'common'): void => {
-    state = createGame(still === null ? seed : 1, state.pages, level, brought, year);
+    // The same endless hall again is the same hall, however it is come by.
+    state = createGame(still === null ? seed ?? level.schedule.endless : 1, state.pages, level, brought, year);
     if (teaching && level === CAMPAIGN[0]) beginLesson(state);
     pointedOut = null;
     if (still !== null) {
@@ -868,13 +871,15 @@ function main(): void {
   });
 
   // ---------- title ----------
+  const bestLines = (seed: number): string[] => bestOf(seed).map((b) => `${inFigures(b.score)} points, ${b.waves} waves, ${inWords(b.time)}`);
   const auto = slotInfo('auto');
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
     levels: CAMPAIGN.map((l, i) => ({ name: l.name, lesson: l.lesson, kept: keptIn(i), tasks: tasksDone(i) })),
     rank: titleFor(allTasksDone()),
+    best: (seed) => bestLines(seed).slice(0, 1).map((b) => `Best so far: ${b}.`).join(''),
     taught: taught(),
-    autosave: typeof auto === 'object' ? `${auto.level}, wave ${auto.wave} of ${auto.waves}` : null,
+    autosave: typeof auto === 'object' ? `${auto.level}, ${waveText(auto)}` : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
       const info = slotInfo(slot);
       return typeof info === 'object' ? [{ slot, text: slotText(info) }] : [];
@@ -910,6 +915,16 @@ function main(): void {
     started = true;
     last = performance.now();
   });
+
+  /** What an endless hall comes to, now that it has ended. Only a sandbox is put among the best: an editor's hall can be redrawn. */
+  const endless = (): Omit<EndExtras, 'honours'> => {
+    const score = scoreOf(state);
+    const seed = state.schedule.endless;
+    if (!score || seed === undefined) return {};
+    const sandbox = state.level.id === `sandbox-${seed}`;
+    const place = sandbox ? addBest(seed, { score: score.total, waves: weathered(state), time: Math.floor(state.time), at: Date.now() }) : null;
+    return { score: { ...score, best: sandbox ? bestLines(seed).map((text, i) => ({ text, now: i === place })) : [], share: shareText(state) } };
+  };
 
   // ---------- loop ----------
   let last = performance.now();
@@ -997,7 +1012,7 @@ function main(): void {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         setVeteransFor(nextIndex, veteransOf(state));
-        overlay.show('won', reportOn(state)!, honours, {
+        overlay.show('won', reportOn(state)!, { honours }, {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
@@ -1007,7 +1022,7 @@ function main(): void {
       } else {
         if (state.status === 'won' && campaignIndex !== null) setCampaignProgress(campaignIndex);
         const report = reportOn(state);
-        if (state.status !== 'playing' && report) overlay.show(state.status, report, honours);
+        if (state.status !== 'playing' && report) overlay.show(state.status, report, { honours, ...endless() });
       }
     }
     requestAnimationFrame(frame);

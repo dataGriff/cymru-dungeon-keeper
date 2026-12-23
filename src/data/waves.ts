@@ -10,11 +10,17 @@ export interface WaveSpec {
   /** Index into the level's Gates. */
   gate: number;
   heroes: HeroKind[];
+  /** What their vigour is multiplied by. */
+  hardy?: number;
+  /** Half of them come through the next Gate along. */
+  both?: true;
 }
 
 export interface WaveSchedule {
   name: string;
   waves: WaveSpec[];
+  /** The seed of waves that do not stop (see endless.ts). They follow any that are written out. */
+  endless?: number;
 }
 
 /** The time between waves, in seconds. */

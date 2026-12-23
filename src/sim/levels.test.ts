@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, SIEGE_LEVEL, THE_CAIRN, THE_HUNT_RETURNS, THE_SEAM, endlessSchedule, levelById, validateLevel } from '../data/levels';
+import { CAMPAIGN, SIEGE_LEVEL, THE_CAIRN, THE_HUNT_RETURNS, THE_SEAM, levelById, validateLevel } from '../data/levels';
 import { countKind, createGame, heroCount, spawn } from './game';
 import { Tile, countTiles, createStartGrid, gatesOf, rowsFromGrid, tileAt } from './grid';
 import { tick } from './index';
@@ -149,7 +149,6 @@ describe('sandbox and editor', () => {
     expect(generateSandbox(43).rows).not.toEqual(level.rows);
     const s = createGame(1, undefined, level);
     expect(gatesOf(s.grid)).toHaveLength(2);
-    expect(endlessSchedule().waves.length).toBeGreaterThan(10);
   });
 
   it("the editor's output loads via the level loader, and round-trips through JSON", () => {

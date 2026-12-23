@@ -8,7 +8,7 @@ import { isYear } from '../data/years';
 import { type Entity, spawnEntity } from './entities';
 import { hangDoors } from './doors';
 import { newBook } from './book';
-import { type GameState, type Pages, createGame } from './game';
+import { type GameState, type Pages, createGame, drawUp } from './game';
 import { type Grid } from './grid';
 import { mulberry32 } from './rng';
 import { nameFor } from './veterans';
@@ -92,6 +92,7 @@ export function deserialize(raw: SaveData): GameState {
     lesson: rest.lesson ?? null,
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
+  drawUp(s);
   hangDoors(s);
   for (const e of [...s.entities, ...s.hand]) if (!e.name) e.name = nameFor(s, e.kind, e.id);
   return s;
@@ -106,7 +107,8 @@ export interface SaveSummary {
   /** With `level`, says which hall this is: a restart or another level has another seed. */
   seed: number;
   wave: number;
-  waves: number;
+  /** Null if there is no end to them. */
+  waves: number | null;
   /** Sim seconds played. */
   time: number;
   /** Wall-clock milliseconds. */
@@ -118,5 +120,5 @@ export function describeSave(json: string): SaveSummary {
   const data = migrate(JSON.parse(json) as SaveData);
   const level = typeof data.level === 'string' ? levelById(data.level) : data.level;
   if (!level) throw new Error(`unknown level ${String(data.level)}`);
-  return { level: level.name, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.waves.length, time: data.state.time, savedAt: data.savedAt };
+  return { level: level.name, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.endless === undefined ? level.schedule.waves.length : null, time: data.state.time, savedAt: data.savedAt };
 }

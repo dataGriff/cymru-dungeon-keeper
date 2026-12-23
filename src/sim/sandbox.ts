@@ -2,7 +2,9 @@
  * Free play: a generated map with a seed, and the editor's helpers for
  * turning a grid back into a level that the loader accepts.
  */
-import { type Level, endlessSchedule, validateLevel } from '../data/levels';
+import { dayOfSeed, endlessSchedule } from '../data/endless';
+import { type Level, validateLevel } from '../data/levels';
+import { PLAIN, SPENT } from '../data/endings';
 import { type Grid, Tile, createGrid, rowsFromGrid, setTile, tileAt } from './grid';
 import { type Rng, mulberry32, randInt } from './rng';
 
@@ -45,14 +47,16 @@ export function generateSandbox(seed: number): Level {
   const px = randInt(rng, 10, SANDBOX_W - 8);
   const py = randInt(rng, 2, SANDBOX_H - 4);
   for (let y = py; y < py + 2; y++) for (let x = px; x < px + 3; x++) setTile(g, x, y, Tile.Pool);
+  const day = dayOfSeed(seed);
   return levelFromGrid(g, {
     id: `sandbox-${seed}`,
-    name: `Sandbox ${seed}`,
-    briefing: `A hall nobody dug on purpose. Seed ${seed}. The waves do not stop.`,
+    name: day ? `The Hall of ${day}` : `Sandbox ${seed}`,
+    briefing: `A hall nobody dug on purpose. ${day ? 'It is the same for everybody today, and gone tomorrow.' : `Seed ${seed}.`} The waves do not stop. See how long you can keep it.`,
     lesson: 'Free play.',
     startGold: 200,
     allowed: ['cwn', 'pwca', 'gwyllgi', 'ceffyl', 'afanc', 'teg'],
-    schedule: endlessSchedule(),
+    schedule: endlessSchedule(seed),
+    ending: { won: PLAIN.won, lost: SPENT },
   });
 }
 
@@ -66,6 +70,7 @@ export interface LevelMeta {
   schedule: Level['schedule'];
   win?: Level['win'];
   tasks?: Level['tasks'];
+  ending?: Level['ending'];
 }
 
 /** The editor's export: a grid plus metadata becomes a level the loader accepts. */
@@ -83,6 +88,7 @@ export function levelFromGrid(g: Grid, meta: LevelMeta): Level {
     allowed: meta.allowed,
     schedule: meta.schedule,
     win: meta.win ?? { kind: 'waves' },
+    ...(meta.ending ? { ending: meta.ending } : {}),
     ...(meta.tasks && meta.tasks.length > 0 ? { tasks: meta.tasks } : {}),
   };
   const errors = validateLevel(level);

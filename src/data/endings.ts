@@ -17,6 +17,12 @@ export const PLAIN: { won: Ending; lost: Ending } = {
   },
 };
 
+/** For a hall that could only end one way. */
+export const SPENT: Ending = {
+  title: 'They did not stop.',
+  text: 'Nobody has ever kept a hall for ever, and nobody asked you to say how long it would be. It is written down, with the number, and the next steward can be shown it.',
+};
+
 export type BlameKey = 'nobody' | 'unpaid' | 'unfed' | 'homeless' | 'robbed' | 'prayed' | 'few' | 'hoarded' | 'slain' | 'broken';
 
 const creatures = (n: number): string => `${n} of the hall’s creatures`;

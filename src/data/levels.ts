@@ -11,7 +11,7 @@ import { type Task, taskErrors } from './tasks.ts';
 import type { RoomKey } from './rooms';
 import type { BeastKind, HeroKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
-import { CAIRN, SIEGE, type WaveSchedule, waveComposition, waveTime } from './waves';
+import { CAIRN, HERO_ROLES, SIEGE, type WaveSchedule } from './waves';
 
 export type WinCondition =
   /** Clear every wave on the schedule. */
@@ -100,8 +100,13 @@ export function validateLevel(level: Level): string[] {
   if (gates < 1) errors.push('at least one Gate is required');
   if (level.startGold < 0) errors.push('startGold must not be negative');
   if (level.goldFraction < 0 || level.goldFraction > 1) errors.push('goldFraction must be 0..1');
-  if (level.schedule.waves.length === 0 && level.win.kind === 'waves') errors.push('a waves win needs at least one wave');
+  const { endless } = level.schedule;
+  if (endless !== undefined && !(Number.isSafeInteger(endless) && endless >= 0)) errors.push('the seed of an endless schedule must be a whole number');
+  if (level.schedule.waves.length === 0 && endless === undefined && level.win.kind === 'waves') errors.push('a waves win needs at least one wave');
   level.schedule.waves.forEach((w, i) => {
+    if (w.heroes.length === 0) errors.push(`wave ${i + 1} has nobody in it`);
+    for (const k of w.heroes) if (!(k in HERO_ROLES)) errors.push(`wave ${i + 1}: unknown mortal '${String(k)}'`);
+    if (!(w.at > 0)) errors.push(`wave ${i + 1} needs a time`);
     if (w.gate >= gates) errors.push(`wave ${i + 1} uses gate ${w.gate} but there are ${gates}`);
     if (i > 0 && w.at <= (level.schedule.waves[i - 1]?.at ?? 0)) errors.push(`wave ${i + 1} is not after wave ${i}`);
   });
@@ -385,18 +390,3 @@ export function campaignIndexOf(level: Level): number | null {
 
 /** A siege on the Pool map, for free play. */
 export const SIEGE_LEVEL: Level = { ...THE_POOL, id: 'siege', name: 'The Siege', schedule: SIEGE, briefing: 'Free play on the Pool. Two Gates, lords, and the bearer.', lesson: 'Everything at once.', words: WORD_ORDER, ending: PLAIN, tasks: [] };
-
-/** The waves a sandbox keeps throwing: the classic shape, growing, forever. */
-export function endlessSchedule(waves = 12): WaveSchedule {
-  return {
-    name: 'Endless',
-    waves: Array.from({ length: waves }, (_, i) => {
-      const n = i + 1;
-      const heroes = [...waveComposition(Math.min(n, 4))];
-      if (n >= 3) heroes.push('levy', 'levy');
-      if (n >= 5) heroes.push('lord');
-      if (n >= 6 && n % 2 === 0) heroes.push('relic');
-      return { at: waveTime(n), gate: i % 2, heroes };
-    }),
-  };
-}

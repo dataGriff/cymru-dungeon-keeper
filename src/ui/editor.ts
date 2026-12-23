@@ -2,12 +2,13 @@
  * The level editor: a palette of tiles painted onto a grid, a few fields,
  * and Play / Export / Import. Output is a Level the loader accepts.
  */
-import { ALL_DENIZENS, type Level, endlessSchedule, validateLevel } from '../data/levels';
+import { ALL_DENIZENS, type Level, validateLevel } from '../data/levels';
 import { MOST_TASKS, TASK_CHOICES, type Task, taskKey, taskText } from '../data/tasks';
 import { type Grid, Tile, createGrid, gridFromRows, setTile } from '../sim/grid';
 import { mulberry32 } from '../sim/rng';
 import { levelFromGrid, parseLevel } from '../sim/sandbox';
 import { el } from './dom';
+import { createWavesEditor } from './waves';
 
 export const PALETTE: { tile: Tile; label: string; key: string }[] = [
   { tile: Tile.Rock, label: 'Rock', key: '1' },
@@ -70,6 +71,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
     });
   };
   showTasks([]);
+  const waves = createWavesEditor();
   const status = el('p', { className: 'editor-status' });
   const brushes = new Map<Tile, HTMLButtonElement>();
   const palette = el('div', { className: 'editor-palette' });
@@ -104,7 +106,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
           lesson: 'Your own.',
           startGold: Math.max(0, Number(gold.value) || 0),
           allowed: ALL_DENIZENS,
-          schedule: endlessSchedule(8),
+          schedule: waves.schedule(),
           tasks: asked.flatMap((sel) => choices.filter((t) => taskKey(t) === sel.value)),
         });
         return { level };
@@ -124,6 +126,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
         gold.value = String(level.startGold);
         briefing.value = level.briefing;
         showTasks(level.tasks ?? []);
+        waves.load(level.schedule);
       }
       handlers.onGridChange();
     },
@@ -187,6 +190,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
     el('div', { className: 'editor-row' }, [el('label', { text: 'Name ' }, [name]), el('label', { text: 'Start gold ' }, [gold])]),
     el('label', { className: 'editor-brief', text: 'Briefing ' }, [briefing]),
     el('div', { className: 'editor-row editor-tasks' }, asked),
+    waves.root,
     palette,
     el('div', { className: 'toolbar' }, [play, exportBtn, importBtn, clear]),
     status,

@@ -4,7 +4,7 @@
  * `task bench` (no coverage instrumentation).
  */
 import { describe, expect, it } from 'vitest';
-import { endlessSchedule } from '../data/levels';
+import { endlessSchedule } from '../data/endless';
 import { createGame, spawn } from './game';
 import { Tile, createGrid, rowsFromGrid, setTile } from './grid';
 import { tick } from './index';
