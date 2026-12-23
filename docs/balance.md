@@ -1,13 +1,111 @@
 # Balance notes
 
+## Where the campaign stands
+
+`task balance` plays every level with six scripted plans and prints the tables
+below. It takes about a minute for twelve games of each; `N=30 task balance`
+plays more. The build plays the same twelve and fails if a plan wins fewer or
+more than the range written down for it in `src/sim/plans/`. With twelve games
+those ranges have to be wide: they catch a level that has changed, not one that
+has moved a little.
+
+The steward is `src/sim/planner.ts`. It reads the hall it is given, so it can
+play any map. Every plan has the same opening (a Lair of 4, a Hatchery of 2, a
+Treasury of 2; the vault first in a poor hall). After that:
+
+- **The opening, then nothing** spends no more gold.
+- **The Gwyllgi's rooms** are a Treasury of 3 and a Lair of 6.
+- **More rooms** goes on to a Lair of 9, a Treasury of 6 and a Hatchery of 3.
+- **Engines** are boulder, pit, hoard, boulder, pit, bell.
+- **The hand, Mend and trades** carries rested creatures to the fight, mends the
+  worst hurt, and buys the emissary's ward or healing.
+
+"Heart left", "creatures lost" and "gold unspent" are averages of every game,
+won or lost. "Quiet" is the share of the time with no mortal in the hall. 30
+games each, after M11 and before the campaign is retuned in #73:
+
+### The Cairn
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 0 of 30 (0%) | 0 | 4.7 | 98 | 38% |
+| The Gwyllgi's rooms, then nothing | 27 of 30 (90%) | 84 | 4.0 | 148 | 53% |
+| More rooms | 30 of 30 (100%) | 99 | 1.7 | 122 | 60% |
+| Engines, no more rooms | 28 of 30 (93%) | 92 | 0.6 | 80 | 67% |
+| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 100 | 0.3 | 83 | 68% |
+| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.6 | 25 | 71% |
+
+### The Seam
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 10 of 30 (33%) | 27 | 5.0 | 91 | 55% |
+| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 99 | 0.7 | 67 | 70% |
+| More rooms | 30 of 30 (100%) | 99 | 1.4 | 28 | 69% |
+| Engines, no more rooms | 29 of 30 (97%) | 96 | 0.7 | 26 | 75% |
+| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 99 | 1.4 | 22 | 71% |
+| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 0.2 | 8 | 77% |
+
+### The Pool
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 30 of 30 (100%) | 98 | 1.5 | 100 | 56% |
+| The Gwyllgi's rooms, then nothing | 30 of 30 (100%) | 99 | 4.4 | 125 | 57% |
+| More rooms | 30 of 30 (100%) | 100 | 5.3 | 21 | 58% |
+| Engines, no more rooms | 30 of 30 (100%) | 100 | 0.4 | 71 | 61% |
+| The Gwyllgi's rooms and engines | 30 of 30 (100%) | 100 | 5.2 | 41 | 61% |
+| The same, with the hand, Mend and trades | 30 of 30 (100%) | 100 | 4.2 | 44 | 63% |
+
+### The Fair Court
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 10 of 30 (33%) | 11 | 0.4 | 91 | 41% |
+| The Gwyllgi's rooms, then nothing | 18 of 30 (60%) | 20 | 1.0 | 113 | 41% |
+| More rooms | 15 of 30 (50%) | 25 | 4.5 | 16 | 42% |
+| Engines, no more rooms | 26 of 30 (87%) | 48 | 0.8 | 66 | 46% |
+| The Gwyllgi's rooms and engines | 26 of 30 (87%) | 54 | 4.8 | 54 | 49% |
+| The same, with the hand, Mend and trades | 28 of 30 (93%) | 63 | 5.1 | 37 | 51% |
+
+### The Hunt Returns
+
+| Plan | Won | Heart left | Creatures lost | Gold unspent | Quiet |
+| --- | --- | --- | --- | --- | --- |
+| The opening, then nothing | 0 of 30 (0%) | 0 | 8.5 | 91 | 35% |
+| The Gwyllgi's rooms, then nothing | 23 of 30 (77%) | 24 | 7.0 | 137 | 35% |
+| More rooms | 25 of 30 (83%) | 30 | 7.3 | 160 | 35% |
+| Engines, no more rooms | 5 of 30 (17%) | 7 | 6.7 | 71 | 37% |
+| The Gwyllgi's rooms and engines | 27 of 30 (90%) | 31 | 6.7 | 131 | 36% |
+| The same, with the hand, Mend and trades | 29 of 30 (97%) | 42 | 5.5 | 125 | 41% |
+
+What they say:
+
+- **The levels are not in order.** After the opening alone, a steward who does
+  nothing loses the Cairn every time and wins the Pool every time.
+- **The Pool cannot be lost** by any of these plans.
+- **Three tiles of room decide the Hunt Returns.** The Gwyllgi's rooms take it from
+  0 of 30 to 23, and engines without them win 5.
+- **The hand, Mend and trades add little** where it can be seen: two games in 30
+  on the last two halls, which is within chance.
+- **A third to three quarters of each level is quiet.**
+
+`docs/backlog-game.md` has the table this started from, played by an older
+script before M9.
+
+The rest of this file is the record of earlier passes, oldest first. Its first
+sections used a script that only knew the Cairn's map, since removed.
+
+## The first passes (M1 to M4)
+
 The target for the Cairn (level 1, three waves) is that a first-time player
 wins on the second attempt. We approximate "a first-time player on their
-second attempt" with the scripted steward in `src/sim/bot.ts`: it digs out
+second attempt" with a scripted steward: it digs out
 room and a bent corridor, builds a Lair of 4 and a Hatchery of 2 before
 anything else, then a Treasury, then grows, keeping a float of 30 gold for
 wages once the first three rooms stand. It lays no clever traps and never
-kites. `src/sim/balance.test.ts` plays twenty seeds and fails the build if
-fewer than 60% of them survive the third wave.
+kites. The build played twenty seeds and failed if fewer than
+60% of them survived the third wave.
 
 ## Where it landed
 
@@ -146,11 +244,8 @@ at most.
 | The Hunt Returns | 211 (88%) | 121 (50%) |
 
 On the Seam and the Pool both plans won all 80 of 80, so those levels say
-nothing about engines. `src/sim/plans/` plays
-16 to 24 seeds in every build. That is enough to insist on a win on the Hunt
-Returns. The gaps on the other two are too small to show in so few, so there
-the build only checks that the mix still wins most games and has not fallen
-behind.
+nothing about engines. The build played 16 to 24
+seeds of three levels until #72, and now plays every level (see the top).
 
 What about 100g of one thing buys on the Hunt Returns, on top of the Gwyllgi's
 rooms. 24 seeds each, so only the large gaps mean anything:
@@ -254,7 +349,7 @@ the others.
 Engines used to beat rooms on the Hunt by twenty points. They no longer do:
 three more beds are worth about as much as six engines, and the gap here is too
 small to call. Either is worth far more than leaving the gold in the vault,
-which is what `src/sim/plans/hunt.test.ts` now checks. Buying some of each (a
+which is what the build checked until #72. Buying some of each (a
 Lair of 7 or 8 and four or five engines) won 43 of 60 both ways, no better than
 either alone. The rows were measured with wages rising a tenth; at a twentieth
 the Hunt was 47 and 51.
@@ -331,8 +426,6 @@ in #73, from here.
 
 ## Still open
 
-- The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60
-  gold spare, which it rarely does, so its survival line says little about them.
 - Waves currently arrive on a fixed clock. A short grace after a wave is
   cleared (say, never less than 30s) would smooth the unlucky seeds.
-- Re-run `task test` after any stat change; the survival line is printed.
+- Run `task balance` after any change to a stat or a wave.
