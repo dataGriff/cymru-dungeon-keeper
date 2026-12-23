@@ -3,7 +3,7 @@
  * stays crisp only when each art pixel lands on a whole number of device
  * pixels. These choose CSS sizes that make that true.
  */
-import { PX } from './tiles';
+import { PX, TILE } from './tiles';
 
 /**
  * The CSS width that fits the board into `available` CSS pixels with every
@@ -28,4 +28,29 @@ export function crispSize(canvasSize: number, artPx: number, size: number, dpr: 
   const art = canvasSize / artPx;
   const k = Math.max(1, Math.round((size * dpr) / art));
   return (art * k) / dpr;
+}
+
+/** Zooms for a board seen through a window, in device pixels to an art pixel. */
+export interface Zooms {
+  /** The whole hall, if it can be had. */
+  fit: number;
+  /** Close enough for a finger. */
+  close: number;
+  most: number;
+}
+/** The least a tile can be, in CSS pixels, for a finger to find it; and the most it is any use for it to be. */
+export const FINGER = 32;
+const LARGEST = 64;
+
+export function zoomsFor(boardW: number, boardH: number, viewW: number, viewH: number, dpr: number, artPx: number = PX): Zooms {
+  const tile = TILE / artPx;
+  const fit = Math.max(1, Math.floor(Math.min((viewW * dpr * artPx) / boardW, (viewH * dpr * artPx) / boardH) + 1e-9));
+  const close = Math.max(fit, Math.ceil((FINGER * dpr) / tile - 1e-9));
+  return { fit, close, most: Math.max(close, Math.floor((LARGEST * dpr) / tile)) };
+}
+
+/** Where a board's edge may be in a window: centred if it is smaller, and with no gap at the sides if it is not. On a whole device pixel. */
+export function panWithin(at: number, size: number, view: number, dpr: number): number {
+  const to = size <= view ? (view - size) / 2 : Math.max(view - size, Math.min(0, at));
+  return Math.round(to * dpr) / dpr;
 }

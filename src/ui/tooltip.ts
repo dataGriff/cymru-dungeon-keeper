@@ -133,9 +133,12 @@ export function createTooltip(): Tooltip {
       }
       root.classList.remove('hidden');
       // Beside the pointer, or as far left of there as it takes to be read whole.
-      const room = (root.parentElement?.clientWidth ?? Infinity) - root.offsetWidth - 2;
+      const frame = root.parentElement;
+      const room = (frame?.clientWidth ?? Infinity) - root.offsetWidth - 2;
       root.style.left = `${Math.max(0, Math.min(cx + 14, room))}px`;
-      root.style.top = `${cy + 18}px`;
+      // Under it, or over it at the foot of a small screen.
+      const below = cy + 18;
+      root.style.top = `${frame && root.offsetHeight + below > frame.clientHeight ? Math.max(0, cy - root.offsetHeight - 18) : below}px`;
     },
     hide() {
       root.classList.add('hidden');

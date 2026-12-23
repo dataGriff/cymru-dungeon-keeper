@@ -44,7 +44,7 @@ function themeBlock(name: string, theme: Theme): string {
 
 export function tokensCss(): string {
   const header = `/* Generated from src/design/tokens.ts, themes.ts and fonts.ts by \`task tokens\`. Do not edit by hand. */\n\n`;
-  const layers = `@layer tokens, base, layout, components, screens, utilities;\n\n`;
+  const layers = `@layer tokens, base, layout, components, screens, compact, utilities;\n\n`;
   const root = `@layer tokens {\n:root {\n  color-scheme: dark;\n${baseVars()
     .map((l) => `  ${l}`)
     .join('\n')}\n}\n\n${Object.entries(THEMES)

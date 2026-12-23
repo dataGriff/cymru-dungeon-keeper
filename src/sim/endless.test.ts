@@ -23,6 +23,7 @@ function weather(s: GameState, waves: number): void {
     tick(s, DT);
     for (const e of [...s.entities]) if (isHero(e)) slay(s, e);
     if (s.wave === waves && !s.waveActive) return;
+    if (!s.waveActive) s.nextWaveAt = Math.min(s.nextWaveAt, s.time + 1); // the quiet between them is not what is being tested
   }
 }
 

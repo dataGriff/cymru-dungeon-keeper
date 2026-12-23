@@ -1,0 +1,296 @@
+/*
+ * A phone, or a tablet: the whole game on one screen. main.ts sets
+ * data-compact on the page (see `small` there), and the board is seen
+ * through a window that src/ui/camera.ts moves.
+ */
+@layer compact {
+  :root[data-compact='true'] {
+    body {
+      position: fixed;
+      inset: 0;
+      min-height: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    .layout {
+      display: block;
+      max-width: none;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    .play {
+      display: grid;
+      grid-template: 'hud' auto 'board' minmax(0, 1fr) 'log' auto 'tools' auto 'desk' auto / minmax(0, 1fr);
+      gap: 4px;
+      height: 100%;
+      padding: 4px;
+    }
+    /* Still the page's heading, for whoever is listening. */
+    .masthead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .hud,
+    .toolbar,
+    .log,
+    .desk,
+    .board-wrap {
+      max-width: none;
+      margin: 0;
+    }
+
+    /* ---------- the figures ---------- */
+    .hud {
+      grid-area: hud;
+      gap: 3px 6px;
+      padding: 4px 6px;
+      font-size: 17px;
+    }
+    .hud-cell {
+      gap: 4px;
+      padding: 0 5px 2px 3px;
+    }
+    .hud-clock,
+    .hud-tally {
+      display: none;
+    }
+    .hud-next {
+      flex-basis: auto;
+      flex-grow: 1;
+      align-items: center;
+    }
+    .hud-call {
+      min-height: 32px;
+      padding-block: 2px;
+    }
+
+    /* ---------- the board ---------- */
+    .board-stage {
+      display: flex;
+      flex-direction: column;
+      grid-area: board;
+      width: auto;
+      min-height: 0;
+    }
+    .board-wrap {
+      flex: 1;
+      width: auto;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+      touch-action: none;
+      background: var(--line-deep);
+    }
+    .board-wrap::before,
+    .board-wrap::after {
+      display: none;
+    }
+    canvas.board {
+      position: absolute;
+    }
+    .board-zoom {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      z-index: 1;
+      display: inline-flex;
+      min-height: 36px;
+      opacity: 0.9;
+    }
+    .notice:not(.is-quiet) {
+      position: static;
+      order: -1;
+      width: auto;
+      max-width: none;
+      margin: 0 0 4px;
+      padding: 4px 8px;
+      line-height: 1.25;
+      transform: none;
+    }
+
+    /* ---------- the last thing said ---------- */
+    .log {
+      grid-area: log;
+      min-height: 0;
+      padding: 2px 8px;
+      font-size: 16px;
+    }
+    .log-line:not(.log-latest) {
+      display: none;
+    }
+
+    /* ---------- every tool, an icon over its price ---------- */
+    .toolbar {
+      display: grid;
+      grid-area: tools;
+      grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+      gap: 3px;
+    }
+    .tool-group,
+    .tool-group-row {
+      display: contents;
+    }
+    .tool-group-name,
+    .tool-key,
+    .tool-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .toolbar .btn {
+      position: relative;
+      flex-direction: column;
+      gap: 1px;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 44px;
+      padding: 1px;
+    }
+    .tool-cost {
+      margin: 0;
+      padding: 0 3px;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* ---------- the menus ---------- */
+    .desk {
+      position: relative;
+      flex-wrap: nowrap;
+      grid-area: desk;
+      gap: 4px;
+    }
+    .desk .btn--menu {
+      justify-content: center;
+      width: 100%;
+      min-height: 40px;
+      padding-inline: 3px;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    .desk .btn--menu::after {
+      display: none;
+    }
+    .desk-menu,
+    .desk .manual-button {
+      position: static;
+      flex: 1 1 auto;
+      width: auto;
+    }
+    .desk-panel {
+      z-index: var(--z-menu);
+      right: 0;
+      width: auto;
+      max-width: 420px;
+      max-height: 70dvh;
+      overflow-y: auto;
+    }
+    .saves {
+      width: auto;
+    }
+
+    /* ---------- the manual, over the hall ---------- */
+    .manual {
+      display: none;
+    }
+    .manual.is-open {
+      position: fixed;
+      inset: 0;
+      z-index: var(--z-menu);
+      display: block;
+      padding: 8px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: rgb(var(--line-deep-rgb) / 0.92);
+    }
+    .manual-page {
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .manual-close {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      max-width: 520px;
+      min-height: 44px;
+      margin: 0 auto 8px;
+      background: var(--surface);
+    }
+
+    .manual-button {
+      display: inline-flex;
+    }
+
+    /* ---------- cards ---------- */
+    .overlay:not(.overlay-pause) {
+      position: fixed;
+      z-index: var(--z-menu);
+      align-items: flex-start;
+      padding: 12px;
+      overflow-y: auto;
+    }
+    .overlay:not(.overlay-pause) .overlay-card {
+      margin: auto;
+    }
+  }
+
+  /* On its side: the tools beside the board. */
+  @media (orientation: landscape) {
+    :root[data-compact='true'] {
+      .play {
+        grid-template: 'hud hud' auto 'board tools' minmax(0, 1fr) 'log desk' auto / minmax(0, 1fr) minmax(280px, 34%);
+      }
+      .toolbar {
+        align-content: start;
+        overflow-y: auto;
+      }
+      .hud {
+        flex-wrap: nowrap;
+      }
+      .desk-panel {
+        max-height: 80dvh;
+      }
+    }
+  }
+
+  /* A phone on its side has no height to spare. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    :root[data-compact='true'] {
+      .hud {
+        gap: 3px 5px;
+        padding: 2px 5px;
+        flex-wrap: wrap;
+        font-size: 16px;
+        white-space: nowrap;
+      }
+      .hud-next {
+        min-width: 0;
+      }
+      /* hud.ts sizes these to whole device pixels; three quarters of that still is one at 2x. */
+      .hud-preview {
+        zoom: 0.75;
+      }
+      .hud-call {
+        min-height: 28px;
+        padding-block: 0;
+      }
+      .notice:not(.is-quiet) {
+        padding: 2px 8px;
+        font-size: 14px;
+      }
+      .toolbar .btn {
+        min-height: 40px;
+      }
+    }
+  }
+}

@@ -56,6 +56,8 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 | Read about a creature | Dig or Hand tool: click it. Or use the tabs on the manual page. |
 | Call the next wave | The button beside the wave clock, or `Y`. The sooner you call, the more gold it pays. Not in the first 20 seconds after a wave. |
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
+| Take back the last stroke | The bent arrow, or `Z`, within 20 seconds of beginning it. A room gives back all it cost, not the half a sale gives. |
+| On a phone or tablet | One finger uses the tool; hold still for the right-click. Two fingers move the board and pinch it. `Whole hall` shows all of it, `Closer` goes back. The manual opens over the board, and the hall waits while it is read. Add it to the home screen from the browser's menu, and it plays with no network. |
 | Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` lifts a creature, `Enter` on a tile sets it down and `Backspace` sets them all down. |
 | Touch | Tap to use the tool, drag to paint, press and hold for the right-click. |
 | Make it easier or harder | The briefing asks what sort of year it is: quiet, common or bad. It says exactly what that does to the hall, and can be answered differently for the next one. The title marks which each hall has been kept in. |

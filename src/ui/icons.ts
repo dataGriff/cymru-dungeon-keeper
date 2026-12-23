@@ -21,6 +21,7 @@ export const ICON_NAMES = [
   'pause',
   'play',
   'restart',
+  'undo',
   'horn',
   'coin',
   'heart',

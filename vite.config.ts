@@ -1,13 +1,15 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { offline } from './scripts/offline.ts';
 
 export default defineConfig({
   base: './',
+  plugins: [offline(resolve(import.meta.dirname, 'public'))],
   build: {
     target: 'es2022',
     outDir: 'dist',
     // The game and its living style guide (styleguide.html).
-    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), styleguide: resolve(__dirname, 'styleguide.html') } },
+    rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), styleguide: resolve(import.meta.dirname, 'styleguide.html') } },
   },
   test: {
     include: ['src/sim/**/*.test.ts', 'src/design/**/*.test.ts', 'src/render/scale.test.ts'],

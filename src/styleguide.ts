@@ -333,7 +333,7 @@ function render(app: HTMLElement, theme: string): void {
   hud.update(state, false, 1);
   const log = createLog(3);
   log.update(state);
-  const manual = createManual({ onTrade: () => undefined, onPrisoner: () => undefined });
+  const manual = createManual({ onTrade: () => undefined, onPrisoner: () => undefined, onClose: () => undefined });
   manual.setPages(allPages());
   manual.open('gwyllgi');
   manual.setEmissary(true, 40);

@@ -9,11 +9,11 @@
  *
  *   node scripts/build-sprites.mjs      # or: task sprites
  */
-import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { figureGrid, loadFigures, outlined } from './lib/figures.mjs';
+import { png } from './lib/png.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = loadFigures();
@@ -138,43 +138,7 @@ kinds.forEach((kind, row) => {
   });
 });
 
-// ---- PNG ----
-const crcTable = new Int32Array(256);
-for (let n = 0; n < 256; n++) {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  crcTable[n] = c;
-}
-const crc32 = (buf) => {
-  let c = -1;
-  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ -1) >>> 0;
-};
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(td));
-  return Buffer.concat([len, td, crc]);
-};
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(sheetW, 0);
-ihdr.writeUInt32BE(sheetH, 4);
-ihdr[8] = 8;
-ihdr[9] = 6;
-const raw = Buffer.alloc((sheetW * 4 + 1) * sheetH);
-for (let y = 0; y < sheetH; y++) {
-  raw[y * (sheetW * 4 + 1)] = 0;
-  Buffer.from(rgba.buffer, y * sheetW * 4, sheetW * 4).copy(raw, y * (sheetW * 4 + 1) + 1);
-}
-const png = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  chunk('IHDR', ihdr),
-  chunk('IDAT', deflateSync(raw, { level: 9 })),
-  chunk('IEND', Buffer.alloc(0)),
-]);
 mkdirSync(join(here, '..', 'public'), { recursive: true });
-writeFileSync(join(here, '..', 'public', 'sprites.png'), png);
+writeFileSync(join(here, '..', 'public', 'sprites.png'), png(sheetW, sheetH, rgba));
 writeFileSync(join(here, '..', 'public', 'sprites.json'), JSON.stringify({ scale: SCALE, cellW, cellH, frames, kinds }));
 console.log(`wrote public/sprites.png ${sheetW}x${sheetH} (${kinds.length} kinds x ${frames.length} frames) and public/sprites.json`);

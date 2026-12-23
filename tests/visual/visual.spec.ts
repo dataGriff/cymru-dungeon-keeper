@@ -37,12 +37,30 @@ test.describe('the game', () => {
     });
   }
 
-  test('a phone, 360px at 2x', async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  const small = {
+    phone: { width: 360, height: 800 },
+    'phone-landscape': { width: 800, height: 360 },
+    tablet: { width: 820, height: 1180 },
+    'tablet-landscape': { width: 1180, height: 820 },
+  };
+  for (const [name, viewport] of Object.entries(small)) {
+    test(`a ${name}, at 2x`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+      const page = await context.newPage();
+      await openGame(page, 'start=hunt-returns&still=50');
+      await expect(page).toHaveScreenshot(`game-${name}.png`);
+      await context.close();
+    });
+  }
+
+  test('the manual laid over the hall, on a phone', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: small.phone, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
     await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
     const page = await context.newPage();
     await openGame(page, 'start=cairn&still=0');
-    await expect(page).toHaveScreenshot('game-phone.png');
+    await page.getByRole('button', { name: 'Manual', exact: true }).tap();
+    await expect(page).toHaveScreenshot('manual-phone.png');
     await context.close();
   });
 });
