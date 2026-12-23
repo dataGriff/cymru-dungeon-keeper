@@ -38,6 +38,9 @@ export interface Grid {
 
 export const LOCKED = 128;
 
+/** What hallReach last found for a grid, until a tile of it changes. */
+export const reachOf = new WeakMap<Grid, Uint8Array>();
+
 export const HEART_POS: Vec = { x: 3, y: 8 };
 export const PORTAL_POS: Vec = { x: 1, y: 6 };
 export const GATE_POS: Vec = { x: GRID_W - 1, y: 8 };
@@ -48,6 +51,7 @@ export const inBounds = (g: Grid, x: number, y: number): boolean => x >= 0 && y 
 export const tileAt = (g: Grid, x: number, y: number): Tile => g.tiles[idx(g, x, y)] as Tile;
 export const setTile = (g: Grid, x: number, y: number, t: Tile): void => {
   g.tiles[idx(g, x, y)] = t;
+  reachOf.delete(g);
 };
 export const isMarked = (g: Grid, x: number, y: number): boolean => g.marked[idx(g, x, y)] === 1;
 export const setMarked = (g: Grid, x: number, y: number, on: boolean): void => {

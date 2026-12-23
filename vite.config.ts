@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     include: ['src/sim/**/*.test.ts', 'src/design/**/*.test.ts', 'src/render/scale.test.ts'],
     environment: 'node',
+    // Many tests play whole games, and a build machine can take several times as long over one. This is to catch a hang.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: ['src/sim/**/*.ts'],

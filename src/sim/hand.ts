@@ -6,7 +6,7 @@
 import { HAND } from '../data/steward';
 import { type Entity, isHero, isThreat } from './entities';
 import { type GameState, emit, heartOf, removeEntity } from './game';
-import { type Grid, Tile, type Vec, idx, inBounds, isRoom, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
+import { type Grid, Tile, type Vec, idx, inBounds, isRoom, isWalkable, neighbors4, tileAt, tilesOf, reachOf } from './grid';
 
 /** Why a creature stays where it is. */
 export type LiftBlock = 'mortal' | 'settling' | 'full';
@@ -30,8 +30,10 @@ export function lift(s: GameState, e: Entity): LiftBlock | null {
 }
 
 /** Tiles the hall can walk to: joined by open ground to the Portal or to the Heart's side. 1 where it can. */
-export function hallReach(s: GameState): Uint8Array {
+export function hallReach(s: GameState): Readonly<Uint8Array> {
   const g: Grid = s.grid;
+  const known = reachOf.get(g);
+  if (known) return known;
   const seen = new Uint8Array(g.w * g.h);
   const heart = heartOf(s);
   const stack = [...tilesOf(g, Tile.Portal), ...neighbors4(g, heart.x, heart.y).filter((p) => isWalkable(tileAt(g, p.x, p.y)))];
@@ -45,6 +47,7 @@ export function hallReach(s: GameState): Uint8Array {
       stack.push(n);
     }
   }
+  reachOf.set(g, seen);
   return seen;
 }
 
