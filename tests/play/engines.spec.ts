@@ -9,6 +9,8 @@ test.beforeEach(async ({ context }) => {
 test('the bell and the false hoard are planned with K and O, and open their pages', async ({ page }) => {
   await open(page);
   const board = page.locator('canvas.board');
+  // Paused, so that no Coblyn is standing on the tile by the time it is read.
+  await page.keyboard.press(' ');
   for (const [key, name, x] of [['k', 'Passing bell', 4], ['o', 'False hoard', 5]] as const) {
     await page.keyboard.press(key);
     await expect(page.locator('.manual')).toContainText(name);
