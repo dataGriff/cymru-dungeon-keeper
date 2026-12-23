@@ -12,6 +12,7 @@ import { DOORS, type DoorKind } from '../data/doors';
 import { ENGINES, type EngineKind } from '../data/engines';
 import type { Level } from '../data/levels';
 import { speak } from './awen';
+import { callWave } from './calling';
 import { cauldronBlock, cauldronPlot } from './cauldron';
 import { decide } from './cells';
 import { ROOM_COST } from './economy';
@@ -236,6 +237,8 @@ export interface PlannerOptions {
   prisoners?: Plan;
   /** Use the hand, Mend and the emissary too. */
   inPerson?: boolean;
+  /** Call every wave after the first as soon as it can be called. */
+  calls?: boolean;
 }
 
 /** Build the opening, then work through `then` in order as the gold comes in. */
@@ -260,6 +263,7 @@ export function createPlanner(then: readonly Buy[], opts: PlannerOptions = {}): 
     if (s.time - lastAct < 0.5) return;
     lastAct = s.time;
     if (opts.inPerson) inPerson(s);
+    if (opts.calls && s.wave > 0) callWave(s);
     for (const p of s.prisoners) if (!p.plan && !decide(s, p.who.id, prisoners)) decide(s, p.who.id, 'ransom');
     const buy = plan[next];
     if (!buy) return;

@@ -329,7 +329,7 @@ function render(app: HTMLElement, theme: string): void {
   document.documentElement.dataset['theme'] = theme;
   setBoardTheme(theme);
   const state = sceneState();
-  const hud = createHud();
+  const hud = createHud(() => undefined);
   hud.update(state, false, 1);
   const log = createLog(3);
   log.update(state);

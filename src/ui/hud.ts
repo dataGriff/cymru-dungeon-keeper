@@ -1,12 +1,13 @@
 import { BESTIARY, type HeroKind } from '../data/bestiary';
 import { AWEN } from '../data/steward';
-import { HERO_AFTER } from '../data/waves';
+import { BREATH, HERO_AFTER } from '../data/waves';
 import { crispSize } from '../render/scale';
 import { drawBeast } from '../render/sprites';
 import { wordsOf } from '../sim/awen';
+import { callBlock, callPay, waveToCome } from '../sim/calling';
 import { isCreature } from '../sim/entities';
 import { bedsOf, wageBill } from '../sim/arrivals';
-import { type GameState, finalWave, heroCount, looseGold, nextWave, treasuryCapacity, vaultGold } from '../sim/game';
+import { type GameState, finalWave, heroCount, huntAt, looseGold, nextWave, treasuryCapacity, vaultGold } from '../sim/game';
 import { el } from './dom';
 import { type IconName, iconCanvas } from './icons';
 
@@ -15,7 +16,7 @@ export interface Hud {
   update(s: GameState, paused: boolean, speed: number): void;
 }
 
-export function createHud(): Hud {
+export function createHud(onCall: () => void): Hud {
   /** A readout: a pixel icon and its text. */
   const cell = (icon: IconName, cls = ''): { box: HTMLElement; text: HTMLElement } => {
     const text = el('span', { className: 'hud-text' });
@@ -38,10 +39,26 @@ export function createHud(): Hud {
   const creatures = creaturesCell.text;
   const clock = el('span', { className: 'hud-item hud-clock' });
   const status = el('span', { className: 'hud-item hud-status' });
+  // Call the next wave down early, for gold.
+  const callText = el('span');
+  const call = el('button', { className: 'btn btn--ghost btn--small hud-call' }, [callText]);
+  call.type = 'button';
+  call.setAttribute('aria-keyshortcuts', 'Y');
+  call.addEventListener('click', onCall);
+  const showCall = (s: GameState): void => {
+    const block = callBlock(s);
+    call.classList.toggle('hidden', block === 'none' || block === 'busy');
+    call.disabled = block !== null;
+    const said = block === 'breath' ? 'A breath first' : block === 'soon' ? 'They are coming' : `Call them now +${callPay(s)}g`;
+    if (said === callText.textContent) return;
+    callText.textContent = said;
+    call.title = block === 'breath' ? `The hall is left in peace for ${BREATH.grace} seconds after a wave.` : `Call the next wave now for ${callPay(s)} gold. The sooner, the more. (Y)`;
+    call.setAttribute('aria-label', block ? said : `Call the next wave now for ${callPay(s)} gold, key Y`);
+  };
   const tally = el('span', { className: 'hud-item hud-tally' });
   const preview = el('span', { className: 'hud-preview' });
   preview.setAttribute('role', 'img');
-  const root = el('div', { className: 'hud' }, [goldCell.box, heartCell.box, awenCell.box, waveCell.box, creaturesCell.box, tally, clock, status, preview]);
+  const root = el('div', { className: 'hud' }, [goldCell.box, heartCell.box, awenCell.box, waveCell.box, creaturesCell.box, tally, clock, status, el('div', { className: 'hud-next' }, [preview, call])]);
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Hall status');
   status.setAttribute('aria-label', 'Next wave or mortals');
@@ -69,7 +86,7 @@ export function createHud(): Hud {
   const inWords = (heroes: readonly HeroKind[]): string => byKind(heroes).map(({ kind, n }) => `${n} ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}`).join('; ');
   const renderPreview = (s: GameState): void => {
     // The next wave, and whatever a prisoner has told of the ones after it.
-    const waves = s.wave < finalWave(s) ? [nextWave(s), ...s.schedule.waves.slice(s.wave + 1, s.known).map((w) => w.heroes)] : [];
+    const waves = waveToCome(s) ? [nextWave(s), ...s.schedule.waves.slice(s.wave + 1, s.known).map((w) => w.heroes)] : [];
     const key = waves.map((w) => w.join(',')).join('|');
     if (key === previewKey) return;
     previewKey = key;
@@ -86,6 +103,7 @@ export function createHud(): Hud {
     root,
     update(s, paused, speed) {
       renderPreview(s);
+      showCall(s);
       awenCell.box.classList.toggle('hidden', wordsOf(s.level).length === 0);
       awen.textContent = `Awen ${Math.floor(s.awen)}`;
       (awenBar.firstElementChild as HTMLElement).style.width = `${(100 * s.awen) / AWEN.cap}%`;
@@ -110,8 +128,8 @@ export function createHud(): Hud {
       if (mortals > 0) {
         status.textContent = `Mortals in the hall: ${mortals}`;
         status.classList.add('hud-danger');
-      } else if (s.level.win.kind === 'hunt' && s.wave >= finalWave(s)) {
-        status.textContent = s.hunt ? 'The Hunt is here.' : `The Hunt returns in ${Math.max(0, Math.ceil(s.level.win.at - s.time))}s`;
+      } else if (s.level.win.kind === 'hunt' && !waveToCome(s)) {
+        status.textContent = s.hunt ? 'The Hunt is here.' : `The Hunt returns in ${Math.max(0, Math.ceil(huntAt(s) - s.time))}s`;
         status.classList.remove('hud-danger');
       } else if (s.wave < finalWave(s)) {
         status.textContent = `Next wave ${Math.max(0, Math.ceil(s.nextWaveAt - s.time))}s`;

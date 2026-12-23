@@ -78,6 +78,10 @@ export function deserialize(raw: SaveData): GameState {
     prisoners: (rest.prisoners ?? []).map((p) => ({ ...p, who: whole(p.who) })),
     traps: rest.traps.map((t) => ({ ...t, spent: t.spent ?? false, until: t.until ?? 0 })),
     doors: rest.doors ?? [],
+    // JSON has no Infinity: there are no more waves to come.
+    nextWaveAt: rest.nextWaveAt ?? Infinity,
+    graceUntil: rest.graceUntil ?? 0,
+    late: rest.late ?? 0,
     boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
   hangDoors(s);

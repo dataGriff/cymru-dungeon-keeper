@@ -347,9 +347,19 @@
       opacity: 0.45;
     }
   }
+  .hud-next {
+    display: flex;
+    flex-basis: 100%;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-4);
+  }
+  .hud-call {
+    flex: none;
+    margin-left: auto;
+  }
   .hud-preview {
     display: inline-flex;
-    flex-basis: 100%;
     align-items: flex-end;
     flex-wrap: wrap;
     gap: var(--sp-2) var(--sp-4);

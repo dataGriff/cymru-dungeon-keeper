@@ -17,6 +17,16 @@ export interface WaveSchedule {
   waves: WaveSpec[];
 }
 
+/** The time between waves, in seconds. */
+export const BREATH = {
+  /** The least there is between the hall going quiet and the next wave. */
+  grace: 20,
+  /** How long a wave that is due will wait on the stair for the one before it. */
+  patience: 45,
+  /** Gold for each second a wave is called early. */
+  call: 0.5,
+} as const;
+
 export const FIRST_WAVE_AT = 40;
 export const WAVE_INTERVAL = 55;
 

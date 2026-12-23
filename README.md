@@ -54,6 +54,7 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 | Sound the horn | Horn tool: click floor to plant it, or to move it. Click it again, or right-click anywhere, to take it up. |
 | Speak a word | Mend, Dark or Fall, then click where it is wanted; Haste is spoken at once. The tool you had comes back afterwards. `Escape` or right-click thinks better of it. |
 | Read about a creature | Dig or Hand tool: click it. Or use the tabs on the manual page. |
+| Call the next wave | The button beside the wave clock, or `Y`. The sooner you call, the more gold it pays. Not in the first 20 seconds after a wave. |
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
 | Keyboard-only | Focus the board: arrows move a cursor, `Enter` uses the tool, `Backspace` is the right-click. `C` and `M` find the next creature and mortal (`Shift` goes back) and keep up with them; with the Hand, `Enter` lifts a creature, `Enter` on a tile sets it down and `Backspace` sets them all down. |
 | Touch | Tap to use the tool, drag to paint, press and hold for the right-click. |
