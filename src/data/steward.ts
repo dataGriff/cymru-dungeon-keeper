@@ -185,5 +185,3 @@ export const MEANS: Record<MeansKind, MeansEntry> = {
     short: 'One empty floor tile becomes rock again.',
   },
 };
-
-export const MANUAL_MEANS_FIRST_PAGE = 38;

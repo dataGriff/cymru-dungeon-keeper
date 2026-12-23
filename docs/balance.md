@@ -197,6 +197,28 @@ delay the engines, and win less than the engines alone. The planner hangs a door
 first gap outside the hall and never locks one, so what a person can do by
 choosing the corridor or turning the key is not measured.
 
+## Mortals with other business (M10)
+
+The tomb-robber, the sapper and the harper replace levies, knights and priests
+in the waves from the Seam on, so no wave is larger than it was. The scripted
+steward does nothing special about any of them. 120 fresh seeds each:
+
+| Level | Mixed | Rooms only |
+| --- | --- | --- |
+| The Fair Court | 118 (98%) | 119 (99%) |
+| The Hunt Returns | 92 (77%) | 59 (49%) |
+
+On 40 seeds the Seam and the Pool were still won every time by both plans.
+
+**This corrects the Fair Court's row in the engines' table above.** Two old
+faults were found on the way. A reliquary bearer who got to the Heart stood
+there for ever: he does nothing to it, nothing of the hall's will touch him,
+and the level could not end. The script counted those as lost. He now prays
+for fifteen seconds, which costs the Heart fifteen, and leaves. And a mortal
+who planned the same path twice cut its last step off twice, so he could stop
+just short of the Heart and stay there. With both mended, engines make no
+difference on the Fair Court, and the level is too easy for its place.
+
 ## Still open
 
 - The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60

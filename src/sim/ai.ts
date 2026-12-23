@@ -2,14 +2,14 @@
  * Behaviours. Each is a few lines on purpose: workers dig and flee, creatures
  * eat, sleep, fight and wander, heroes walk to the Heart and hit what is near.
  */
-import { BESTIARY, RELIC_RADIUS, dislikes } from '../data/bestiary';
+import { BESTIARY, HARPER, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes } from '../data/bestiary';
 import { BELL, ENGINES } from '../data/engines';
 import { HASTE, HORN } from '../data/steward';
 import { SPARRING, TRAIT } from '../data/veterans';
 import { hasted } from './awen';
 import { DIG_SECONDS } from './economy';
 import { doorWants, strikeDoor, workOnDoor } from './doors';
-import { armTrap, grabHoard, hearsBell, hoardFor, springTrap, wantsCoblyn } from './engines';
+import { armTrap, grabHoard, hearsBell, hoardFor, smashTrap, springTrap, wantsCoblyn } from './engines';
 import {
   type Door,
   type Entity,
@@ -45,6 +45,7 @@ import {
   standingDoor,
   strikeHeart,
   treasurySpace,
+  vaultGold,
   tunnelTile,
 } from './game';
 import {
@@ -119,7 +120,7 @@ export function walk(s: GameState, e: Entity, dt: number): boolean {
     }
   }
   const onRock = isRock(tileAt(s.grid, next.x, next.y));
-  const stepLen = speedOf(e) * (onRock ? TUNNEL_SPEED : 1) * (e.slow > 0 ? PIT_SLOW : 1) * dt;
+  const stepLen = speedOf(e) * (onRock && e.kind !== 'sapper' ? TUNNEL_SPEED : 1) * (e.slow > 0 ? PIT_SLOW : 1) * dt;
   const dx = next.x - e.x;
   const dy = next.y - e.y;
   const d = Math.hypot(dx, dy);
@@ -170,6 +171,14 @@ export function setPath(s: GameState, e: Entity, goal: Vec, mover: Mover): boole
   }
   e.path = anchor === first ? [anchor, ...p] : p;
   return true;
+}
+
+/** Plan a path that stops on the tile before `goal`. A path already leading there is not cut twice, and nobody is left between tiles. */
+function approach(s: GameState, e: Entity, goal: Vec, mover: Mover): void {
+  if (!setPath(s, e, goal, mover)) return;
+  const last = e.path[e.path.length - 1];
+  if (last && sameTile(last, goal)) e.path.pop();
+  if (e.path.length === 0 && !atCentre(e)) e.path = [tileOf(e)];
 }
 
 function idle(e: Entity, pause: number): void {
@@ -541,6 +550,23 @@ function spar(s: GameState, e: Entity, dt: number): boolean {
   return true;
 }
 
+/** The harper's song puts a tired creature down where it stands. A nap, or a blow, and it does not hear him again for a while. */
+function lulled(s: GameState, e: Entity, dt: number): boolean {
+  const song = nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper');
+  if (e.task === 'lulled') {
+    e.timer -= dt;
+    if (song && e.timer > 0) return true;
+    if (e.timer <= 0) e.sleep = 0;
+    idle(e, 0);
+    return false;
+  }
+  if (!song || e.sleep < HARPER.tired || hearsBell(s, e)) return false;
+  idle(e, HARPER.seconds);
+  e.task = 'lulled';
+  addLog(s, `${fullName(e)} lies down to listen, and is asleep.`);
+  return true;
+}
+
 export function updateCreature(s: GameState, e: Entity, dt: number): void {
   if (e.task !== 'sleep') {
     e.hunger += hungerRate(e) * dt;
@@ -584,6 +610,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     e.task = 'hold';
     return;
   }
+  if (lulled(s, e, dt)) return;
   const range = e.kind === 'gwyllgi' ? GWYLLGI_RANGE : 7;
   const horn = heedsHorn(s, e) ? s.horn : null;
   const foe = nearest(
@@ -713,7 +740,139 @@ function morale(s: GameState, e: Entity, dt: number): void {
     e.morale -= AFANC_DREAD * (hasTrait(afanc) ? TRAIT.afanc : 1);
   }
   if (e.kind !== 'priest' && nearest(e, s.entities, 2.5, (o) => o.kind === 'priest')) e.morale += PRIEST_COURAGE * dt;
+  // The harper holds everyone near him to it, until the Hunt comes.
+  if (e.kind !== 'harper' && e.morale < HARPER.nerve && !s.hunt && nearest(e, s.entities, HARPER.range, (o) => o.kind === 'harper')) e.morale = HARPER.nerve;
   e.morale = Math.max(0, Math.min(100, e.morale));
+}
+
+/** Run for the nearest Gate. True once he is through it. */
+function leave(s: GameState, e: Entity, task: 'flee' | 'escape', why: string, dt: number): void {
+  let gate = s.gates[0] ?? heartOf(s);
+  let best = Infinity;
+  for (const g of s.gates) {
+    const d = distBetween(e, g);
+    if (d < best) {
+      best = d;
+      gate = g;
+    }
+  }
+  if (e.task !== task) {
+    e.task = task;
+    e.path = [];
+    e.pathGoal = null;
+    addLog(s, why);
+  }
+  if (distBetween(e, gate) <= 0.2) {
+    heroFlees(s, e);
+    return;
+  }
+  if (e.path.length === 0 || e.repath <= 0) {
+    e.repath = 1;
+    setPath(s, e, gate, moverOf(e));
+  }
+  walk(s, e, dt);
+}
+
+const moverOf = (e: Entity): Mover => (e.kind === 'sapper' ? 'sapper' : 'hero');
+
+/** The tomb-robber: to the vault, a sackful, and out. False when there is nothing in it for him. */
+function rob(s: GameState, e: Entity, dt: number): boolean {
+  if (e.task === 'escape' || e.carrying >= ROBBER.sack) {
+    leave(s, e, 'escape', `The tomb-robber has ${e.carrying} gold in his sack and is running for the Gate.`, dt);
+    return true;
+  }
+  const vault = vaultGold(s) > 0 ? nearestTile(s, e, Tile.Treasury) : null;
+  if (!vault) return false;
+  if (e.task === 'rob' || (e.x === vault.x && e.y === vault.y)) {
+    if (e.task !== 'rob') {
+      e.task = 'rob';
+      e.path = [];
+      e.pathGoal = null;
+      e.timer = ROBBER.seconds;
+    }
+    e.timer -= dt;
+    if (e.timer > 0) return true;
+    const take = Math.min(ROBBER.sack - e.carrying, vaultGold(s));
+    s.gold -= take;
+    e.carrying += take;
+    emit(s, { kind: 'rob', x: e.x, y: e.y });
+    leave(s, e, 'escape', `The tomb-robber has ${e.carrying} gold in his sack and is running for the Gate.`, dt);
+    return true;
+  }
+  if (e.task !== 'toVault' || e.path.length === 0 || e.repath <= 0) {
+    e.task = 'toVault';
+    e.repath = 1.5;
+    setPath(s, e, vault, 'hero');
+  }
+  walk(s, e, dt);
+  return true;
+}
+
+/** The sapper turns aside for a door or an engine, and takes it to pieces. */
+function sap(s: GameState, e: Entity, dt: number): boolean {
+  let prey: Trap | Door | null = null;
+  let best: number = SAPPER.range;
+  for (const o of [...s.traps, ...s.doors]) {
+    const d = distBetween(e, o);
+    if (o.built && d <= best) {
+      best = d;
+      prey = o;
+    }
+  }
+  if (!prey) return false;
+  if (best > REACH) {
+    if (e.task !== 'smash' || e.path.length === 0 || e.repath <= 0) {
+      e.repath = 1.5;
+      approach(s, e, { x: prey.x, y: prey.y }, 'sapper');
+    }
+    e.task = 'smash';
+    e.targetId = null;
+    walk(s, e, dt);
+    return true;
+  }
+  if (e.task !== 'smash' || e.targetId !== prey.id) {
+    e.task = 'smash';
+    e.targetId = prey.id;
+    e.path = [];
+    e.pathGoal = null;
+    e.timer = SAPPER.seconds;
+  }
+  if (prey.x !== e.x) e.facing = prey.x < e.x ? -1 : 1;
+  if ('locked' in prey) {
+    if (e.cooldown <= 0) {
+      e.cooldown = SWING_SECONDS;
+      strikeDoor(s, prey, e);
+    }
+    return true;
+  }
+  e.timer -= dt;
+  if (e.timer <= 0) smashTrap(s, prey);
+  return true;
+}
+
+/** The harper plays, and keeps two tiles behind whoever is nearest. With nobody left to play for he goes home. */
+function harp(s: GameState, e: Entity, dt: number): void {
+  if (e.cooldown <= 0) {
+    e.cooldown = 3;
+    emit(s, { kind: 'song', x: e.x, y: e.y });
+  }
+  const company = nearest(e, s.entities, Infinity, (o) => isHero(o) && !['harper', 'robber', 'sapper', 'relic'].includes(o.kind) && o.task !== 'flee');
+  if (!company) {
+    if (s.pendingHeroes.length > 0) return;
+    leave(s, e, 'escape', 'The harper looks round, finds nobody left to play for, and goes home.', dt);
+    return;
+  }
+  e.task = 'toHeart';
+  if (distBetween(e, company) <= 2) {
+    e.path = [];
+    e.pathGoal = null;
+    return;
+  }
+  if (e.path.length === 0 || e.repath <= 0) {
+    e.repath = 0.6;
+    setPath(s, e, tileOf(company), 'hero');
+  }
+  walk(s, e, dt);
 }
 
 /** Score a creature as a rival for the Cantref Lord: the biggest, hardest thing in sight. */
@@ -725,31 +884,8 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
   if (!s.entities.includes(e)) return;
   morale(s, e, dt);
   if (e.morale <= 0) {
-    // Run for the nearest Gate and leave with whatever is in hand.
-    let gate = s.gates[0] ?? heartOf(s);
-    let best = Infinity;
-    for (const g of s.gates) {
-      const d = distBetween(e, g);
-      if (d < best) {
-        best = d;
-        gate = g;
-      }
-    }
-    if (e.task !== 'flee') {
-      e.task = 'flee';
-      e.path = [];
-      e.pathGoal = null;
-      addLog(s, `The ${BESTIARY[e.kind].name}'s nerve goes. He is running for the Gate.`);
-    }
-    if (distBetween(e, gate) <= 0.2) {
-      heroFlees(s, e);
-      return;
-    }
-    if (e.path.length === 0 || e.repath <= 0) {
-      e.repath = 1;
-      setPath(s, e, gate, 'hero');
-    }
-    walk(s, e, dt);
+    // He leaves with whatever is in hand.
+    leave(s, e, 'flee', `The ${BESTIARY[e.kind].name}'s nerve goes. He is running for the Gate.`, dt);
     return;
   }
   if (e.kind === 'priest') {
@@ -761,7 +897,11 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       return;
     }
   }
-  if (attackOf(e) > 0) {
+  if (e.kind === 'harper') {
+    harp(s, e, dt);
+    return;
+  }
+  if (attackOf(e) > 0 && e.kind !== 'robber') {
     // The lord picks a rival; everyone else hits whatever is near.
     let foe: Entity | null = null;
     if (e.kind === 'lord') {
@@ -776,10 +916,10 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       }
       if (!foe) foe = nearest(e, s.entities, 1.5, (o) => !isHero(o));
     } else {
-      foe = nearest(e, s.entities, 3, (o) => !isHero(o) && !(e.kind === 'priest' && o.kind === 'afanc'));
+      foe = nearest(e, s.entities, e.kind === 'sapper' ? REACH : 3, (o) => !isHero(o) && !(e.kind === 'priest' && o.kind === 'afanc'));
     }
     if (foe) {
-      engage(s, e, foe, dt, 'hero');
+      engage(s, e, foe, dt, moverOf(e));
       return;
     }
   }
@@ -796,10 +936,23 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
       return;
     }
   }
+  if (e.kind === 'relic' && e.stay >= PRAYER.seconds) {
+    leave(s, e, 'escape', 'The bearer gets up, dusts his knees, and goes home satisfied.', dt);
+    return;
+  }
+  if (e.kind === 'robber' && rob(s, e, dt)) return;
+  if (e.kind === 'sapper' && sap(s, e, dt)) return;
   const heart = heartOf(s);
   if (distBetween(e, heart) <= REACH) {
     e.task = 'strike';
     e.path = [];
+    if (e.kind === 'relic') {
+      e.stay += dt;
+      if (e.cooldown > 0) return;
+      e.cooldown = 1;
+      strikeHeart(s, e, PRAYER.hurt);
+      return;
+    }
     if (e.cooldown <= 0 && attackOf(e) > 0) {
       e.cooldown = HEART_STRIKE_SECONDS;
       strikeHeart(s, e);
@@ -809,7 +962,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
   if (e.task !== 'toHeart' || e.path.length === 0 || e.repath <= 0) {
     e.task = 'toHeart';
     e.repath = 1.5;
-    if (setPath(s, e, heart, 'hero')) e.path.pop();
+    approach(s, e, heart, moverOf(e));
   }
   walk(s, e, dt);
 }

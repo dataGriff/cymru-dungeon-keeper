@@ -1,5 +1,6 @@
 import { BESTIARY } from '../data/bestiary';
 import { AWEN } from '../data/steward';
+import { HERO_AFTER } from '../data/waves';
 import { crispSize } from '../render/scale';
 import { drawBeast } from '../render/sprites';
 import { wordsOf } from '../sim/awen';
@@ -38,7 +39,7 @@ export function createHud(): Hud {
   const status = el('span', { className: 'hud-item hud-status' });
   const tally = el('span', { className: 'hud-item hud-tally' });
   const preview = el('span', { className: 'hud-preview' });
-  preview.setAttribute('aria-label', 'Next wave');
+  preview.setAttribute('role', 'img');
   const root = el('div', { className: 'hud' }, [goldCell.box, heartCell.box, awenCell.box, waveCell.box, creaturesCell.box, tally, clock, status, preview]);
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Hall status');
@@ -56,8 +57,9 @@ export function createHud(): Hud {
     if (key === previewKey) return;
     previewKey = key;
     preview.replaceChildren();
-    for (const kind of heroes) {
-      const c = el('canvas', { className: 'hud-icon', title: BESTIARY[kind].name });
+    const kinds = [...new Set(heroes)].map((kind) => ({ kind, n: heroes.filter((k) => k === kind).length }));
+    for (const { kind, n } of kinds) {
+      const c = el('canvas', { className: 'hud-icon' });
       c.width = 32;
       c.height = 32;
       c.style.width = c.style.height = `${crispSize(32, 2, 32, window.devicePixelRatio || 1)}px`;
@@ -66,9 +68,11 @@ export function createHud(): Hud {
         ctx.imageSmoothingEnabled = false;
         drawBeast(ctx, kind, 16, 32, 2, { facing: -1 });
       }
-      preview.append(c);
+      const sign = iconCanvas(HERO_AFTER[kind].sign, 2);
+      const who = el('span', { className: 'hud-comer', title: `${n} × ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}` }, [c, el('span', { className: 'hud-comer-n', text: `×${n}` }), sign]);
+      preview.append(who);
     }
-    preview.title = heroes.length ? `Next wave: ${heroes.map((k) => BESTIARY[k].name).join(', ')}` : '';
+    preview.setAttribute('aria-label', kinds.length ? `Next wave: ${kinds.map(({ kind, n }) => `${n} ${BESTIARY[kind].name}, after ${HERO_AFTER[kind].text}`).join('; ')}` : 'Next wave');
   };
   return {
     root,

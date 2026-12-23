@@ -73,5 +73,3 @@ export const DOORS: Record<DoorKind, DoorEntry> = {
 
 export const DOOR_ORDER: readonly DoorKind[] = ['oak', 'iron'];
 export const isDoor = (k: string): k is DoorKind => k in DOORS;
-/** They share the engines' section of the manual, after the last engine. */
-export const MANUAL_DOORS_FIRST_PAGE = 36;

@@ -136,4 +136,3 @@ export const ENGINES: Record<EngineKind, EngineEntry> = {
 };
 
 export const ENGINE_ORDER: readonly EngineKind[] = ['pit', 'boulder', 'snare', 'bell', 'hoard'];
-export const MANUAL_ENGINES_FIRST_PAGE = 31;

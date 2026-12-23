@@ -64,4 +64,19 @@ export const HERO_ROLES: Record<HeroKind, string> = {
   lord: 'The duelist: hunts your strongest creature.',
   levy: 'The crowd: many and weak; breaks when the first dies.',
   relic: 'The hush: nothing near him will fight. Kill him first.',
+  robber: 'The thief: goes for the Treasury and runs with what he takes.',
+  sapper: 'The miner: straight through the rock, breaking doors and engines.',
+  harper: 'The song: steadies the others, and sends tired creatures to sleep.',
+};
+
+/** What each is after, in the wave preview: a sign beside the figure and the words for it. */
+export const HERO_AFTER: Record<HeroKind, { sign: 'heart' | 'coin' | 'paw' | 'dig' | 'song'; text: string }> = {
+  knight: { sign: 'heart', text: 'the Heart' },
+  priest: { sign: 'heart', text: 'the Heart' },
+  lord: { sign: 'paw', text: 'your strongest creature' },
+  levy: { sign: 'heart', text: 'the Heart' },
+  relic: { sign: 'heart', text: 'the Heart' },
+  robber: { sign: 'coin', text: 'the Treasury' },
+  sapper: { sign: 'dig', text: 'your doors and engines, then the Heart' },
+  harper: { sign: 'song', text: 'your creatures\' sleep' },
 };

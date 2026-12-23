@@ -761,6 +761,19 @@
     "xx.xx",
     "xxxxx"
    ]
+  },
+  "icon.song": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "...ooooo",
+    "...ooooo",
+    "...o...o",
+    "...o...o",
+    "...o...o",
+    ".ooo.ooo",
+    ".ooo.ooo",
+    ".oo..oo."
+   ]
   }
  }
 }

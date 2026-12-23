@@ -6,7 +6,7 @@
  * Pools cold blue. Torches flicker on two sines unless motion is reduced.
  */
 import { DARK } from '../data/steward';
-import type { Dark, Entity } from '../sim/entities';
+import { type Dark, type Entity, isHero } from '../sim/entities';
 import { type Grid, Tile, tilesOf } from '../sim/grid';
 import { alpha } from '../design/color';
 import { B, look } from './colors';
@@ -57,7 +57,7 @@ export function collectLights(g: Grid, entities: readonly Entity[], darks: reado
   });
   for (const e of entities) {
     if (e.kind === 'coblyn') add(e.x, e.y, 48, alpha(B.light.coblyn, 0.8), e.id);
-    else if (e.kind === 'knight' || e.kind === 'priest' || e.kind === 'lord' || e.kind === 'levy' || e.kind === 'relic')
+    else if (isHero(e))
       add(e.x, e.y, 60, alpha(B.light.mortal, 0.8), e.id);
     else if (e.kind === 'pwca') add(e.x, e.y, 22, alpha(B.light.pwca, 0.7), e.id, 0.1);
     else if (e.kind === 'teg') add(e.x, e.y, 42, alpha(B.light.teg, 0.7), e.id, 0.02);

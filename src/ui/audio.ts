@@ -273,6 +273,17 @@ export function createCaveAudio(): CaveAudio {
           case 'word':
             WORD_SOUND[ev.word]();
             break;
+          case 'rob':
+            // Coin into a sack.
+            for (let i = 0; i < 4; i++) window.setTimeout(() => tone('sine', 1900 + 260 * (i % 3), 1800, 0.12, 0.07), i * 70);
+            break;
+          case 'smash':
+            noise(0.2, 0.4, 700);
+            tone('square', 420, 140, 0.15, 0.07);
+            break;
+          case 'song':
+            [392, 494, 587, 784].forEach((hz, i) => window.setTimeout(() => tone('triangle', hz, hz, 0.7, 0.07), i * 160));
+            break;
           case 'door':
             if (ev.what === 'key') tone('square', 260, 180, 0.08, 0.08);
             else if (ev.what === 'break') noise(0.45, 0.5, 260);

@@ -609,6 +609,9 @@ const SHORT = {
   lord: 'Lord',
   levy: 'Levy',
   relic: 'Reliquary bearer',
+  robber: 'Tomb-robber',
+  sapper: 'Sapper',
+  harper: 'Harper',
 };
 function composition(w, short = false) {
   const counts = {};
@@ -622,7 +625,7 @@ sections.push({ title: 'Waves', page: doc.pageNumber + 1 });
   let y = page('Waves');
   y = heading(y, 'Waves');
   y =
-    body(y, 'Mortals come down the stair on a clock. The hall shows you the next wave as figures above the board; this is the whole book of it.', {
+    body(y, 'Mortals come down the stair on a clock. The hall shows you the next wave as figures above the board, and beside each a sign for what it is after: the Heart, your gold, your strongest creature, your engines, or your creatures’ sleep. These are two of the schedules.', {
       font: 'F2',
       size: 10,
     }) - 8;

@@ -5,10 +5,11 @@ import { type Grid, LOCKED, type Tile, type Vec, idx, isRock, isWalkable } from 
  *  - floor:  rooms and floor only, and no locked doors.
  *  - open:   like floor, but no doors at all: a mortal's idea of an easy detour.
  *  - hero:   may cross rock at cost 4 (they tunnel at quarter speed), and a door at what it costs to break.
+ *  - sapper: rock is as good as floor to him.
  *  - worker: like floor, but may step onto the goal tile even if it is rock.
  * Any mover may be sent to a door itself, locked or not.
  */
-export type Mover = 'floor' | 'open' | 'hero' | 'worker';
+export type Mover = 'floor' | 'open' | 'hero' | 'sapper' | 'worker';
 
 export const ROCK_COST = 4;
 
@@ -105,7 +106,8 @@ export function dijkstra(g: Grid, from: Vec, mover: Mover, goal?: Vec): Distance
   const tiles = g.tiles;
   const bars = g.bars;
   const shy = mover === 'open';
-  const heroWalk = mover === 'hero';
+  const heroWalk = mover === 'hero' || mover === 'sapper';
+  const rock = mover === 'sapper' ? 1 : ROCK_COST;
   const start = from.y * w + from.x;
   const goalIdx = goal ? goal.y * w + goal.x : -1;
   const gx = goal ? goal.x : 0;
@@ -129,9 +131,9 @@ export function dijkstra(g: Grid, from: Vec, mover: Mover, goal?: Vec): Distance
       if (done[ni]) continue;
       const t = tiles[ni] as Tile;
       let c: number;
-      if (ni === goalIdx) c = isRock(t) && heroWalk ? ROCK_COST : 1;
+      if (ni === goalIdx) c = isRock(t) && heroWalk ? rock : 1;
       else if (isWalkable(t)) c = 1;
-      else if (heroWalk && isRock(t)) c = ROCK_COST;
+      else if (heroWalk && isRock(t)) c = rock;
       else continue;
       const bar = bars[ni] as number;
       if (bar > 0) {

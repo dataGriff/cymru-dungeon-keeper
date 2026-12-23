@@ -351,8 +351,19 @@
     display: inline-flex;
     flex-basis: 100%;
     align-items: flex-end;
-    gap: var(--sp-1);
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
     min-height: 0;
+  }
+  .hud-comer {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: var(--sp-1);
+  }
+  .hud-comer-n {
+    font-size: 17px;
+    line-height: 1;
+    color: var(--text-dim);
   }
   .hud-preview:empty {
     display: none;

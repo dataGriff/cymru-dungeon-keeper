@@ -92,7 +92,7 @@ export type SimEvent =
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
-  | { kind: 'lift' | 'drop' | 'horn' | 'rank'; x: number; y: number }
+  | { kind: 'lift' | 'drop' | 'horn' | 'rank' | 'rob' | 'smash' | 'song'; x: number; y: number }
   | { kind: 'door'; what: 'key' | 'knock' | 'break'; door: DoorKind; x: number; y: number }
   | { kind: 'spring'; engine: EngineKind; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
@@ -470,6 +470,8 @@ export function damage(s: GameState, target: Entity, amount: number): void {
   if (isHero(target) && (target.held > 0 || target.slow > 0)) amount *= EXPOSED;
   target.hp -= amount;
   target.flash = 0.25;
+  // A blow breaks the harper's hold, and it is wide awake after.
+  if (target.task === 'lulled') Object.assign(target, { task: 'idle', timer: 0, sleep: 0 } satisfies Partial<Entity>);
   emit(s, { kind: 'hit', x: target.x, y: target.y });
   if (isFair(target)) {
     offendEmissary(s, target, 'struck');
@@ -507,6 +509,9 @@ const DEATH_LOG: Record<HeroKind, (gold: number) => string> = {
   priest: (g) => `The hedge-priest has stopped talking. ${g} gold found in his sandal.`,
   lord: (g) => `The Cantref Lord is down, and a hundred farms are suddenly for sale. ${g} gold in his purse.`,
   levy: (g) => `A levy falls, and the rest remember their farms. ${g} gold and a billhook.`,
+  robber: (g) => `The tomb-robber is down, and the sack with him. ${g} gold rolls out of it.`,
+  sapper: (g) => `The sapper is down. It is very quiet in the rock. ${g} gold and a good pick.`,
+  harper: (g) => `The harp hits the floor in the wrong key, and the hall wakes up. ${g} gold.`,
   relic: (g) => `The reliquary bearer drops, and the box with him. The hush lifts. ${g} gold.`,
 };
 
@@ -517,12 +522,12 @@ export function heroFlees(s: GameState, e: Entity): void {
   addLog(s, `The ${BESTIARY[e.kind].name} has had enough and is gone up the stair${e.carrying > 0 ? ` with ${e.carrying} of your gold` : ''}.`);
 }
 
-export function strikeHeart(s: GameState, e: Entity): void {
-  s.heartHp = Math.max(0, s.heartHp - BESTIARY[e.kind].stats.attack);
+export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].stats.attack): void {
+  s.heartHp = Math.max(0, s.heartHp - blow);
   emit(s, { kind: 'heart' });
   if (!e.struckHeart) {
     e.struckHeart = true;
-    addLog(s, `Steel on the Heart. The ${BESTIARY[e.kind].name} has reached it, and the hall shudders.`);
+    addLog(s, e.kind === 'relic' ? 'The bearer has knelt down by the Heart and begun to pray, and it does not like it.' : `Steel on the Heart. The ${BESTIARY[e.kind].name} has reached it, and the hall shudders.`);
   }
 }
 
@@ -575,6 +580,9 @@ export const ARRIVAL_LOG: Record<BeastKind, string> = {
   priest: 'A psalm, badly sung. A Hedge-Priest is in the hall.',
   lord: 'A banner, and a man who expects the banner to be enough. The Cantref Lord is in the hall.',
   levy: 'Singing on the stair. The levy is in the hall, and has not yet noticed.',
+  robber: 'Soft shoes on the stair, and an empty sack. A Tomb-robber is in the hall.',
+  sapper: 'Someone is knocking on the rock and listening. A Sapper is in the hall.',
+  harper: 'Three notes on the stair, and the hounds lie down. A Harper is in the hall.',
   relic: 'A silence walks in. The reliquary bearer is in the hall.',
 };
 

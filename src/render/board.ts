@@ -69,7 +69,7 @@ function place(e: Entity, alpha: number): Placed {
 }
 
 function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' {
-  if (e.task === 'sleep') return 'sleep';
+  if (e.task === 'sleep' || e.task === 'lulled') return 'sleep';
   if (e.task === 'eat') return 'eat';
   if (e.task === 'spar') return e.timer % 1 > 0.6 ? 'attack' : 'idle';
   if ((e.task === 'chase' || e.task === 'strike') && e.cooldown > 0.55) return 'attack';
