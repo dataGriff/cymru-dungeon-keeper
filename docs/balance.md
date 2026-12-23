@@ -126,12 +126,57 @@ It is priced at 10g and 6 a bout. It is for a hall with gold to spare, or for
 raising somebody to bring along. Whether it earns its place on the later
 levels is not known: the scripted steward can only build on the Cairn's map.
 
+## Engines worth their gold (M10)
+
+A second scripted steward, `src/sim/planner.ts`, buys a list in order and can
+do so on any level. Two lists that cost the same, after the same opening:
+
+- **Rooms only**: a Treasury of 3 and a Lair of 6 for the Gwyllgi, then a Lair
+  of 9, a Treasury of 6 and a Hatchery of 3.
+- **Mixed**: the same Treasury of 3 and Lair of 6, then boulder, pit, hoard,
+  boulder, pit, bell.
+
+240 seeds each, none of them used while tuning; the standard error is 3 points
+at most.
+
+| Level | Mixed | Rooms only |
+| --- | --- | --- |
+| The Cairn | 240 (100%) | 213 (89%) |
+| The Fair Court | 221 (92%) | 197 (82%) |
+| The Hunt Returns | 211 (88%) | 121 (50%) |
+
+On the Seam and the Pool both plans won all 80 of 80, so those levels say
+nothing about engines. `src/sim/plans/` plays
+16 to 24 seeds in every build. That is enough to insist on a win on the Hunt
+Returns. The gaps on the other two are too small to show in so few, so there
+the build only checks that the mix still wins most games and has not fallen
+behind.
+
+What about 100g of one thing buys on the Hunt Returns, on top of the Gwyllgi's
+rooms. 24 seeds each, so only the large gaps mean anything:
+
+| Bought | Won |
+| --- | --- |
+| Nothing | 4 |
+| Snares | 11 |
+| Pits | 12 |
+| Snares and pits | 16 |
+| Boulders | 20 |
+| Boulders and pits | 23 |
+
+- **Boulders were too good.** At 35g two or three of them beat every mixture,
+  so they went to 40g and 14 damage, and pits to 15g.
+- **The bell needed to do something to the mortals.** Two bells that only woke
+  the hall did no better than none (18 of 72 against 20). Taking 30 nerve from
+  mortals within 7 tiles brings that to 40. 40 nerve within 8 tiles won 58,
+  which is too much for 50g. Two false hoards win 47.
+- **The planner is not a person.** It places engines by rule and never moves a
+  creature, so it says engines are worth buying, not how much.
+
 ## Still open
 
-- The four losing seeds all die on wave 3 with no creatures left. A human
-  who lays a snare and a pit in the corridor, or buys the ward, should do
-  better than the bot; the bot only lays traps once it has 60 gold spare,
-  which it rarely does.
+- The Cairn's own bot in `src/sim/bot.ts` only lays engines once it has 60
+  gold spare, which it rarely does, so its survival line says little about them.
 - Waves currently arrive on a fixed clock. A short grace after a wave is
   cleared (say, never less than 30s) would smooth the unlucky seeds.
 - Re-run `task test` after any stat change; the survival line is printed.
