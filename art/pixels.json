@@ -530,6 +530,116 @@
     "dyyd"
    ]
   },
+  "digit.0": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "o.o",
+    "o.o",
+    "o.o",
+    "ooo"
+   ]
+  },
+  "digit.1": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    ".o.",
+    "oo.",
+    ".o.",
+    ".o.",
+    "ooo"
+   ]
+  },
+  "digit.2": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "..o",
+    "ooo",
+    "o..",
+    "ooo"
+   ]
+  },
+  "digit.3": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "..o",
+    ".oo",
+    "..o",
+    "ooo"
+   ]
+  },
+  "digit.4": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "o.o",
+    "o.o",
+    "ooo",
+    "..o",
+    "..o"
+   ]
+  },
+  "digit.5": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "o..",
+    "ooo",
+    "..o",
+    "ooo"
+   ]
+  },
+  "digit.6": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "o..",
+    "ooo",
+    "o.o",
+    "ooo"
+   ]
+  },
+  "digit.7": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "..o",
+    "..o",
+    ".o.",
+    ".o."
+   ]
+  },
+  "digit.8": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "o.o",
+    "ooo",
+    "o.o",
+    "ooo"
+   ]
+  },
+  "digit.9": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "ooo",
+    "o.o",
+    "ooo",
+    "..o",
+    "ooo"
+   ]
+  },
+  "digit.+": {
+   "palette": {"o": "#f1e9d8"},
+   "rows": [
+    "...",
+    ".o.",
+    "ooo",
+    ".o.",
+    "..."
+   ]
+  },
   "glyph.z": {
    "note": "Asleep, or tired. Recoloured at draw time.",
    "palette": {"z": "#ffffff"},

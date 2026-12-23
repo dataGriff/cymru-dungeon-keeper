@@ -9,6 +9,7 @@
 import { bayLoudness } from './bay';
 import type { WordKind } from '../data/steward';
 import type { SimEvent } from '../sim/game';
+import { type Striker, type Struck, panOf, strikerOf, struckOf } from './strikes';
 
 export interface Mixer {
   master: number;
@@ -41,8 +42,8 @@ export interface CaveAudio {
   readonly mixer: Mixer;
   toggle(): Promise<boolean>;
   setMixer(m: Partial<Mixer>): void;
-  /** Feed the sim's events each frame; `heroDist` is the nearest mortal to each baying hound. */
-  react(events: readonly SimEvent[], heroDist: (id: number, x: number, y: number) => number): void;
+  /** Feed the sim's events each frame; `heroDist` is the nearest mortal to each baying hound, `width` the board's in tiles. */
+  react(events: readonly SimEvent[], heroDist: (id: number, x: number, y: number) => number, width: number): void;
 }
 
 export function createCaveAudio(): CaveAudio {
@@ -62,6 +63,31 @@ export function createCaveAudio(): CaveAudio {
     }
   };
   let lastStep = 0;
+  /** Where the event being sounded is, from left to right. */
+  let out: AudioNode | null = null;
+  const places = new Map<number, StereoPannerNode>();
+  /** A place between the speakers, shared by everything that sounds near it. */
+  const placeAt = (pan: number): AudioNode | null => {
+    if (!ctx || !sfxGain) return null;
+    const at = Math.round(pan * 10) / 10;
+    let node = places.get(at);
+    if (!node) {
+      node = ctx.createStereoPanner();
+      node.pan.value = at;
+      node.connect(sfxGain);
+      places.set(at, node);
+    }
+    return node;
+  };
+  /** A little after, and from the same place. */
+  const later = (ms: number, sound: () => void): void => {
+    const from = out;
+    window.setTimeout(() => {
+      out = from;
+      sound();
+      out = null;
+    }, ms);
+  };
 
   const build = (): void => {
     ctx = new AudioContext();
@@ -112,7 +138,7 @@ export function createCaveAudio(): CaveAudio {
     to: number,
     seconds: number,
     peak: number,
-    dest: AudioNode | null = sfxGain,
+    dest: AudioNode | null = out ?? sfxGain,
   ): void => {
     if (!ctx || !dest || !on) return;
     const t = ctx.currentTime;
@@ -130,8 +156,8 @@ export function createCaveAudio(): CaveAudio {
   };
 
   /** A burst of filtered noise: picks on stone, footsteps. */
-  const noise = (seconds: number, peak: number, hz: number): void => {
-    if (!ctx || !sfxGain || !on) return;
+  const noise = (seconds: number, peak: number, hz: number, dest: AudioNode | null = out ?? sfxGain): void => {
+    if (!ctx || !dest || !on) return;
     const t = ctx.currentTime;
     const frames = Math.floor(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
@@ -145,7 +171,7 @@ export function createCaveAudio(): CaveAudio {
     bp.Q.value = 1.5;
     const g = ctx.createGain();
     g.gain.value = peak;
-    src.connect(bp).connect(g).connect(sfxGain);
+    src.connect(bp).connect(g).connect(dest);
     src.start(t);
   };
 
@@ -165,6 +191,32 @@ export function createCaveAudio(): CaveAudio {
     const loud = bayLoudness(dist);
     tone('triangle', 520, 240, 0.9, 0.22 * loud);
     tone('triangle', 780, 300, 0.7, 0.1 * loud);
+  };
+
+  /** What is doing the striking, and then what it lands on. */
+  const STRIKER: Record<Striker, () => void> = {
+    steel: () => tone('square', 1500, 1100, 0.05, 0.05),
+    wood: () => tone('triangle', 240, 150, 0.07, 0.16),
+    teeth: () => noise(0.04, 0.35, 2600),
+    hoof: () => tone('sine', 150, 70, 0.09, 0.26),
+    stone: () => noise(0.18, 0.5, 140),
+  };
+  const STRUCK: Record<Struck, () => void> = {
+    mail: () => tone('triangle', 2300, 2150, 0.14, 0.06),
+    cloth: () => noise(0.06, 0.24, 520),
+    hide: () => noise(0.07, 0.3, 260),
+    wet: () => {
+      noise(0.09, 0.26, 1500);
+      tone('sine', 420, 180, 0.08, 0.08);
+    },
+  };
+  /** Never so many at once that a crowd is only noise. */
+  let struckAt = 0;
+  const strike = (by: Striker, on: Struck): void => {
+    if (!ctx || ctx.currentTime - struckAt < 0.04) return;
+    struckAt = ctx.currentTime;
+    STRIKER[by]();
+    STRUCK[on]();
   };
 
   const bell = (): void => {
@@ -188,8 +240,8 @@ export function createCaveAudio(): CaveAudio {
     // Quick knocks.
     haste: () => {
       tone('square', 880, 860, 0.07, 0.08);
-      window.setTimeout(() => tone('square', 990, 970, 0.07, 0.08), 90);
-      window.setTimeout(() => tone('square', 1180, 1160, 0.09, 0.08), 180);
+      later(90, () => tone('square', 990, 970, 0.07, 0.08));
+      later(180, () => tone('square', 1180, 1160, 0.09, 0.08));
     },
     // Stone.
     fall: () => {
@@ -229,9 +281,10 @@ export function createCaveAudio(): CaveAudio {
       if (ambientGain) ambientGain.gain.setTargetAtTime(mixer.ambient, ctx.currentTime, 0.05);
       if (sfxGain) sfxGain.gain.setTargetAtTime(mixer.sfx, ctx.currentTime, 0.05);
     },
-    react(events, heroDist) {
+    react(events, heroDist, width) {
       if (!on || !ctx) return;
       for (const ev of events) {
+        out = 'x' in ev ? placeAt(panOf(ev.x, width)) : sfxGain;
         switch (ev.kind) {
           case 'dig':
             noise(0.08, ev.gold ? 0.5 : 0.35, ev.gold ? 2400 : 1400);
@@ -244,7 +297,7 @@ export function createCaveAudio(): CaveAudio {
             bay(heroDist(ev.id, ev.x, ev.y));
             break;
           case 'hit':
-            noise(0.05, 0.2, 900);
+            strike(strikerOf(ev.by?.kind ?? null), struckOf(ev.on));
             break;
           case 'death':
             tone('sawtooth', ev.hero ? 180 : 320, 60, 0.5, 0.12);
@@ -276,7 +329,7 @@ export function createCaveAudio(): CaveAudio {
             break;
           case 'rob':
             // Coin into a sack.
-            for (let i = 0; i < 4; i++) window.setTimeout(() => tone('sine', 1900 + 260 * (i % 3), 1800, 0.12, 0.07), i * 70);
+            for (let i = 0; i < 4; i++) later(i * 70, () => tone('sine', 1900 + 260 * (i % 3), 1800, 0.12, 0.07));
             break;
           case 'smash':
             noise(0.2, 0.4, 700);
@@ -305,7 +358,7 @@ export function createCaveAudio(): CaveAudio {
             tone('sine', 1320, 1760, 0.2, 0.05);
             break;
           case 'song':
-            [392, 494, 587, 784].forEach((hz, i) => window.setTimeout(() => tone('triangle', hz, hz, 0.7, 0.07), i * 160));
+            [392, 494, 587, 784].forEach((hz, i) => later(i * 160, () => tone('triangle', hz, hz, 0.7, 0.07)));
             break;
           case 'door':
             if (ev.what === 'key') tone('square', 260, 180, 0.08, 0.08);
@@ -331,6 +384,7 @@ export function createCaveAudio(): CaveAudio {
           }
         }
       }
+      out = null;
     },
   };
 }

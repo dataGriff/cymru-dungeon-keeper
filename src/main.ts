@@ -101,6 +101,8 @@ function whereabouts(l: LessonView): string {
 
 /** How long a place in the log is pointed out for. */
 const PLACE_MS = 6000;
+/** How long the last kill of a level is dwelt on. */
+const LAST_KILL_MS = 1200;
 
 function main(): void {
   const app = document.querySelector<HTMLDivElement>('#app');
@@ -223,7 +225,10 @@ function main(): void {
   const applyToView = (): void => {
     view.lighting.reducedMotion = settings.reducedMotion || settings.noFlicker;
     view.safeColours = settings.safeColours;
+    view.blows.numbers = settings.numbers;
+    view.blows.still = settings.reducedMotion;
   };
+  applyToView();
   // The theme: the player's pick, except that the Hunt's finale turns the default hall cold.
   // (High contrast stays high contrast.) The page and the board change together, with no reload.
   // ?theme=<name> forces one, for the style guide and screenshots.
@@ -466,7 +471,7 @@ function main(): void {
     el('div', { className: 'desk-panel desk-column' }, [slider('Master', 'master'), slider('Ambient', 'ambient'), slider('Effects', 'sfx')]),
   ]);
   // Settings: motion, flicker, text size, scale, safe colours.
-  const check = (label: string, key: 'reducedMotion' | 'noFlicker' | 'safeColours'): HTMLElement => {
+  const check = (label: string, key: 'reducedMotion' | 'noFlicker' | 'safeColours' | 'numbers'): HTMLElement => {
     const input = el('input');
     input.type = 'checkbox';
     input.checked = settings[key];
@@ -525,6 +530,7 @@ function main(): void {
     check('Reduce motion', 'reducedMotion'),
     check('Steady torches (no flicker)', 'noFlicker'),
     check('Colour-blind safe bars', 'safeColours'),
+    check('Numbers on blows and mending', 'numbers'),
     themeSelect(),
     select('Text size', 'textScale', [
       [100, '100%'],
@@ -1134,7 +1140,7 @@ function main(): void {
       let best = Infinity;
       for (const e of state.entities) if (isHero(e)) best = Math.min(best, Math.hypot(e.x - x, e.y - y));
       return best;
-    });
+    }, state.grid.w);
     const t = still === null ? now / 1000 : 0;
     if (notice && now >= notice.until) {
       notice = null;
@@ -1195,6 +1201,19 @@ function main(): void {
     if (state.status !== lastStatus) {
       lastStatus = state.status;
       clearAutosaveOf(state);
+      // The last kill of a level is worth a moment, and then the account of it.
+      const over = state;
+      const slow = state.status === 'won' && !settings.reducedMotion && events.some((ev) => ev.kind === 'death' && ev.hero);
+      const account = (...say: Parameters<typeof overlay.show>): void => {
+        if (!slow) {
+          overlay.show(...say);
+          return;
+        }
+        view.blows.slow(LAST_KILL_MS / 1000);
+        window.setTimeout(() => {
+          if (state === over && !editing) overlay.show(...say);
+        }, LAST_KILL_MS);
+      };
       const campaignIndex = campaignIndexOf(state.level);
       let honours: string[] = [];
       if (state.status === 'won' && campaignIndex !== null) {
@@ -1208,7 +1227,7 @@ function main(): void {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         setVeteransFor(nextIndex, veteransOf(state));
-        overlay.show('won', reportOn(state)!, { honours }, {
+        account('won', reportOn(state)!, { honours }, {
           label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
           onNext: () => {
             overlay.hide();
@@ -1218,7 +1237,7 @@ function main(): void {
       } else {
         if (state.status === 'won' && campaignIndex !== null) setCampaignProgress(campaignIndex);
         const report = reportOn(state);
-        if (state.status !== 'playing' && report) overlay.show(state.status, report, { honours, ...endless() });
+        if (state.status !== 'playing' && report) account(state.status, report, { honours, ...endless() });
       }
     }
     requestAnimationFrame(frame);

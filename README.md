@@ -57,6 +57,7 @@ scene, drawn with the game's own code. `docs/design.md` explains the system.
 | Call the next wave | The button beside the wave clock, or `Y`. The sooner you call, the more gold it pays. Not in the first 20 seconds after a wave. |
 | Pause, speed, restart | `Space`, `1` `2` `3`, `R` (asks first). You can still plan while paused. |
 | See how somebody does | With Dig, click a creature: what it is doing, how hungry, tired and cross it is, its pay, and what would mend it. |
+| Weigh the blows | Settings: `Numbers on blows and mending` shows how much each one took or gave back. `Reduce motion` turns off the lunges, the shake and the slow last kill. |
 | Read the log | `All` opens it to full length, with the last two hundred lines and filters. A line about a place points it out on the board when clicked. Urgent ones carry a `!`. |
 | See the mortals' way in | The trail button, or `.`. It also shows while you place an engine or a door. A cross is rock they would dig through. |
 | Take back the last stroke | The bent arrow, or `Z`, within 20 seconds of beginning it. A room gives back all it cost, not the half a sale gives. |

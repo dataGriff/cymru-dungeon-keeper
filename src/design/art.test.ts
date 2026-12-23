@@ -60,7 +60,7 @@ describe('art/pixels.json', () => {
   });
 
   it('names are namespaced (icon., engine., gem., tile., glyph., ...)', () => {
-    for (const name of Object.keys(maps)) expect(name).toMatch(/^[a-z]+\.[a-z]+$/);
+    for (const name of Object.keys(maps)) expect(name).toMatch(/^[a-z]+\.([a-z]+|[0-9+])$/);
   });
 
   it('no two maps draw the same rows', () => {
