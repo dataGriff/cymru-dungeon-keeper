@@ -15,7 +15,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { figureRuns, loadFigures } from './lib/figures.mjs';
 import { deflateSync } from 'node:zlib';
-import { BESTIARY, BESTIARY_ORDER, ENGINES, ENGINE_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
+import { BESTIARY, BESTIARY_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
+import { ENGINES, ENGINE_ORDER, EXPOSED } from '../src/data/engines.ts';
 import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
@@ -315,6 +316,8 @@ const CONTROLS = [
   ['Pit', 'I', 'Plan on floor; a Coblyn digs it. Click again to cancel before it is built.'],
   ['Boulder', 'B', 'Plan at the top of a straight corridor. Cancel the same way.'],
   ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
+  ['Bell', 'K', 'Plan on floor, far out. Click any spent engine to clear it.'],
+  ['Hoard', 'O', 'Plan on floor, where mortals will see it.'],
   ['Horn', 'N', 'Plant it on floor. Click it again, or right-click anywhere, to take it up.'],
   ['Words', 'QWEF', 'Mend, Dark, Haste, Fall. Click where it is wanted; Haste needs no aiming. Right-click thinks better of it.'],
   ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
@@ -322,6 +325,17 @@ const CONTROLS = [
   ['Restart', 'R', 'Asks first.'],
   ['Sound', '—', 'The Sound button; the Mixer beneath the toolbar has master, ambient and effects.'],
 ];
+
+/** The card gives the rooms, the engines and the clock a line each; it lists the first two beside this. */
+const keysOf = (tools) => CONTROLS.filter(([tool]) => tools.includes(tool)).map(([, key]) => key).join('');
+const ROOM_TOOLS = ['Lair', 'Hatchery', 'Treasury', 'Pool', 'Sparring'];
+const ENGINE_TOOLS = ['Pit', 'Boulder', 'Snare', 'Bell', 'Hoard'];
+const CARD_CONTROLS = CONTROLS.flatMap((row) => {
+  if (row[0] === ROOM_TOOLS[0]) return [['Rooms', keysOf(ROOM_TOOLS), `Paint onto floor: ${ROOM_TOOLS.join(', ')}.`]];
+  if (row[0] === ENGINE_TOOLS[0]) return [['Engines', keysOf(ENGINE_TOOLS), `Plan on floor: ${ENGINE_TOOLS.join(', ')}.`]];
+  if (row[0] === 'Pause') return [['Time', '—', 'Space pauses, 1 2 3 set the speed, R starts again, asking first.']];
+  return [...ROOM_TOOLS, ...ENGINE_TOOLS, 'Speed', 'Restart', 'Sound'].includes(row[0]) ? [] : [row];
+});
 
 /** Mirrors chooseArrival() in src/sim/game.ts. */
 const ARRIVALS = [
@@ -383,7 +397,7 @@ let contentsY;
   for (const [tool, key, text] of CONTROLS) {
     doc.text(M, y - 10, tool, 'F3', 10.5, INK);
     doc.text(M + 70, y - 10, key, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 1;
+    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 3;
   }
 }
 
@@ -488,7 +502,7 @@ sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
   y =
     body(
       y,
-      'Planned on floor and paid for at once; a Coblyn builds each over a few seconds. Planning on an unbuilt engine cancels it with a refund. Each works once.',
+      `Planned on floor and paid for at once; a Coblyn builds each over a few seconds. Planning on an unbuilt engine cancels it with a refund. A sprung engine stays as a spent frame until a Coblyn sets it again, for a little gold, when no mortal is near. A mortal who is held or slowed takes ${Math.round((EXPOSED - 1) * 100)}% more from every blow, so lay them together.`,
       { font: 'F2', size: 10 },
     ) - 6;
   for (const k of ENGINE_ORDER) {
@@ -498,9 +512,8 @@ sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
     doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
     y = body(y - 42, e.flavour, { size: 10 }) - 2;
     const st = e.stats;
-    const effect = k === 'boulder' ? `rolls ${st.effect} tiles` : k === 'pit' ? `slows ${st.effect}s` : `holds ${st.effect}s`;
-    const dmg = k === 'snare' ? `${st.damage}/s` : `${st.damage} damage`;
-    doc.text(M, y - 9, `${st.cost} GOLD  ·  ${st.build}S LABOUR  ·  ${dmg.toUpperCase()}  ·  ${effect.toUpperCase()}`, 'F4', 7, SOFT);
+    const figures = [`${st.cost} gold`, `${st.reset} to set again`, `${st.build}s labour`, ...e.figures.map(([a, b]) => `${a} ${b}`)];
+    doc.text(M, y - 9, figures.join('  ·  ').toUpperCase(), 'F4', 7, SOFT);
     y -= 14;
     for (const n of e.notes) {
       doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
@@ -703,17 +716,25 @@ card.newPage();
   const colW = (W - 40) / 3;
   const cols = [20, 20 + colW, 20 + colW * 2];
   const top = H - 52;
-  // Column 1: tools
+  // Column 1: tools, the steward's means
   let y = top;
   card.text(cols[0], y, 'TOOLS AND KEYS', 'F4', 7.5, SOFT);
   y -= 12;
-  for (const [tool, key, text] of CONTROLS) {
+  for (const [tool, key, text] of CARD_CONTROLS) {
     card.text(cols[0], y, key, 'F5', 8, INK);
     card.text(cols[0] + 34, y, tool, 'F3', 8, INK);
     const short = `${text.split('.')[0]}.`;
     y = card.paragraph(cols[0] + 34, y - 9, short, { size: 6.8, width: colW - 44, leading: 8 }) - 1;
   }
-  // Column 2: rooms, engines, the steward's means
+  y -= 6;
+  card.text(cols[0], y, 'HAND, HORN AND WORDS', 'F4', 7.5, SOFT);
+  y -= 12;
+  for (const k of MEANS_ORDER) {
+    card.text(cols[0], y, k === 'hand' ? 'free' : k === 'horn' ? `${HORN.cost}g` : `${WORD_STATS[k].cost}a`, 'F5', 8, INK);
+    card.text(cols[0] + 34, y, MEANS[k].label, 'F3', 8, INK);
+    y = card.paragraph(cols[0] + 34, y - 9, MEANS[k].short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
+  }
+  // Column 2: rooms, engines
   y = top;
   card.text(cols[1], y, 'ROOMS', 'F4', 7.5, SOFT);
   y -= 12;
@@ -736,21 +757,7 @@ card.newPage();
     card.text(cols[1], y, `${e.stats.cost}g`, 'F5', 8, INK);
     card.text(cols[1] + 34, y, e.name, 'F3', 8, INK);
     y -= 9;
-    const line =
-      k === 'boulder'
-        ? `${e.stats.damage} damage, rolls ${e.stats.effect} tiles down a straight corridor`
-        : k === 'pit'
-          ? `${e.stats.damage} damage and slows for ${e.stats.effect}s`
-          : `holds ${e.stats.effect}s, ${e.stats.damage}/s; offends the Fair Folk`;
-    y = card.paragraph(cols[1] + 34, y, `${line}. ${e.stats.build}s of a Coblyn’s time. One use.`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
-  }
-  y -= 6;
-  card.text(cols[1], y, 'HAND, HORN AND WORDS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const k of MEANS_ORDER) {
-    card.text(cols[1], y, k === 'hand' ? 'free' : k === 'horn' ? `${HORN.cost}g` : `${WORD_STATS[k].cost}a`, 'F5', 8, INK);
-    card.text(cols[1] + 34, y, MEANS[k].label, 'F3', 8, INK);
-    y = card.paragraph(cols[1] + 34, y - 9, MEANS[k].short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
+    y = card.paragraph(cols[1] + 34, y, `${e.short} ${e.stats.reset}g to set again.`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
   }
   // Column 3: arrivals, waves, trades
   y = top;

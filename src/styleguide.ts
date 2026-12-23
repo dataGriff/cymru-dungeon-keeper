@@ -6,7 +6,8 @@
  * be screenshot-tested; `body[data-ready]` is set when fonts and canvases
  * are done.
  */
-import { BESTIARY, BESTIARY_ORDER, type BeastKind, ENGINES, type EngineKind } from './data/bestiary';
+import { BESTIARY, BESTIARY_ORDER, type BeastKind } from './data/bestiary';
+import { ENGINES, type EngineKind } from './data/engines';
 import { type Level, THE_CAIRN } from './data/levels';
 import { contrast } from './design/color';
 import { PICKABLE, THEMES, themeUi } from './design/themes';
@@ -270,8 +271,8 @@ function tiles(): HTMLElement {
 function engines(): HTMLElement {
   const row = el('div', { className: 'sg-wrap' });
   for (const kind of Object.keys(ENGINES) as EngineKind[]) {
-    for (const built of [true, false]) {
-      row.append(figure(canvas(TILE * 2, TILE * 2, (ctx) => drawEngine(ctx, kind, TILE, TILE, PX * 2, built), kind), `${ENGINES[kind].name}${built ? '' : ', being built'}`));
+    for (const look of ['armed', 'planned', 'spent'] as const) {
+      row.append(figure(canvas(TILE * 2, TILE * 2, (ctx) => drawEngine(ctx, kind, TILE, TILE, PX * 2, look), kind), `${ENGINES[kind].name}${look === 'armed' ? '' : `, ${look}`}`));
     }
   }
   return row;

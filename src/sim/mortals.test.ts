@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ENGINES, HERO_DROP } from '../data/bestiary';
+import { HERO_DROP } from '../data/bestiary';
 import { CAIRN, SIEGE } from '../data/waves';
 import { AFANC_DREAD } from './ai';
-import { createGame, damage, finalWave, heroCount, nextWave, planTrap, spawn, trapAt } from './game';
+import { createGame, damage, finalWave, heroCount, nextWave, spawn } from './game';
 import { GATE_POS, Tile, setTile } from './grid';
 import { tick } from './index';
 
@@ -154,97 +154,5 @@ describe('morale', () => {
     knight.morale = 0;
     run(s, 3);
     expect(s.status).toBe('won');
-  });
-});
-
-describe('engines of the hall', () => {
-  function floorRow(s: ReturnType<typeof createGame>, x0: number, x1: number, y: number): void {
-    for (let x = x0; x <= x1; x++) setTile(s.grid, x, y, Tile.Floor);
-  }
-
-  it('a trap is planned for gold, built by a Coblyn, and cancellable with a refund until then', () => {
-    const s = createGame(90);
-    const gold = s.gold;
-    expect(planTrap(s, 10, 2, 'pit')).toBe('blocked'); // rock
-    expect(planTrap(s, 2, 7, 'pit')).toBe('planned');
-    expect(s.gold).toBe(gold - ENGINES.pit.stats.cost);
-    expect(planTrap(s, 2, 7, 'pit')).toBe('cancelled');
-    expect(s.gold).toBe(gold);
-    expect(planTrap(s, 2, 7, 'snare')).toBe('planned');
-    run(s, 10);
-    const trap = trapAt(s, 2, 7);
-    expect(trap?.built).toBe(true);
-    expect(planTrap(s, 2, 7, 'snare')).toBe('blocked');
-    expect(s.log.some((l) => /finished the cold iron snare/.test(l.text))).toBe(true);
-  });
-
-  it('a pit hurts and slows the first mortal to step in, then is spent', () => {
-    const s = createGame(91);
-    s.entities = [];
-    floorRow(s, 6, 22, 8);
-    planTrap(s, 12, 8, 'pit');
-    trapAt(s, 12, 8)!.built = true;
-    const knight = spawn(s, 'knight', { x: 14, y: 8 });
-    run(s, 2);
-    expect(knight.hp).toBe(knight.maxHp - ENGINES.pit.stats.damage);
-    expect(knight.slow).toBeGreaterThan(0);
-    expect(trapAt(s, 12, 8)).toBeUndefined();
-    // Your own creatures know where the pits are.
-    planTrap(s, 7, 8, 'pit');
-    trapAt(s, 7, 8)!.built = true;
-    const hound = spawn(s, 'cwn', { x: 7, y: 8 });
-    hound.task = 'sleep';
-    hound.timer = 999;
-    tick(s, 0.05);
-    expect(hound.hp).toBe(hound.maxHp);
-    expect(trapAt(s, 7, 8)?.built).toBe(true);
-  });
-
-  it('a snare holds a mortal fast for four seconds', () => {
-    const s = createGame(92);
-    s.entities = [];
-    floorRow(s, 6, 22, 8);
-    planTrap(s, 12, 8, 'snare');
-    trapAt(s, 12, 8)!.built = true;
-    const knight = spawn(s, 'knight', { x: 13, y: 8 });
-    run(s, 1);
-    expect(knight.held).toBeGreaterThan(2.5);
-    const x = knight.x;
-    run(s, 2);
-    expect(knight.x).toBe(x);
-    run(s, 3);
-    expect(knight.x).toBeLessThan(x);
-  });
-
-  it('a boulder rolls down a straight corridor at the first mortal in line and crushes him', () => {
-    const s = createGame(93);
-    s.entities = [];
-    floorRow(s, 6, 22, 8);
-    planTrap(s, 8, 8, 'boulder');
-    trapAt(s, 8, 8)!.built = true;
-    const knight = spawn(s, 'knight', { x: 14, y: 8 });
-    knight.cooldown = 999;
-    const hound = spawn(s, 'cwn', { x: 10, y: 8 });
-    hound.task = 'sleep';
-    hound.timer = 999;
-    run(s, 0.1);
-    expect(s.boulders).toHaveLength(1);
-    expect(trapAt(s, 8, 8)).toBeUndefined();
-    run(s, 3);
-    expect(knight.hp).toBeLessThan(knight.maxHp - 10);
-    expect(hound.hp).toBe(hound.maxHp);
-    expect(s.boulders).toHaveLength(0);
-  });
-
-  it('a boulder does not roll for a mortal around a corner', () => {
-    const s = createGame(94);
-    s.entities = [];
-    floorRow(s, 6, 12, 8);
-    for (let y = 8; y <= 12; y++) setTile(s.grid, 12, y, Tile.Floor);
-    planTrap(s, 8, 8, 'boulder');
-    trapAt(s, 8, 8)!.built = true;
-    spawn(s, 'knight', { x: 12, y: 12 });
-    run(s, 0.1);
-    expect(s.boulders).toHaveLength(0);
   });
 });

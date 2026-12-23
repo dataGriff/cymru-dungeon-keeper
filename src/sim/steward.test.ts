@@ -6,7 +6,8 @@ import { CAMPAIGN, THE_CAIRN, THE_FAIR_COURT, validateLevel } from '../data/leve
 import { speak, wordBlock, wordWait, wordsOf } from './awen';
 import { DIG_SECONDS } from './economy';
 import { type Entity, distBetween, isHero } from './entities';
-import { type GameState, chooseArrival, countKind, createGame, damage, markDig, paintRoom, payWages, planTrap, spawn, trapAt } from './game';
+import { planTrap } from './engines';
+import { type GameState, chooseArrival, countKind, createGame, damage, markDig, paintRoom, payWages, spawn, trapAt } from './game';
 import { Tile, isCorridor, setTile, tileAt } from './grid';
 import { dropBlock, lift, liftBlock, setDown } from './hand';
 import { defiesHorn, plantHorn } from './horn';

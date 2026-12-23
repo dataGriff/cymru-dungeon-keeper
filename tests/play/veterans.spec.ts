@@ -1,6 +1,6 @@
 /** M10, creatures with names and ranks: in the tooltip, on their page, and on the way to the next level. */
 import { expect, test } from '@playwright/test';
-import { AUTO, hall, open, plant, tilePoint } from './lib';
+import { AUTO, hall, open, plant, stage, tilePoint } from './lib';
 
 const ROSTER = 'annwn.veterans.v1';
 
@@ -18,7 +18,7 @@ test('a creature is shown by name and rank, in the tooltip and on its page', asy
 });
 
 test('the Sparring Floor is painted with A, and says what it is', async ({ page }) => {
-  await open(page);
+  await stage(page, []);
   await page.keyboard.press('a');
   await page.locator('canvas.board').click({ position: await tilePoint(page, 5, 9) });
   await page.locator('canvas.board').hover({ position: await tilePoint(page, 5.2, 9) });

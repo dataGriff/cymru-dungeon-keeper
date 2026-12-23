@@ -72,6 +72,8 @@ export function deserialize(raw: SaveData): GameState {
     events: [],
     entities: rest.entities.map(whole),
     hand: (rest.hand ?? []).map(whole),
+    traps: rest.traps.map((t) => ({ ...t, spent: t.spent ?? false, until: t.until ?? 0 })),
+    boulders: rest.boulders.map((b) => ({ ...b, hit: b.hit ?? [], pushed: b.pushed ?? [] })),
   };
   for (const e of [...s.entities, ...s.hand]) if (!e.name) e.name = nameFor(s, e.kind, e.id);
   return s;

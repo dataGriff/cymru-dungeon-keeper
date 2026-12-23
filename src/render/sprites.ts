@@ -9,7 +9,8 @@
  * something else entirely, implement `BeastRenderer` and call
  * `setBeastRenderer`.
  */
-import type { BeastKind, EngineKind } from '../data/bestiary';
+import type { BeastKind } from '../data/bestiary';
+import type { EngineKind } from '../data/engines';
 import { FIGURES, figureRuns } from './figures';
 import { drawPixelMap, drawPixels, mapSize } from './pixels';
 
@@ -172,11 +173,13 @@ export function drawBeast(
   });
 }
 
-/** Draw an engine centred at (cx, cy); an unbuilt one is a ghost of itself. */
-export function drawEngine(ctx: CanvasRenderingContext2D, kind: EngineKind, cx: number, cy: number, px: number, built = true): void {
-  const name = `engine.${kind}` as const;
+export type EngineLook = 'planned' | 'armed' | 'spent';
+
+/** Draw an engine centred at (cx, cy): whole, a ghost of itself while it is only planned, or what is left once it is sprung. */
+export function drawEngine(ctx: CanvasRenderingContext2D, kind: EngineKind, cx: number, cy: number, px: number, look: EngineLook = 'armed'): void {
+  const name = look === 'spent' ? (`spent.${kind}` as const) : (`engine.${kind}` as const);
   const { w, h } = mapSize(name);
-  ctx.globalAlpha = built ? 1 : 0.5;
+  ctx.globalAlpha = look === 'planned' ? 0.5 : 1;
   drawPixels(ctx, name, cx - (w / 2) * px, cy - (h / 2) * px, px);
   ctx.globalAlpha = 1;
 }

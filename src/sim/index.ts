@@ -7,12 +7,14 @@ export * from './waves';
 export * from './game';
 export * from './ai';
 export * from './hand';
+export * from './engines';
 export * from './horn';
 export * from './awen';
 export * from './veterans';
 
 import { updateEntity } from './ai';
 import { tickAwen } from './awen';
+import { tickEngines } from './engines';
 import { type GameState, step } from './game';
 import { tickHorn } from './horn';
 
@@ -26,6 +28,7 @@ export function tick(s: GameState, dt: number): void {
   if (s.status !== 'playing') return;
   tickHorn(s, dt);
   tickAwen(s, dt);
+  tickEngines(s, dt);
   step(s, dt, updateEntity);
 }
 

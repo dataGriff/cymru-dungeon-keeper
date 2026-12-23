@@ -2,15 +2,12 @@ import {
   BESTIARY,
   BESTIARY_ORDER,
   type BeastKind,
-  ENGINES,
-  ENGINE_ORDER,
-  type EngineKind,
-  MANUAL_ENGINES_FIRST_PAGE,
   MANUAL_FIRST_PAGE,
   MANUAL_FOOTNOTE,
   TRADES,
   type TradeKind,
 } from '../data/bestiary';
+import { ENGINES, ENGINE_ORDER, type EngineKind, MANUAL_ENGINES_FIRST_PAGE } from '../data/engines';
 import { MANUAL_MEANS_FIRST_PAGE, MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
 import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
@@ -164,10 +161,8 @@ export function createManual(h: ManualHandlers): Manual {
     openPlain('Engines of the Hall', MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind), ENGINES[kind], [
       ['Cost', `${st.cost}g`],
       ['Labour', `${st.build}s`],
-      [kind === 'snare' ? 'Bite' : 'Blow', kind === 'snare' ? `${st.damage}/s` : String(st.damage)],
-      [kind === 'boulder' ? 'Reach' : kind === 'pit' ? 'Slow' : 'Hold', kind === 'boulder' ? `${st.effect} tiles` : `${st.effect}s`],
-      ['Uses', 'One'],
-      ['Builder', 'Coblyn'],
+      ...ENGINES[kind].figures.map(([k, v]): [string, string] => [k, v]),
+      ['Set again', `${st.reset}g`],
     ]);
   };
 

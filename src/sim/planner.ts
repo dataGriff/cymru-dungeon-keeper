@@ -1,0 +1,211 @@
+/**
+ * A steward that can play any map, scripted. Where bot.ts knows the Cairn by
+ * heart, this one looks at the hall it is given: rooms go on the floor round
+ * the Heart, seams nearby are dug, and engines go on the way the mortals
+ * will walk. It is what the engines are priced with: the same opening, then
+ * the same gold spent on more rooms, on engines, or kept for wages.
+ */
+import { ENGINES, type EngineKind } from '../data/engines';
+import type { Level } from '../data/levels';
+import { digPlan } from './bot';
+import { ROOM_COST } from './economy';
+import { planTrap } from './engines';
+import { type GameState, createGame, heartOf, markDig, paintRoom, trapAt } from './game';
+import { type Grid, type RoomTile, Tile, type Vec, isRock, isWalkable, neighbors4, tileAt, tilesOf } from './grid';
+import { tick } from './index';
+import { findPath } from './path';
+
+export type Buy = { room: RoomTile; tiles: number } | { engine: EngineKind };
+
+/** Beds and food for the hounds, and somewhere to put the gold. Everyone starts with this. */
+export const OPENING: readonly Buy[] = [
+  { room: Tile.Lair, tiles: 4 },
+  { room: Tile.Hatchery, tiles: 2 },
+  { room: Tile.Treasury, tiles: 2 },
+];
+
+/** The same rooms for a poor hall: a vault and two beds first, which the Pwca will come for, and the seams pay for the rest. */
+const POOR_OPENING: readonly Buy[] = [{ room: Tile.Treasury, tiles: 2 }, { room: Tile.Lair, tiles: 2 }, ...OPENING];
+
+export const openingFor = (level: Level): readonly Buy[] => (level.startGold < 150 && level.allowed.includes('pwca') ? POOR_OPENING : OPENING);
+
+/** Beds and gold enough for the Gwyllgi: the best rooms there are to buy next, so both plans below buy them. */
+const GWYLLGI: readonly Buy[] = [
+  { room: Tile.Treasury, tiles: 3 },
+  { room: Tile.Lair, tiles: 6 },
+];
+
+/** Every spare coin on rooms: beds for the Afanc, a deeper vault, a larger larder. */
+export const ROOMS_ONLY: readonly Buy[] = [...GWYLLGI, { room: Tile.Lair, tiles: 9 }, { room: Tile.Treasury, tiles: 6 }, { room: Tile.Hatchery, tiles: 3 }];
+
+/** The same gold on engines, once the Gwyllgi has been asked in. */
+export const MIXED: readonly Buy[] = [...GWYLLGI, ...(['boulder', 'pit', 'hoard', 'boulder', 'pit', 'bell'] as const).map((engine) => ({ engine }))];
+
+/** What a list of purchases comes to. Rooms count up to a size, so a later entry pays only for the difference. */
+export function priceOf(plan: readonly Buy[]): number {
+  const size = new Map<RoomTile, number>();
+  let gold = 0;
+  for (const b of plan) {
+    if ('engine' in b) gold += ENGINES[b.engine].stats.cost;
+    else {
+      gold += Math.max(0, b.tiles - (size.get(b.room) ?? 0)) * ROOM_COST[b.room];
+      size.set(b.room, Math.max(b.tiles, size.get(b.room) ?? 0));
+    }
+  }
+  return gold;
+}
+
+const key = (p: Vec): string => `${p.x},${p.y}`;
+
+/** Open floor within `steps` of the Heart, nearest first. */
+function nearHeart(s: GameState, steps: number): Vec[] {
+  const heart = heartOf(s);
+  const seen = new Set([key(heart)]);
+  const out: Vec[] = [];
+  let edge = [heart];
+  for (let i = 0; i < steps; i++) {
+    const next: Vec[] = [];
+    for (const p of edge)
+      for (const n of neighbors4(s.grid, p.x, p.y)) {
+        if (seen.has(key(n)) || !isWalkable(tileAt(s.grid, n.x, n.y))) continue;
+        seen.add(key(n));
+        next.push(n);
+      }
+    out.push(...next);
+    edge = next;
+  }
+  return out;
+}
+
+/** The next tile for a room: beside the ones it has, or the free floor with most free floor round it. */
+function siteFor(s: GameState, room: RoomTile, keepClear: ReadonlySet<string>): Vec | null {
+  const free = nearHeart(s, 6).filter((p) => tileAt(s.grid, p.x, p.y) === Tile.Floor && !trapAt(s, p.x, p.y) && !keepClear.has(key(p)));
+  const touching = (p: Vec, t: Tile): number => neighbors4(s.grid, p.x, p.y).filter((n) => tileAt(s.grid, n.x, n.y) === t).length;
+  const own = free.filter((p) => touching(p, room) > 0);
+  if (own.length > 0) return own.reduce((a, b) => (touching(b, room) > touching(a, room) ? b : a));
+  return free.length > 0 ? free.reduce((a, b) => (touching(b, Tile.Floor) > touching(a, Tile.Floor) ? b : a)) : null;
+}
+
+/** The way each Gate's mortals will come, Heart first, without the Heart and the Gate themselves. */
+export function approaches(s: GameState): Vec[][] {
+  const heart = heartOf(s);
+  return s.gates.map((g) => (findPath(s.grid, g, heart, 'hero') ?? []).slice(0, -1).reverse());
+}
+
+/** How many tiles of open floor lie beyond `i` along the way, in a straight line. */
+function straightRun(g: Grid, way: readonly Vec[], i: number): number {
+  const [a, b] = [way[i], way[i + 1]];
+  if (!a || !b) return 0;
+  let n = 1;
+  while (i + n + 1 < way.length) {
+    const p = way[i + n + 1] as Vec;
+    if (p.x !== a.x + (b.x - a.x) * (n + 1) || p.y !== a.y + (b.y - a.y) * (n + 1) || isRock(tileAt(g, p.x, p.y))) break;
+    n += 1;
+  }
+  return n;
+}
+
+const BELL_STEPS = 11;
+
+/** Where on the mortals' way an engine would do most, or null. Steps are counted from the Heart. */
+export function engineSite(s: GameState, kind: EngineKind, turn: number): Vec | null {
+  const ways = approaches(s);
+  const way = ways[turn % ways.length] ?? [];
+  const open = (i: number): boolean => {
+    const p = way[i];
+    return p !== undefined && tileAt(s.grid, p.x, p.y) === Tile.Floor && !trapAt(s, p.x, p.y);
+  };
+  const boulder = way.findIndex((p) => trapAt(s, p.x, p.y)?.kind === 'boulder');
+  if (kind === 'boulder') {
+    let best = -1;
+    let bestRun = 2;
+    for (let i = 4; i < Math.min(way.length, 14); i++) {
+      const run = Math.min(8, straightRun(s.grid, way, i));
+      if (open(i) && run > bestRun) {
+        best = i;
+        bestRun = run;
+      }
+    }
+    return way[best] ?? null;
+  }
+  // Pits lie at the far end of a boulder's run, and a bell beyond what the hounds can see; the rest within reach of the hall's teeth.
+  const from = kind === 'pit' && boulder >= 0 ? boulder + Math.min(7, straightRun(s.grid, way, boulder)) : kind === 'bell' ? BELL_STEPS : 6;
+  for (const i of [0, 1, -1, 2, -2, 3, 4, 5].map((d) => from + d)) if (i > 2 && open(i)) return way[i] as Vec;
+  return null;
+}
+
+/** Mark the seams near the Heart, and the rock on the way to each. */
+function markSeams(s: GameState, within: number): void {
+  const heart = heartOf(s);
+  for (const seam of tilesOf(s.grid, Tile.Gold)) {
+    if (Math.hypot(seam.x - heart.x, seam.y - heart.y) > within) continue;
+    for (const p of findPath(s.grid, heart, seam, 'hero') ?? []) markDig(s, p.x, p.y, true);
+    markDig(s, seam.x, seam.y, true);
+  }
+}
+
+/** Engines go down in sets, one approach at a time, so that they work together. */
+const SET = 3;
+
+/** Gold kept back once the opening is built. Holding back a whole payday's wages was tried, and did worse. */
+const FLOAT = 40;
+
+export interface Planner {
+  (s: GameState): void;
+  /** How many of the purchases after the opening have been made. */
+  done(): number;
+}
+
+/** Build the opening, then work through `then` in order as the gold comes in. */
+export function createPlanner(then: readonly Buy[]): Planner {
+  let plan: readonly Buy[] = [];
+  let opening = 0;
+  let started = false;
+  let next = 0;
+  let engines = 0;
+  let lastAct = -Infinity;
+  const act = (s: GameState): void => {
+    if (s.status !== 'playing') return;
+    if (!started) {
+      started = true;
+      opening = openingFor(s.level).length;
+      plan = [...openingFor(s.level), ...then];
+      if (s.level.id === 'cairn') for (const p of digPlan(s)) markDig(s, p.x, p.y, true);
+      markSeams(s, 9);
+    }
+    if (s.time - lastAct < 0.5) return;
+    lastAct = s.time;
+    const buy = plan[next];
+    if (!buy) return;
+    const spare = s.gold - (next >= opening ? FLOAT : 0);
+    if ('engine' in buy) {
+      if (spare < ENGINES[buy.engine].stats.cost) return;
+      const at = engineSite(s, buy.engine, Math.floor(engines / SET));
+      if (!at && s.time < 60) return; // the corridor may not be dug yet
+      if (at && planTrap(s, at.x, at.y, buy.engine) !== 'planned') return;
+      engines += 1;
+      next += 1;
+      return;
+    }
+    if (tilesOf(s.grid, buy.room).length >= buy.tiles) {
+      next += 1;
+      return;
+    }
+    if (spare < ROOM_COST[buy.room]) return;
+    const near = new Set([...neighbors4(s.grid, heartOf(s).x, heartOf(s).y)].map(key));
+    const at = siteFor(s, buy.room, near);
+    if (at) paintRoom(s, at.x, at.y, buy.room);
+  };
+  return Object.assign(act, { done: () => Math.max(0, next - opening) });
+}
+
+/** Play a level to its end with a plan. */
+export function playOut(level: Level, plan: readonly Buy[], seed: number): GameState {
+  const s = createGame(seed, undefined, level);
+  const steward = createPlanner(plan);
+  for (let i = 0; i < 30 * 400 && s.status === 'playing'; i++) {
+    steward(s);
+    tick(s, 1 / 30);
+  }
+  return s;
+}

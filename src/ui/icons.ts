@@ -3,6 +3,7 @@
  * (icon.*, plus the engines and the Heart, which the toolbar and HUD share
  * with the board); this module only puts a map on a crisp little canvas.
  */
+import { ENGINES, type EngineKind } from '../data/engines';
 import { type PixelName, drawPixels, mapSize } from '../render/pixels';
 import { crispSize } from '../render/scale';
 
@@ -25,6 +26,8 @@ export const ICON_NAMES = [
   'vault',
   'floor',
   'pit',
+  'bell',
+  'hoard',
   'boulder',
   'snare',
   'call',
@@ -37,11 +40,13 @@ export const ICON_NAMES = [
 
 export type IconName = (typeof ICON_NAMES)[number];
 
+const isEngine = (name: string): name is EngineKind => name in ENGINES;
+
 /** Which map draws each icon. */
 export function iconMap(name: IconName): PixelName {
   if (name === 'heart') return 'gem.heart';
   if (name === 'call') return 'horn.planted';
-  if (name === 'pit' || name === 'boulder' || name === 'snare') return `engine.${name}`;
+  if (isEngine(name)) return `engine.${name}`;
   return `icon.${name}`;
 }
 

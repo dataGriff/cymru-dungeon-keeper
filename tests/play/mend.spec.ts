@@ -253,11 +253,11 @@ test('a trap says what it is, and that a room cannot go over it', async ({ page 
   const at = await tilePoint(page, 5, 10);
   await page.keyboard.press('i');
   await page.locator('canvas.board').click({ position: at });
-  await expect(page.locator('.hud-text').first()).toHaveText('130');
+  await expect(page.locator('.hud-text').first()).toHaveText('135');
   await page.keyboard.press('l');
   await page.locator('canvas.board').click({ position: at });
   await page.mouse.move(0, 0);
   await page.locator('canvas.board').hover({ position: at });
   await expect(page.locator('.tooltip')).toHaveText(/^Floor · Pit, (planned|armed) · a room cannot go over it$|^Coblyn/);
-  await expect(page.locator('.hud-text').first()).toHaveText('130');
+  await expect(page.locator('.hud-text').first()).toHaveText('135');
 });

@@ -101,6 +101,10 @@ export class Particles {
         case 'rank':
           this.burst(c(ev.x), c(ev.y) - 8, 16, { speed: 40, up: 30, colors: B.fx.gold, life: 1, glow: true, drag: 0.93 });
           break;
+        case 'spring':
+          if (ev.engine === 'bell' || ev.engine === 'hoard') this.burst(c(ev.x), c(ev.y) - 4, 14, { speed: 50, up: 12, colors: B.fx.gold, life: 0.6, glow: true, drag: 0.9 });
+          else this.burst(c(ev.x), c(ev.y), 14, { speed: 40, up: 14, colors: ev.engine === 'snare' ? B.fx.sparks : B.fx.chips, life: 0.6, gravity: 160, drag: 0.92 });
+          break;
         case 'word':
           if (ev.word === 'fall') {
             this.burst(c(ev.x), c(ev.y), 22, { speed: 60, up: 10, colors: B.fx.chips, life: 0.8, size: 2, gravity: 220, drag: 0.92 });

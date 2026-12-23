@@ -1,8 +1,6 @@
 import {
   BESTIARY,
   BESTIARY_ORDER,
-  ENGINES,
-  type EngineKind,
   HERO_DROP,
   type HeroKind,
   TRADES,
@@ -10,6 +8,7 @@ import {
   type TradeKind,
   WARD_SECONDS,
 } from '../data/bestiary';
+import { EXPOSED, type EngineKind } from '../data/engines';
 import { type Level, THE_CAIRN } from '../data/levels';
 import { AWEN, type WordKind } from '../data/steward';
 import { TRAIT } from '../data/veterans';
@@ -41,7 +40,6 @@ import {
   isMarked,
   isRock,
   isRoom,
-  isWalkable,
   largestRegion,
   regionsOf,
   setMarked,
@@ -94,6 +92,7 @@ export type SimEvent =
   | { kind: 'wave'; n: number }
   | { kind: 'step'; x: number; y: number; open: number }
   | { kind: 'lift' | 'drop' | 'horn' | 'rank'; x: number; y: number }
+  | { kind: 'spring'; engine: EngineKind; x: number; y: number }
   | { kind: 'word'; word: WordKind; x: number; y: number };
 
 export interface MapChange {
@@ -145,6 +144,8 @@ export interface GameState {
   fled: number;
   traps: Trap[];
   boulders: Boulder[];
+  /** The passing bell, while it tolls: where, and until when. */
+  alarm: { x: number; y: number; until: number } | null;
   spawnTimer: number;
   arrivalTimer: number;
   payTimer: number;
@@ -224,6 +225,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     fled: 0,
     traps: [],
     boulders: [],
+    alarm: null,
     spawnTimer: 0,
     arrivalTimer: ARRIVAL_INTERVAL,
     payTimer: FIRST_PAYDAY,
@@ -457,6 +459,7 @@ export const hasRoom = (t: Tile): t is RoomTile => isRoom(t);
 export function damage(s: GameState, target: Entity, amount: number): void {
   // The Gwyllgi holds the road: half damage while it stands in a corridor.
   if (target.kind === 'gwyllgi' && isCorridor(s.grid, Math.round(target.x), Math.round(target.y))) amount *= hasTrait(target) ? TRAIT.gwyllgi : 0.5;
+  if (isHero(target) && (target.held > 0 || target.slow > 0)) amount *= EXPOSED;
   target.hp -= amount;
   target.flash = 0.25;
   emit(s, { kind: 'hit', x: target.x, y: target.y });
@@ -720,97 +723,8 @@ function checkEnd(s: GameState): void {
 
 // ---------- engines of the hall ----------
 
-export type TrapResult = 'planned' | 'cancelled' | 'poor' | 'blocked';
-
 export const trapAt = (s: GameState, x: number, y: number): Trap | undefined =>
   s.traps.find((t) => t.x === x && t.y === y);
-
-/**
- * Plan a trap on a floor tile, paying for it; a Coblyn builds it. Planning on
- * an unbuilt trap cancels it and refunds. Built traps cannot be moved.
- */
-export function planTrap(s: GameState, x: number, y: number, kind: EngineKind): TrapResult {
-  if (!inBounds(s.grid, x, y)) return 'blocked';
-  const existing = trapAt(s, x, y);
-  if (existing) {
-    if (existing.built) return 'blocked';
-    s.traps.splice(s.traps.indexOf(existing), 1);
-    s.gold += ENGINES[existing.kind].stats.cost;
-    s.purse = Math.min(s.purse, s.gold) + ENGINES[existing.kind].stats.cost;
-    return 'cancelled';
-  }
-  if (tileAt(s.grid, x, y) !== Tile.Floor) return 'blocked';
-  if (!spend(s, ENGINES[kind].stats.cost)) return 'poor';
-  s.traps.push({ id: s.nextId++, kind, x, y, progress: 0, built: false });
-  return 'planned';
-}
-
-/** A mortal (or the emissary) sets foot on a built trap. */
-export function springTrap(s: GameState, trap: Trap, e: Entity): void {
-  const st = ENGINES[trap.kind].stats;
-  if (trap.kind === 'pit') {
-    s.traps.splice(s.traps.indexOf(trap), 1);
-    addLog(s, `The ${BESTIARY[e.kind].name} goes into the pit to the waist, and comes out slower.`);
-    damage(s, e, st.damage);
-    e.slow = st.effect;
-  } else if (trap.kind === 'snare') {
-    s.traps.splice(s.traps.indexOf(trap), 1);
-    if (isFair(e)) {
-      offendEmissary(s, e, 'struck');
-      return;
-    }
-    e.held = st.effect;
-    addLog(s, `Cold iron closes on the ${BESTIARY[e.kind].name}'s ankle. Four seconds is a long time.`);
-  }
-}
-
-const DIRS: readonly Vec[] = [
-  { x: 1, y: 0 },
-  { x: -1, y: 0 },
-  { x: 0, y: 1 },
-  { x: 0, y: -1 },
-];
-
-/** An armed boulder rolls when a mortal stands in a straight open line from it. */
-function tickBoulders(s: GameState, dt: number): void {
-  const range = ENGINES.boulder.stats.effect;
-  for (const trap of [...s.traps]) {
-    if (trap.kind !== 'boulder' || !trap.built) continue;
-    for (const d of DIRS) {
-      let hit = false;
-      for (let i = 1; i <= range; i++) {
-        const x = trap.x + d.x * i;
-        const y = trap.y + d.y * i;
-        if (!inBounds(s.grid, x, y) || !isWalkable(tileAt(s.grid, x, y))) break;
-        if (s.entities.some((e) => isHero(e) && Math.round(e.x) === x && Math.round(e.y) === y)) {
-          hit = true;
-          break;
-        }
-      }
-      if (hit) {
-        s.traps.splice(s.traps.indexOf(trap), 1);
-        s.boulders.push({ x: trap.x, y: trap.y, dx: d.x, dy: d.y, travelled: 0 });
-        addLog(s, 'The wedge is kicked. The boulder has somewhere to be.');
-        break;
-      }
-    }
-  }
-  const speed = 5;
-  for (const b of [...s.boulders]) {
-    const step = speed * dt;
-    b.x += b.dx * step;
-    b.y += b.dy * step;
-    b.travelled += step;
-    const tx = Math.round(b.x);
-    const ty = Math.round(b.y);
-    for (const e of [...s.entities]) {
-      if (isHero(e) && Math.abs(e.x - b.x) < 0.6 && Math.abs(e.y - b.y) < 0.6) damage(s, e, ENGINES.boulder.stats.damage * dt * 4);
-    }
-    if (b.travelled >= range || !inBounds(s.grid, tx + b.dx, ty + b.dy) || !isWalkable(tileAt(s.grid, tx + b.dx, ty + b.dy))) {
-      s.boulders.splice(s.boulders.indexOf(b), 1);
-    }
-  }
-}
 
 // ---------- the step ----------
 
@@ -827,7 +741,6 @@ export function step(s: GameState, dt: number, update: EntityUpdater): void {
   tickWages(s, dt);
   tickWaves(s, dt);
   tickHunt(s);
-  tickBoulders(s, dt);
   for (const e of [...s.entities]) {
     if (!s.entities.includes(e)) continue;
     e.px = e.x;
