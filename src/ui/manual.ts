@@ -1,3 +1,4 @@
+import { GUESTS, TERMS } from '../data/arrivals';
 import {
   BESTIARY,
   BESTIARY_ORDER,
@@ -97,6 +98,8 @@ export function createManual(h: ManualHandlers): Manual {
   const roll = el('p', { className: 'manual-roll hidden' });
   roll.setAttribute('aria-live', 'off');
   const trait = el('p', { className: 'manual-roll hidden' });
+  /** What brings one through the Portal. Shown on a faded page too, since that is when it is wanted. */
+  const brings = el('p', { className: 'manual-brings hidden' });
   const notesTitle = el('h3', { className: 'manual-notes-title', text: 'Field notes' });
   const notes = el('ul', { className: 'manual-notes' });
   /** What the old story says, and what the manual has done to it. */
@@ -113,6 +116,7 @@ export function createManual(h: ManualHandlers): Manual {
     faded,
     flavour,
     stats,
+    brings,
     roll,
     notesTitle,
     notes,
@@ -141,6 +145,7 @@ export function createManual(h: ManualHandlers): Manual {
   /** An engine or a means: always legible, with its own table of figures. */
   const openPlain = (section: string, pageNo: number, entry: { name: string; gloss: string; flavour: string; notes: readonly string[] }, rows: readonly (readonly [string, string])[]): void => {
     roll.classList.add('hidden');
+    brings.classList.add('hidden');
     trait.classList.add('hidden');
     header.textContent = `${section.toUpperCase()} · p. ${pageNo}`;
     sectionLabel.textContent = section;
@@ -230,6 +235,9 @@ export function createManual(h: ManualHandlers): Manual {
       stats.append(el('dt', { text: k }), el('dd', { text: v }));
     }
     notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
+    const terms = GUESTS.find((k) => k === kind);
+    brings.classList.toggle('hidden', !terms);
+    if (terms) brings.replaceChildren(el('strong', { text: 'What brings it. ' }), TERMS[terms].text);
     const learns = traitOf(kind);
     trait.classList.toggle('hidden', state !== 'studied' || learns === null);
     trait.replaceChildren(el('strong', { text: `${RANKS[TRAIT_RANK]?.name ?? ''}. ` }), learns ?? '');

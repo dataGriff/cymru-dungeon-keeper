@@ -27,11 +27,11 @@ describe('sim step budget', () => {
     void rowsFromGrid;
     const s = createGame(77, undefined, level);
     const kinds = ['cwn', 'cwn', 'pwca', 'gwyllgi', 'afanc', 'ceffyl'] as const;
-    for (let i = 0; i < 36; i++) spawn(s, kinds[i % kinds.length]!, { x: 10 + (i % 20), y: 5 + Math.floor(i / 20) * 3 });
+    for (let i = 0; i < 40; i++) spawn(s, kinds[i % kinds.length]!, { x: 10 + (i % 20), y: 5 + Math.floor(i / 20) * 3 });
     const heroes = ['knight', 'priest', 'levy', 'lord', 'relic', 'robber', 'sapper', 'harper'] as const;
     for (let i = 0; i < 21; i++) spawn(s, heroes[i % heroes.length]!, { x: 30 + (i % 14), y: 10 + Math.floor(i / 14) * 4 });
-    // 3 coblyns already, 36 creatures, 21 mortals = 60.
-    expect(s.entities.length).toBe(60);
+    // 3 coblyns already, 40 creatures (the most a hall has beds for), 21 mortals = 64.
+    expect(s.entities.length).toBe(64);
     for (let x = 20; x < 44; x++) s.grid.marked[25 * s.grid.w + x] = 1;
     // Warm up, then measure a second's worth of ticks.
     for (let i = 0; i < 30; i++) tick(s, 1 / 30);

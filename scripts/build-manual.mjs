@@ -18,6 +18,7 @@ import { deflateSync } from 'node:zlib';
 import { BESTIARY, BESTIARY_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
 import { DOORS, DOOR_ORDER } from '../src/data/doors.ts';
 import { ENGINES, ENGINE_ORDER, EXPOSED } from '../src/data/engines.ts';
+import { BEDS_TEXT, CROWD_TEXT, GUESTS, TERMS } from '../src/data/arrivals.ts';
 import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
@@ -339,18 +340,19 @@ const CARD_CONTROLS = CONTROLS.flatMap((row) => {
   return [...ROOM_TOOLS, ...ENGINE_TOOLS, 'Speed', 'Restart', 'Sound'].includes(row[0]) ? [] : [row];
 });
 
-/** Mirrors chooseArrival() in src/sim/game.ts. */
 const ARRIVALS = [
   ['Coblyn', 'Replaced from the portal while fewer than three remain.'],
-  ['Cŵn Annwn', 'Lair of 4 and Hatchery of 2. At most three.'],
-  ['Pwca', 'Lair of 2 and Treasury of 2. At most two.'],
-  ['Gwyllgi', 'Lair of 6 and Treasury of 3. At most two.'],
-  ['Ceffyl Dŵr', 'Pool of 3 and Lair of 4. One only.'],
-  ['Afanc', 'Lair of 9, Treasury of 4 and 300 gold in hand. One only.'],
+  ...GUESTS.map((k) => [BESTIARY[k].name, TERMS[k].text]),
   ['Tylwyth Teg emissary', 'When the vault holds 150 gold, and not twice in a row. Stays a minute.'],
 ];
-const ARRIVAL_NOTE =
-  'Room sizes are the largest contiguous region of that room, not scattered tiles. The portal checks the list every seven seconds, top to bottom, and sends the first that qualifies.';
+/** The same for the card, where there is a line for each. */
+const cardTerms = ({ rooms, gold, comesFor, many, tiles, only, beds }) => {
+  const name = (key) => ROOMS.find((r) => r.key === key).name;
+  const needs = [...Object.entries(rooms).map(([k, n]) => `${name(k)} ${n}`), ...(gold ? [`${gold} gold`] : [])].join(', ');
+  return `${needs}. ${only ? `One only, ${beds} beds.` : `${many} per ${tiles} ${name(comesFor)}.`}`;
+};
+const CARD_ARRIVALS = [ARRIVALS[0], ...GUESTS.map((k) => [BESTIARY[k].name, cardTerms(TERMS[k])]), ['Tylwyth Teg emissary', 'When the vault holds 150. Stays a minute.']];
+const ARRIVAL_NOTE = 'Room sizes are the largest contiguous region of that room, not scattered tiles. The portal looks every seven seconds.';
 
 // ---- cover
 doc.newPage();
@@ -410,14 +412,16 @@ let contentsY;
   y = heading(y, 'Who Arrives, and When');
   y = body(y, ARRIVAL_NOTE, { font: 'F2', size: 10 }) - 10;
   for (const [who, rule] of ARRIVALS) {
-    doc.text(M, y - 12, who, 'F3', 12, INK);
-    y = doc.paragraph(M, y - 27, rule, { size: 10.5, width: A5.w - 2 * M }) - 8;
+    doc.text(M, y - 11, who, 'F3', 11, INK);
+    y = doc.paragraph(M, y - 23, rule, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
   }
-  y -= 6;
+  y -= 4;
+  y = sub(y, 'Beds');
+  y = body(y, BEDS_TEXT, { size: 10, leading: 12.5 }) - 4;
   y = sub(y, 'Wages');
   body(
     y,
-    'Every creature with a wage draws it from the Treasury on payday, every sixty seconds from the ninetieth. One missed payday makes a creature angry; a second and it leaves to find a hall that keeps its word.',
+    'Every creature with a wage draws it from the Treasury on payday, every sixty seconds from the ninetieth. One missed payday makes a creature angry; a second and it leaves to find a hall that keeps its word. ' + CROWD_TEXT,
     { size: 10.5 },
   );
 }
@@ -436,7 +440,7 @@ let contentsY;
   for (const room of ROOMS) {
     doc.text(M, y - 12, room.name, 'F3', 13, INK);
     doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, `${room.cost} gold a tile`, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M, y - 26, room.text, { size: 10, width: A5.w - 2 * M, leading: 12.5 }) - 2;
+    y = doc.paragraph(M, y - 24, `${room.text} ${room.large.text}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
   }
   y -= 2;
   y = sub(y, 'The emissary’s terms');
@@ -801,12 +805,12 @@ card.newPage();
   y = top;
   card.text(cols[2], y, 'WHO ARRIVES', 'F4', 7.5, SOFT);
   y -= 12;
-  for (const [who, rule] of ARRIVALS) {
+  for (const [who, rule] of CARD_ARRIVALS) {
     card.text(cols[2], y, who, 'F3', 8, INK);
     y = card.paragraph(cols[2], y - 9, rule, { size: 6.8, width: colW - 12, leading: 8 }) - 1;
   }
   y =
-    card.paragraph(cols[2], y - 2, 'Checked every 7s, top to bottom. Payday every 60s from 90s; twice unpaid and a creature leaves.', {
+    card.paragraph(cols[2], y - 2, 'Checked every 7s. A Lair tile is a bed, a Pool tile one for a wet beast. Payday every 60s from 90s; twice unpaid and a creature leaves.', {
       size: 6.8,
       width: colW - 12,
       leading: 8,

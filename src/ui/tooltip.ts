@@ -4,6 +4,7 @@ import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/g
 import { type GameState, doorAt, trapAt } from '../sim/game';
 import { type Entity, fullName, isCreature, isReal, rankOf } from '../sim/entities';
 import { hidden } from '../sim/ai';
+import { portalSays } from '../sim/arrivals';
 import { isWord } from '../data/steward';
 import { RANKS } from '../data/veterans';
 import { wordBlock } from '../sim/awen';
@@ -58,6 +59,7 @@ export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: T
   const t = tileAt(s.grid, tile.x, tile.y);
   let text = TILE_NAME[t];
   if (isRoom(t)) text += ` · region of ${regionSizeAt(s.grid, tile.x, tile.y, t)}`;
+  if (t === Tile.Portal) text += ` · ${portalSays(s)}`;
   if (isMarked(s.grid, tile.x, tile.y)) text += ' · marked';
   const trap = trapAt(s, tile.x, tile.y);
   if (trap) {
