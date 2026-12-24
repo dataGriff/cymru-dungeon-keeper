@@ -1,6 +1,7 @@
 /** How hard a campaign hall is: the sort of year it is in. Nothing here changes what a blow does. */
-import { BESTIARY, type HeroKind } from './bestiary';
+import type { HeroKind } from './bestiary';
 import type { Level } from './levels';
+import { line, say, worded } from '../lang/say.ts';
 import type { WaveSchedule, WaveSpec } from './waves';
 
 export type YearKey = 'quiet' | 'common' | 'bad';
@@ -17,9 +18,9 @@ export interface Year {
 }
 
 export const YEARS: readonly Year[] = [
-  { key: 'quiet', name: 'A quiet year', gold: 50, grace: 35, pace: 1 },
-  { key: 'common', name: 'A common year', gold: 0, grace: 20, pace: 1 },
-  { key: 'bad', name: 'A bad year', gold: -10, grace: 12, pace: 0.8 },
+  worded('years.quiet', { key: 'quiet', gold: 50, grace: 35, pace: 1 }),
+  worded('years.common', { key: 'common', gold: 0, grace: 20, pace: 1 }),
+  worded('years.bad', { key: 'bad', gold: -10, grace: 12, pace: 0.8 }),
 ];
 export const yearOf = (key: YearKey): Year => YEARS.find((y) => y.key === key) ?? YEARS[1]!;
 export const isYear = (v: unknown): v is YearKey => YEARS.some((y) => y.key === v);
@@ -31,15 +32,11 @@ const worseIn = (level: Hall): readonly HeroKind[] => level.worse ?? WORSE;
 
 /** Exactly what it does to this hall, for the menu. */
 export function yearText(level: Hall, key: YearKey): string {
-  const y = yearOf(key);
-  const gold = `Start with ${goldIn(level, key)} gold.`;
-  const grace = `${y.grace} seconds of peace after a wave.`;
-  if (key === 'common') return `${gold} ${grace} The waves as they were written.`;
-  if (key === 'quiet') {
-    const harpers = level.schedule.waves.slice(1).some((w) => w.heroes.includes('harper'));
-    return `${gold} ${grace} ${harpers ? 'Every wave but the first is short of a Harper, or of a Knight if it has no Harper.' : 'Every wave but the first is a Knight short.'}`;
-  }
-  return `${gold} ${grace} Waves come a fifth sooner, and every one but the first has another ${worseIn(level).map((k) => BESTIARY[k].name).join(' and another ')}.`;
+  const v = { gold: goldIn(level, key), grace: yearOf(key).grace };
+  if (key === 'common') return say('years.common.does', v);
+  if (key === 'quiet') return say(level.schedule.waves.slice(1).some((w) => w.heroes.includes('harper')) ? 'years.quiet.harpers' : 'years.quiet.knights', v);
+  const [one, two] = worseIn(level).map((k) => line(`beasts.${k}.name`));
+  return two ? say('years.bad.two', { ...v, one: one!, two }) : say('years.bad.one', { ...v, one: one! });
 }
 
 export const goldIn = (level: Hall, key: YearKey): number => Math.max(0, level.startGold + yearOf(key).gold);

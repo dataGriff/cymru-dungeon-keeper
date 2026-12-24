@@ -5,7 +5,7 @@ import { HONOURS, MOST_TASKS, TASK_CHOICES, TASK_KINDS, type Task, huntLightFor,
 import { reportOn } from './book';
 import { callWave } from './calling';
 import { armTrap, planTrap } from './engines';
-import { type GameState, createGame, damage, offendEmissary, spawn, strikeHeart } from './game';
+import { type GameState, createGame, damage, offendEmissary, spawn, strikeHeart, textOf } from './game';
 import { gridFromRows } from './grid';
 import { tick } from './index';
 import { mulberry32 } from './rng';
@@ -110,11 +110,11 @@ describe('tasks', () => {
     s.taken = 1;
     damage(s, spawn(s, 'cwn', at), 999);
     for (let i = 0; i < 5; i++) tick(s, 1 / 30);
-    const said = (what: string): number => s.log.filter((l) => l.text.includes(what)).length;
+    const said = (what: string): number => s.log.filter((l) => textOf(l).includes(what)).length;
     expect([said('Done, as asked: One mortal is taken alive.'), said('past doing now: No creature')]).toEqual([1, 1]);
     const again = fromJSON(toJSON(s));
     tick(again, 1 / 30);
-    expect(again.log.filter((l) => l.text.includes('Done, as asked'))).toHaveLength(1);
+    expect(again.log.filter((l) => textOf(l).includes('Done, as asked'))).toHaveLength(1);
     expect(s.level.tasks!.map((t) => taskDone(s, t))).toEqual([false, false]);
     s.status = 'won';
     expect(reportOn(s)!.tasks.map((t) => t.done)).toEqual([true, false]);

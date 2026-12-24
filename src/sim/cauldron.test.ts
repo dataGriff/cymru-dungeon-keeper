@@ -7,7 +7,7 @@ import { RANKS } from '../data/veterans';
 import { bedsOf, wageOf } from './arrivals';
 import { cauldronBlock, tipIn } from './cauldron';
 import { type Entity, rankOf } from './entities';
-import { type GameState, createGame, damage, looseGold, paintRoom, spawn, takeEvents } from './game';
+import { type GameState, createGame, damage, looseGold, paintRoom, spawn, takeEvents, textOf } from './game';
 import { Tile, setTile, tilesOf } from './grid';
 import { tick } from './index';
 import { fromJSON, toJSON } from './save';
@@ -26,7 +26,7 @@ function hall(pot = true): GameState {
 const run = (s: GameState, seconds: number, until: () => boolean = () => false): void => {
   for (let i = 0; i < seconds * 30 && !until(); i++) tick(s, 1 / 30);
 };
-const said = (s: GameState, text: string): boolean => s.log.some((l) => l.text.includes(text));
+const said = (s: GameState, text: string): boolean => s.log.some((l) => textOf(l).includes(text));
 /** One back from the dead, there and then. */
 const returned = (s: GameState, kind: BeastKind, x: number, y: number): Entity => Object.assign(spawn(s, kind, { x, y }), { silent: true });
 

@@ -4,7 +4,8 @@
  */
 import { writeOff } from './book';
 import { poolsOf } from './arrivals';
-import { AMAETHON, BESTIARY, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
+import { AMAETHON, GWYDION, HARPER, MEAL, PRAYER, RELIC_RADIUS, ROBBER, SAPPER, dislikes, isNamed } from '../data/bestiary';
+import { type Line, line } from '../lang/say';
 import { CELLS } from '../data/cells';
 import { BELL, ENGINES } from '../data/engines';
 import { type RoomKey, isLarge } from '../data/rooms';
@@ -22,7 +23,8 @@ import {
   type Trap,
   attackOf,
   distBetween,
-  fullName,
+  kindOf,
+  whoIs,
   hasTrait,
   appetiteOf,
   unseen,
@@ -343,9 +345,9 @@ function squabble(s: GameState, e: Entity, dt: number): void {
     e.temper = Math.min(100, e.temper + SQUABBLE_RATE * dt);
     if (s.time - s.squabbleLogAt >= SQUABBLE_LOG_GAP) {
       s.squabbleLogAt = s.time;
-      const room = t === Tile.Lair ? 'Lair' : 'Pool';
+      const room = t === Tile.Lair ? 'lair' : 'pool';
       const [quick, dead] = e.silent ? [o, e] : [e, o];
-      addLog(s, uneasy(e, o) ? `${fullName(quick)} does not care to share a ${room} with ${fullName(dead)}, who has been dead. Build them separate rooms.` : `Growling in the ${room}: ${fullName(e)} and ${fullName(o)} are not getting on. Build them separate rooms.`, { about: 'beasts', at: e });
+      addLog(s, uneasy(e, o) ? line(`log.uneasy.${room}`, { who: whoIs(quick), other: whoIs(dead) }) : line(`log.growling.${room}`, { who: whoIs(e), other: whoIs(o) }), { about: 'beasts', at: e });
     }
   }
 }
@@ -654,7 +656,7 @@ function lulled(s: GameState, e: Entity, dt: number): boolean {
   if (!song || e.sleep < HARPER.tired || hearsBell(s, e)) return false;
   idle(e, HARPER.seconds);
   e.task = 'lulled';
-  addLog(s, `${fullName(e)} lies down to listen, and is asleep.`, { about: 'beasts', at: e });
+  addLog(s, line('log.lulled', { who: whoIs(e) }), { about: 'beasts', at: e });
   return true;
 }
 
@@ -776,7 +778,7 @@ export function updateCreature(s: GameState, e: Entity, dt: number): void {
     if (e.hunger > HUNGER_LEAVE && (shut || !food)) {
       removeEntity(s, e);
       writeOff(s, e, 'unfed');
-      addLog(s, `Unfed, ${fullName(e)} has left for the hunt. It will not return.`, { about: 'beasts', urgent: true, at: e });
+      addLog(s, line('log.unfed', { who: whoIs(e) }), { about: 'beasts', urgent: true, at: e });
       return;
     }
   }
@@ -806,7 +808,7 @@ export function updateEmissary(s: GameState, e: Entity, dt: number): void {
   if (e.stay <= 0) {
     removeEntity(s, e);
     s.tegCooldown = 120;
-    addLog(s, 'The emissary bows, and is not there. The terms, it says, stand until next time.', { about: 'beasts', at: e });
+    addLog(s, line('log.tegLeaves'), { about: 'beasts', at: e });
     return;
   }
   const threat = nearest(e, s.entities, 4, isThreat);
@@ -828,7 +830,7 @@ function loot(s: GameState, e: Entity): void {
   const drop = s.drops[i] as { gold: number };
   e.carrying += drop.gold;
   s.drops.splice(i, 1);
-  addLog(s, `The ${BESTIARY[e.kind].name} pockets ${drop.gold} gold from the floor. The manual did warn you.`, { about: 'mortals', urgent: true, at: e });
+  addLog(s, line('log.pockets', { who: kindOf(e), gold: drop.gold }), { about: 'mortals', urgent: true, at: e });
 }
 
 /** A mortal standing on a built trap springs it. */
@@ -855,7 +857,7 @@ function morale(s: GameState, e: Entity, dt: number): void {
 }
 
 /** Run for the nearest Gate. True once he is through it. */
-function leave(s: GameState, e: Entity, task: 'flee' | 'escape', why: string, dt: number): void {
+function leave(s: GameState, e: Entity, task: 'flee' | 'escape', why: Line, dt: number): void {
   let gate = s.gates[0] ?? heartOf(s);
   let best = Infinity;
   for (const g of s.gates) {
@@ -887,7 +889,7 @@ const moverOf = (e: Entity): Mover => (e.kind === 'sapper' ? 'sapper' : 'hero');
 /** The tomb-robber: to the vault, a sackful, and out. False when there is nothing in it for him. */
 function rob(s: GameState, e: Entity, dt: number): boolean {
   if (e.task === 'escape' || e.carrying >= ROBBER.sack) {
-    leave(s, e, 'escape', `The tomb-robber has ${e.carrying} gold in his sack and is running for the Gate.`, dt);
+    leave(s, e, 'escape', line('log.robberRuns', { gold: e.carrying }), dt);
     return true;
   }
   const vault = vaultGold(s) > 0 ? nearestTile(s, e, Tile.Treasury) : null;
@@ -906,7 +908,7 @@ function rob(s: GameState, e: Entity, dt: number): boolean {
     s.book.lifted += take;
     e.carrying += take;
     emit(s, { kind: 'rob', x: e.x, y: e.y });
-    leave(s, e, 'escape', `The tomb-robber has ${e.carrying} gold in his sack and is running for the Gate.`, dt);
+    leave(s, e, 'escape', line('log.robberRuns', { gold: e.carrying }), dt);
     return true;
   }
   if (e.task !== 'toVault' || e.path.length === 0 || e.repath <= 0) {
@@ -969,7 +971,7 @@ function harp(s: GameState, e: Entity, dt: number): void {
   const company = nearest(e, s.entities, Infinity, (o) => isThreat(o) && !['harper', 'robber', 'sapper', 'relic'].includes(o.kind) && o.task !== 'flee');
   if (!company) {
     if (s.pendingHeroes.length > 0) return;
-    leave(s, e, 'escape', 'The harper looks round, finds nobody left to play for, and goes home.', dt);
+    leave(s, e, 'escape', line('log.harperLeaves'), dt);
     return;
   }
   e.task = 'toHeart';
@@ -1007,7 +1009,7 @@ function glamour(s: GameState, e: Entity, dt: number): boolean {
         if (who !== e) s.entities.push(who);
       }
       emit(s, { kind: 'glamour', x: e.x, y: e.y });
-      addLog(s, 'Gwydion says something in the back of his throat, and there are four beasts on the road where there was one man.', { about: 'mortals', at: e });
+      addLog(s, line('log.images'), { about: 'mortals', at: e });
     }
   }
   e.timer -= dt;
@@ -1021,14 +1023,14 @@ const isDog = (e: Entity): boolean => e.kind === 'cwn' || e.kind === 'gwyllgi';
 /** Amaethon walks up to a creature, dogs first, puts it under his arm if it is alone, and goes. */
 function reive(s: GameState, e: Entity, dt: number): void {
   if (e.captive) {
-    leave(s, e, 'escape', `Amaethon has ${fullName(e.captive)} under his arm and is making for the Gate.`, dt);
+    leave(s, e, 'escape', line('log.amaethonRuns', { who: whoIs(e.captive) }), dt);
     return;
   }
   const by = (o: Entity): number => distBetween(e, o) + (isDog(o) ? 0 : 1000) + (alone(s, o) ? 0 : 100);
   const quarry = s.entities.filter(isCreature).sort((a, b) => by(a) - by(b))[0];
   if (!quarry) {
     e.stay += dt;
-    if (e.stay > AMAETHON.wait) leave(s, e, 'escape', 'Amaethon finds nothing worth the carrying, and goes back to his field.', dt);
+    if (e.stay > AMAETHON.wait) leave(s, e, 'escape', line('log.amaethonLeaves'), dt);
     return;
   }
   e.stay = 0;
@@ -1070,7 +1072,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
   morale(s, e, dt);
   if (e.morale <= 0) {
     // He leaves with whatever is in hand.
-    leave(s, e, 'flee', `The ${BESTIARY[e.kind].name}'s nerve goes. He is running for the Gate.`, dt);
+    leave(s, e, 'flee', line('log.breaks', { who: kindOf(e) }), dt);
     return;
   }
   if (e.kind === 'priest') {
@@ -1151,7 +1153,7 @@ export function updateHero(s: GameState, e: Entity, dt: number): void {
     return;
   }
   if (e.kind === 'relic' && e.stay >= PRAYER.seconds) {
-    leave(s, e, 'escape', 'The bearer gets up, dusts his knees, and goes home satisfied.', dt);
+    leave(s, e, 'escape', line('log.bearerLeaves'), dt);
     return;
   }
   if (e.kind === 'robber' && rob(s, e, dt)) return;

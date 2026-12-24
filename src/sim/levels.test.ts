@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, SIEGE_LEVEL, THE_CAIRN, THE_HUNT_RETURNS, THE_SEAM, levelById, validateLevel } from '../data/levels';
-import { countKind, createGame, heroCount, spawn } from './game';
+import { countKind, createGame, heroCount, spawn, textOf } from './game';
 import { Tile, countTiles, createStartGrid, gatesOf, rowsFromGrid, tileAt } from './grid';
 import { tick } from './index';
 import { MIXED, createPlanner } from './planner';
@@ -103,7 +103,7 @@ describe('the Hunt returns', () => {
     for (let t = 0; t < 1; t += 0.1) tick(s, 0.1);
     expect(s.hunt).toBe(true);
     expect(countKind(s, 'cwn')).toBe(s.gates.length * 4);
-    expect(s.log.some((l) => /Horns on the stair/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /Horns on the stair/.test(textOf(l)))).toBe(true);
     expect(s.entities.filter((e) => e.kind === 'knight').every((e) => e.morale === 0)).toBe(true);
     for (let t = 0; t < 60 && s.status === 'playing'; t += 0.1) tick(s, 0.1);
     expect(s.status).toBe('won');

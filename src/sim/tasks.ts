@@ -1,5 +1,6 @@
 /** How the hall is doing at what it was asked for besides being kept. */
-import { type Task, taskText } from '../data/tasks';
+import { type Task, taskLine } from '../data/tasks';
+import { line } from '../lang/say';
 import { isCreature } from './entities';
 import { type GameState, addLog } from './game';
 
@@ -49,7 +50,7 @@ export function tickTasks(s: GameState): void {
     const now = taskState(s, t);
     if (now === (s.taskSaid[i] ?? 'open')) return;
     s.taskSaid[i] = now;
-    if (now === 'done') addLog(s, `Done, as asked: ${taskText(t)}`);
-    if (now === 'lost') addLog(s, `That is past doing now: ${taskText(t)}`);
+    if (now === 'done') addLog(s, line('log.taskDone', { task: taskLine(t) }));
+    if (now === 'lost') addLog(s, line('log.taskLost', { task: taskLine(t) }));
   });
 }

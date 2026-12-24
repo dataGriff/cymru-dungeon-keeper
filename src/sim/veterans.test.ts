@@ -6,7 +6,7 @@ import { THE_CAIRN, THE_FAIR_COURT, THE_SEAM } from '../data/levels';
 import { FOLLOWERS, NAMES, RANKS, SPARRING, TRAIT, TRAITS, TRAIT_RANK, XP, rankAt } from '../data/veterans';
 import { AFANC_DREAD, CEFFYL_RETREAT } from './ai';
 import { type Entity, attackOf, fullName, rankOf, speedOf } from './entities';
-import { type GameState, createGame, damage, paintRoom, spawn } from './game';
+import { type GameState, createGame, damage, paintRoom, spawn, textOf } from './game';
 import { Tile, setTile } from './grid';
 import { lift, setDown } from './hand';
 import { tick } from './index';
@@ -54,7 +54,7 @@ describe('ranks', () => {
     gainXp(s, hound, 1);
     expect([hound.maxHp, hound.hp]).toEqual([37, 13]);
     expect(attackOf(hound)).toBeCloseTo(4.4);
-    expect(s.log.at(-1)?.text).toBe(`${fullName(hound)} is Blooded now.`);
+    expect(textOf(s.log.at(-1))).toBe(`${fullName(hound)} is Blooded now.`);
     gainXp(s, hound, 1e6);
     expect(hound.maxHp).toBe(Math.round(34 * RANKS[4]!.vigour));
   });
@@ -84,9 +84,9 @@ describe('ranks', () => {
     const s = hall();
     for (const kind of FIGHTERS) {
       const e = put(s, kind, 5, 10, xpOf(TRAIT_RANK) - 1);
-      expect(s.log.at(-1)?.text).not.toContain(TRAITS[kind as keyof typeof TRAITS]);
+      expect(textOf(s.log.at(-1))).not.toContain(TRAITS[kind as keyof typeof TRAITS]);
       gainXp(s, e, 1);
-      expect(s.log.at(-1)?.text).toContain(TRAITS[kind as keyof typeof TRAITS]);
+      expect(textOf(s.log.at(-1))).toContain(TRAITS[kind as keyof typeof TRAITS]);
     }
   });
 
@@ -141,7 +141,7 @@ describe('names', () => {
     const s = hall();
     const hound = put(s, 'cwn', 5, 10);
     damage(s, hound, 999);
-    expect(s.log.at(-1)?.text).toBe(`The hall is quieter. ${hound.name} the Cŵn Annwn has been slain.`);
+    expect(textOf(s.log.at(-1))).toBe(`The hall is quieter. ${hound.name} the Cŵn Annwn has been slain.`);
   });
 });
 
@@ -226,7 +226,7 @@ describe('from one level to the next', () => {
     expect(FOLLOWERS).toBe(2);
     expect(came.map((e) => [e.name, e.xp])).toEqual([['Caddug', 200], ['Taran', 80]]);
     for (const e of came) expect([e.hp, e.maxHp]).toEqual([e.maxHp, Math.round(BESTIARY[e.kind].stats.hp * RANKS[rankOf(e)]!.vigour)]);
-    expect(s.log.some((l) => l.text === 'Caddug the Gwyllgi, Veteran, has followed you down.')).toBe(true);
+    expect(s.log.some((l) => textOf(l) === 'Caddug the Gwyllgi, Veteran, has followed you down.')).toBe(true);
     const again = createGame(4, undefined, THE_SEAM, fromJSON(toJSON(s)).brought);
     expect(again.entities.filter((e) => e.kind !== 'coblyn').map((e) => e.name)).toEqual(['Caddug', 'Taran']);
   });

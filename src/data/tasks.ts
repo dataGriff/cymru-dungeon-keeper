@@ -1,5 +1,7 @@
 /** Optional tasks: things a hall can be asked for besides being kept. What each means is checked in src/sim/tasks.ts. */
 
+import { type Line, line, sayLine, worded } from '../lang/say.ts';
+
 /** `n` is how many, where there is a number in it. */
 export type Task =
   | { kind: 'heart' | 'losses' | 'hoard' | 'taken' | 'called' | 'company'; n: number }
@@ -10,38 +12,8 @@ const COUNTED = ['heart', 'losses', 'hoard', 'taken', 'called', 'company'] as co
 const PLAIN_KINDS = ['vault', 'hounds', 'terms', 'bare', 'king', 'shrine'] as const;
 export const TASK_KINDS: readonly TaskKind[] = [...COUNTED, ...PLAIN_KINDS];
 
-/** A sentence that starts with a number starts with a word, up to ten. */
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-const many = (n: number, one: string, more: string): string => `${WORDS[n] ?? n} ${n === 1 ? one : more}`;
-
-export function taskText(t: Task): string {
-  switch (t.kind) {
-    case 'heart':
-      return t.n >= 100 ? 'The Heart is never struck.' : `The Heart keeps ${t.n} of its 100.`;
-    case 'losses':
-      return t.n === 0 ? 'No creature of the hall is lost.' : `No more than ${t.n} of the hall’s creatures are lost.`;
-    case 'hoard':
-      return `There are ${t.n} gold in hand at the end.`;
-    case 'taken':
-      return `${many(t.n, 'mortal is', 'mortals are')} taken alive.`;
-    case 'called':
-      return `${many(t.n, 'wave is', 'waves are')} called early.`;
-    case 'company':
-      return `${many(t.n, 'sort of creature is', 'sorts of creature are')} in the hall at once.`;
-    case 'vault':
-      return 'Nobody gets a hand into the Treasury.';
-    case 'hounds':
-      return 'A Cantref Lord is brought down by the hounds alone.';
-    case 'terms':
-      return 'The emissary is traded with, and never offended.';
-    case 'bare':
-      return 'No engine is built.';
-    case 'king':
-      return 'Hafgan is killed, and does not get up.';
-    case 'shrine':
-      return 'The Reliquary bearer never reaches the Heart.';
-  }
-}
+export const taskLine = (t: Task): Line => line(`tasks.${t.kind}`, 'n' in t ? { n: t.n } : undefined);
+export const taskText = (t: Task): string => sayLine(taskLine(t));
 
 /** One name for each task, to remember it by. */
 export const taskKey = (t: Task): string => ('n' in t ? `${t.kind}-${t.n}` : t.kind);
@@ -85,10 +57,10 @@ export const TASK_CHOICES: readonly Task[] = [
 
 /** What the campaign's tasks are worth, by how many are done. None of it is any use in a fight. */
 export const HONOURS: readonly { from: number; text: string; title?: string; theme?: true }[] = [
-  { from: 3, title: 'Steward of the Lower Hall', text: 'You are Steward of the Lower Hall. It is written on the title screen.' },
-  { from: 6, theme: true, text: 'The Hunt’s own light can be had in any hall. It is under Theme, in Settings.' },
-  { from: 9, title: 'Warden of the Stair', text: 'You are Warden of the Stair.' },
-  { from: 15, title: 'Pen Annwn', text: 'You are Pen Annwn, the Head of Annwn, which has been said of one other mortal, and he had a year of it.' },
+  worded('honours.lower', { from: 3 }),
+  worded('honours.light', { from: 6, theme: true }),
+  worded('honours.warden', { from: 9 }),
+  worded('honours.pen', { from: 15 }),
 ];
 export const titleFor = (done: number): string | null => HONOURS.filter((h) => h.title && done >= h.from).at(-1)?.title ?? null;
 export const huntLightFor = (done: number): boolean => HONOURS.some((h) => h.theme && done >= h.from);

@@ -5,7 +5,7 @@ import { CAMPAIGN, THE_HUNT_RETURNS } from '../data/levels';
 import { HORN } from '../data/steward';
 import { hidden } from './ai';
 import { type Entity, isReal, spawnEntity } from './entities';
-import { type GameState, countKind, createGame, damage, heroCount, looseGold } from './game';
+import { type GameState, countKind, createGame, damage, heroCount, looseGold, textOf } from './game';
 import { Tile, setTile, tileAt } from './grid';
 import { plantHorn } from './horn';
 import { tick } from './index';
@@ -236,7 +236,7 @@ describe('in the campaign', () => {
     s.time = s.schedule.waves[3]!.at;
     tick(s, 1 / 30);
     expect(s.pages.hafgan).toBe('studied');
-    expect(s.log.some((l) => l.text.includes('Hafgan is coming with the next wave'))).toBe(true);
+    expect(s.log.some((l) => textOf(l).includes('Hafgan is coming with the next wave'))).toBe(true);
   });
 
   it('each page says what the story says', () => {

@@ -7,9 +7,9 @@ import {
   BESTIARY_ORDER,
   type BeastKind,
   MANUAL_FIRST_PAGE,
-  MANUAL_FOOTNOTE,
   TRADES,
   type TradeKind, type HeroKind } from '../data/bestiary';
+import { say } from '../lang/say';
 import { DOORS, DOOR_ORDER, type DoorKind, isDoor } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
 import { PAGED_ROOMS, type PagedRoom, ROOM_PAGES, isPagedRoom } from '../data/room-pages';
@@ -122,7 +122,7 @@ export function createManual(h: ManualHandlers): Manual {
   const notes = el('ul', { className: 'manual-notes' });
   /** What the old story says, and what the manual has done to it. */
   const story = el('p', { className: 'manual-story hidden' });
-  const footnote = el('p', { className: 'manual-footnote', text: MANUAL_FOOTNOTE });
+  const footnote = el('p', { className: 'manual-footnote', text: say('footnote') });
   const page = el('div', { className: 'manual-page' }, [
     header,
     trade,

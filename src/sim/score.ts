@@ -1,5 +1,6 @@
 /** What an endless hall is worth, and how to tell somebody about it. */
 import { SCORE, dayOfSeed } from '../data/endless';
+import { say } from '../lang/say';
 import { inWords } from './book';
 import type { GameState } from './game';
 
@@ -16,10 +17,10 @@ export function scoreOf(s: GameState): Score | null {
   if (s.schedule.endless === undefined) return null;
   const { clean, whole } = s.book;
   const parts: [string, number][] = [
-    [`${weathered(s)} waves weathered`, weathered(s) * SCORE.wave],
-    [`${inWords(s.time)} kept`, Math.floor(s.time) * SCORE.second],
-    [`${clean} with the Heart untouched`, clean * SCORE.clean],
-    [`${whole} with nobody lost`, whole * SCORE.whole],
+    [say('score.waves', { n: weathered(s) }), weathered(s) * SCORE.wave],
+    [say('score.time', { time: inWords(s.time) }), Math.floor(s.time) * SCORE.second],
+    [say('score.clean', { n: clean }), clean * SCORE.clean],
+    [say('score.whole', { n: whole }), whole * SCORE.whole],
   ];
   return { total: parts.reduce((n, [, p]) => n + p, 0), lines: parts.map(([what, p]) => ({ what, is: inFigures(p) })) };
 }
@@ -31,6 +32,6 @@ export function shareText(s: GameState): string {
   const score = scoreOf(s);
   const seed = s.schedule.endless ?? s.seed;
   const day = dayOfSeed(seed);
-  const hall = s.level.id !== `sandbox-${seed}` ? s.level.name : day ? `Hall of the day, ${day}` : 'Sandbox';
-  return `Steward of Annwn · ${hall}\n${inFigures(score?.total ?? 0)} points · ${weathered(s)} waves · ${inWords(s.time)}\nSeed ${seed}`;
+  const hall = s.level.id !== `sandbox-${seed}` ? s.level.name : day ? say('share.day', { day }) : say('share.sandbox');
+  return say('share.text', { hall, points: inFigures(score?.total ?? 0), waves: weathered(s), time: inWords(s.time), seed: String(seed) });
 }

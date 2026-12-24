@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BESTIARY, HERO_DROP } from '../data/bestiary';
 import { GOLD_SEAM_PAYOUT, ROOM_COST, STARTING_GOLD, sellPrice } from './economy';
-import { createGame, damage, digTile, looseGold, markDig, paintRoom, payWages, spawn, treasuryCapacity, treasurySpace, vaultGold } from './game';
+import { createGame, damage, digTile, looseGold, markDig, paintRoom, payWages, spawn, treasuryCapacity, treasurySpace, vaultGold, textOf } from './game';
 import { Tile, isMarked, setTile, tileAt } from './grid';
 import { tick } from './index';
 
@@ -87,7 +87,7 @@ describe('economy', () => {
     for (let t = 0; t < 3; t += 0.05) tick(s, 0.05);
     expect(s.drops).toHaveLength(0);
     expect(knight.carrying).toBe(40);
-    expect(s.log.some((l) => /pockets 40 gold/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /pockets 40 gold/.test(textOf(l)))).toBe(true);
     damage(s, knight, 999);
     expect(s.drops[0]?.gold).toBe(40 + HERO_DROP.knight);
   });
@@ -140,13 +140,13 @@ describe('economy', () => {
     payWages(s);
     expect(s.gold).toBe(5);
     expect(hound.unpaid).toBe(0);
-    expect(s.log.at(-1)?.text).toMatch(new RegExp(`Payday\\. ${wage} gold paid`));
+    expect(textOf(s.log.at(-1))).toMatch(new RegExp(`Payday\\. ${wage} gold paid`));
     payWages(s);
     expect(hound.unpaid).toBe(1);
     expect(s.entities).toContain(hound);
-    expect(s.log.at(-1)?.text).toMatch(/owed/);
+    expect(textOf(s.log.at(-1))).toMatch(/owed/);
     payWages(s);
     expect(s.entities).not.toContain(hound);
-    expect(s.log.at(-1)?.text).toMatch(/unpaid/);
+    expect(textOf(s.log.at(-1))).toMatch(/unpaid/);
   });
 });

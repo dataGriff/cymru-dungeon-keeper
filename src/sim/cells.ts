@@ -1,8 +1,9 @@
 /** The Cells: mortals taken alive, what is done with them, and who comes to let them out. */
-import { BESTIARY, type HeroKind, isNamed } from '../data/bestiary';
+import { type HeroKind, isNamed } from '../data/bestiary';
+import { type Line, line } from '../lang/say';
 import { CELLS, PLANS, type Plan, RANSOM, RECRUITS, STUBBORN } from '../data/cells';
 import { putDown } from './cauldron';
-import { type Entity, distBetween, isCreature, isHero, isThreat } from './entities';
+import { type Entity, distBetween, isCreature, isHero, isThreat, kindOf, whoIs } from './entities';
 import { type GameState, addLog, depositGold, dropGold, emit, removeEntity, spillPurse, studyPage } from './game';
 import { isLarge } from '../data/rooms';
 import { Tile, type Vec, regionSizeAt, tileAt, tilesOf } from './grid';
@@ -21,7 +22,6 @@ export interface Prisoner extends Vec {
   sought: boolean;
 }
 
-const nameOf = (e: Entity): string => BESTIARY[e.kind].name;
 const at = (e: Vec): Vec => ({ x: Math.round(e.x), y: Math.round(e.y) });
 const down = (e: Entity): boolean => e.task === 'downed';
 
@@ -43,7 +43,7 @@ export function takeDown(s: GameState, e: Entity): boolean {
   spillPurse(s, e);
   Object.assign(e, { hp: 1, task: 'downed', timer: CELLS.down, path: [], pathGoal: null, target: null, targetId: null, held: 0, slow: 0 } satisfies Partial<Entity>);
   emit(s, { kind: 'fell', x: e.x, y: e.y });
-  addLog(s, `The ${nameOf(e)} is beaten, and there is a cell for him, if a Coblyn is quick.`, { about: 'mortals', at: e });
+  addLog(s, line('log.beaten', { who: kindOf(e) }), { about: 'mortals', at: e });
   return true;
 }
 
@@ -54,11 +54,11 @@ export function lockUp(s: GameState, who: Entity, cell: Vec): void {
   s.taken += 1;
   studyPage(s, who.kind);
   emit(s, { kind: 'jail', x: cell.x, y: cell.y });
-  addLog(s, `The ${nameOf(who)} is in the cells. Ransom him, question him or talk him round.`, { about: 'mortals' });
+  addLog(s, line('log.jailed', { who: kindOf(who) }), { about: 'mortals' });
 }
 
 /** Back on his feet, and not pleased. */
-export function setLoose(s: GameState, who: Entity, from: Vec, why: string): void {
+export function setLoose(s: GameState, who: Entity, from: Vec, why: Line): void {
   Object.assign(who, { x: from.x, y: from.y, px: from.x, py: from.y, hp: Math.round(who.maxHp / 2), morale: 100, task: 'idle', timer: 0, path: [], pathGoal: null, target: null, targetId: null } satisfies Partial<Entity>);
   s.entities.push(who);
   s.waveActive = true;
@@ -96,7 +96,7 @@ const release = (s: GameState, p: Prisoner): void => {
 export function letOut(s: GameState, p: Prisoner, by: Entity): void {
   release(s, p);
   emit(s, { kind: 'jail', x: p.x, y: p.y });
-  setLoose(s, p.who, p, `The ${nameOf(by)} has the cell open, and the ${nameOf(p.who)} is out.`);
+  setLoose(s, p.who, p, line('log.sprung', { by: kindOf(by), who: kindOf(p.who) }));
 }
 
 /** Which prisoner a mortal would turn aside for: the nearest nobody is guarding. For a lord they come from anywhere. */
@@ -119,7 +119,7 @@ export function rescueParty(s: GameState): HeroKind[] {
   const lord = s.prisoners.find((p) => p.who.kind === 'lord' && !p.sought);
   if (!lord) return [];
   lord.sought = true;
-  addLog(s, 'There is a knight with them who is not here for the Heart. He wants his lord back.', { about: 'mortals', urgent: true });
+  addLog(s, line('log.rescuer'), { about: 'mortals', urgent: true });
   return partyToCome(s, true);
 }
 export const partyToCome = (s: GameState, now = false): HeroKind[] => (now || s.prisoners.some((p) => p.who.kind === 'lord' && !p.sought) ? Array.from({ length: CELLS.party }, () => 'knight' as const) : []);
@@ -129,12 +129,12 @@ function finish(s: GameState, p: Prisoner): void {
   if (p.plan === 'question') {
     p.asked = true;
     s.known = Math.max(s.known, Math.min(s.schedule.waves.length, s.wave + 1 + CELLS.tells));
-    addLog(s, `The ${nameOf(who)} has talked. What comes after the next wave is written up with it.`, { about: 'mortals' });
+    addLog(s, line('log.talked', { who: kindOf(who) }), { about: 'mortals' });
   } else if (p.plan === 'ransom') {
     release(s, p);
     const gold = RANSOM[who.kind as HeroKind] ?? 0;
     dropGold(s, p, depositGold(s, gold));
-    addLog(s, `${gold} gold for the ${nameOf(who)}, and he is led up the stair with a bag on his head.`, { about: 'mortals' });
+    addLog(s, line('log.ransomed', { who: kindOf(who), gold }), { about: 'mortals' });
   } else if (p.plan === 'persuade') {
     release(s, p);
     const taken = new Set([...s.entities, ...s.hand].map((e) => e.name));
@@ -142,7 +142,7 @@ function finish(s: GameState, p: Prisoner): void {
     who.name = [...RECRUITS.slice(from), ...RECRUITS.slice(0, from)].find((n) => !taken.has(n)) ?? RECRUITS[0];
     Object.assign(who, { turned: true, hp: who.maxHp, hunger: 0, sleep: 0, task: 'idle', timer: 0, unpaid: 0, mood: 'content', temper: 0 } satisfies Partial<Entity>);
     s.entities.push(who);
-    addLog(s, `${who.name} the ${nameOf(who)} says there is something to be said for it down here, and picks up his things. He is yours.`, { about: 'beasts' });
+    addLog(s, line('log.turned', { who: whoIs(who) }), { about: 'beasts' });
   }
   p.plan = null;
 }
@@ -151,20 +151,20 @@ export function tickCells(s: GameState, dt: number): void {
   for (const p of [...s.prisoners]) {
     if (tileAt(s.grid, p.x, p.y) !== Tile.Cells) {
       release(s, p);
-      setLoose(s, p.who, p, `You have sold the cell from round the ${nameOf(p.who)}. He is out.`);
+      setLoose(s, p.who, p, line('log.cellSold', { who: kindOf(p.who) }));
       continue;
     }
     const before = p.hungry;
     p.hungry += dt;
     if (p.hungry >= CELLS.eats) {
       if (takeEgg(s)) p.hungry = 0;
-      else if (before < CELLS.eats) addLog(s, `There is nothing to feed the ${nameOf(p.who)} in the cells.`, { about: 'mortals', urgent: true });
+      else if (before < CELLS.eats) addLog(s, line('log.noFood', { who: kindOf(p.who) }), { about: 'mortals', urgent: true });
     }
     if (p.hungry >= CELLS.eats + CELLS.starves) {
       release(s, p);
       s.slain += 1;
       s.corpses.push({ kind: p.who.kind, x: p.x, y: p.y, facing: p.who.facing, t: s.time });
-      addLog(s, `The ${nameOf(p.who)} has starved in the cells. Nobody will pay for him now.`, { about: 'mortals', urgent: true });
+      addLog(s, line('log.starved', { who: kindOf(p.who) }), { about: 'mortals', urgent: true });
       continue;
     }
     if (!p.plan) continue;
@@ -182,7 +182,7 @@ export function dropCaptive(s: GameState, e: Entity): void {
     return;
   }
   e.captive = null;
-  setLoose(s, who, at(e), `The ${nameOf(who)} has been dropped, and is up again.`);
+  setLoose(s, who, at(e), line('log.dropped', { who: kindOf(who) }));
 }
 
 /** The nearest beaten mortal no other Coblyn is seeing to. */

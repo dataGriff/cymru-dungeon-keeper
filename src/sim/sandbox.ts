@@ -2,7 +2,8 @@
  * Free play: a generated map with a seed, and the editor's helpers for
  * turning a grid back into a level that the loader accepts.
  */
-import { dayOfSeed, endlessSchedule } from '../data/endless';
+import { dayLine, endlessSchedule } from '../data/endless';
+import { worded } from '../lang/say';
 import { type Level, validateLevel } from '../data/levels';
 import { PLAIN, SPENT } from '../data/endings';
 import { type Grid, Tile, createGrid, rowsFromGrid, setTile, tileAt } from './grid';
@@ -47,17 +48,23 @@ export function generateSandbox(seed: number): Level {
   const px = randInt(rng, 10, SANDBOX_W - 8);
   const py = randInt(rng, 2, SANDBOX_H - 4);
   for (let y = py; y < py + 2; y++) for (let x = px; x < px + 3; x++) setTile(g, x, y, Tile.Pool);
-  const day = dayOfSeed(seed);
-  return levelFromGrid(g, {
+  return sandboxWords(levelFromGrid(g, {
     id: `sandbox-${seed}`,
-    name: day ? `The Hall of ${day}` : `Sandbox ${seed}`,
-    briefing: `A hall nobody dug on purpose. ${day ? 'It is the same for everybody today, and gone tomorrow.' : `Seed ${seed}.`} The waves do not stop. See how long you can keep it.`,
-    lesson: 'Free play.',
+    name: 'sandbox',
+    briefing: 'sandbox',
+    lesson: 'sandbox',
     startGold: 200,
     allowed: ['cwn', 'pwca', 'gwyllgi', 'ceffyl', 'afanc', 'teg'],
     schedule: endlessSchedule(seed),
-    ending: { won: PLAIN.won, lost: SPENT },
-  });
+  }));
+}
+
+/** A sandbox says the same things about itself whenever it was made, and in whatever language it was saved. Any other hall is left alone. */
+export function sandboxWords(level: Level): Level {
+  const seed = level.schedule.endless;
+  if (seed === undefined || level.id !== `sandbox-${seed}`) return level;
+  const day = dayLine(seed);
+  return worded(day ? 'levels.day' : 'levels.sandbox', { ...level, ending: { won: PLAIN.won, lost: SPENT } }, { seed: String(seed), ...(day ? { day } : {}) });
 }
 
 export interface LevelMeta {

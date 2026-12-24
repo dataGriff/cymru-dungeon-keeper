@@ -11,8 +11,7 @@ import {
   heroCount,
   spawn,
   trade,
-  warded,
-} from './game';
+  warded, textOf } from './game';
 import { ALL_DENIZENS, THE_CAIRN } from '../data/levels';
 import { GATE_POS, PORTAL_POS, type RoomTile, Tile, isCorridor, setTile } from './grid';
 import { tick } from './index';
@@ -152,7 +151,7 @@ describe('moods', () => {
     expect(hound.temper).toBeGreaterThan(10);
     expect(pwca.temper).toBeGreaterThan(10);
     expect(hound.hp).toBe(hound.maxHp);
-    const growls = (): number => s.log.filter((l) => /not getting on/.test(l.text)).length;
+    const growls = (): number => s.log.filter((l) => /not getting on/.test(textOf(l))).length;
     expect(growls()).toBe(1);
     for (let t = 0; t < SQUABBLE_LOG_GAP - 3; t += 0.05) tick(s, 0.05);
     expect(growls()).toBe(1);
@@ -203,13 +202,13 @@ describe('the emissary', () => {
     const teg = s.entities[0]!;
     damage(s, teg, 1);
     expect(countKind(s, 'teg')).toBe(0);
-    expect(s.log.at(-1)?.text).toMatch(/note has been made/);
+    expect(textOf(s.log.at(-1))).toMatch(/note has been made/);
     expect(trade(s, 'heal')).toBe(false);
     const s2 = withEmissary(73);
     spawn(s2, 'pwca', { x: 3, y: 7 });
     for (let t = 0; t < 60 && countKind(s2, 'teg') > 0; t += 0.05) tick(s2, 0.05);
     expect(countKind(s2, 'teg')).toBe(0);
-    expect(s2.log.some((l) => /sleeve/.test(l.text))).toBe(true);
+    expect(s2.log.some((l) => /sleeve/.test(textOf(l)))).toBe(true);
   });
 
   it('bows out when its minute is up', () => {
@@ -227,7 +226,7 @@ describe('bestiary pages', () => {
     expect(s.pages.cwn).toBe('unseen');
     const hound = spawn(s, 'cwn', { x: 2, y: 7 });
     expect(s.pages.cwn).toBe('seen');
-    expect(s.log.at(-1)?.text).toMatch(/page on the Cŵn Annwn/);
+    expect(textOf(s.log.at(-1))).toMatch(/page on the Cŵn Annwn/);
     s.wave = 1;
     s.waveActive = true;
     const knight = spawn(s, 'knight', GATE_POS);
@@ -238,7 +237,7 @@ describe('bestiary pages', () => {
     expect(s.waveActive).toBe(false);
     expect(s.pages.cwn).toBe('studied');
     expect(hound.hp).toBeGreaterThan(0);
-    expect(s.log.some((l) => /Field notes on the Cŵn Annwn/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /Field notes on the Cŵn Annwn/.test(textOf(l)))).toBe(true);
   });
 
   it('are carried into a new game', () => {

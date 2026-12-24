@@ -10,6 +10,7 @@ import { hangDoors } from './doors';
 import { newBook } from './book';
 import { type GameState, type Pages, createGame, drawUp } from './game';
 import { type Grid } from './grid';
+import { sandboxWords } from './sandbox';
 import { mulberry32 } from './rng';
 import { nameFor } from './veterans';
 
@@ -56,7 +57,7 @@ export function migrate(data: SaveData): SaveData {
 
 export function deserialize(raw: SaveData): GameState {
   const data = migrate(raw);
-  const level = typeof data.level === 'string' ? levelById(data.level) : data.level;
+  const level = typeof data.level === 'string' ? levelById(data.level) : sandboxWords(data.level);
   if (!level) throw new Error(`unknown level ${String(data.level)}`);
   const { rngState, grid: g, ...rest } = data.state;
   const year = isYear(rest.year) ? rest.year : 'common';
@@ -118,7 +119,7 @@ export interface SaveSummary {
 /** Describe a save without building its hall. Throws if it is not a save this version can open. */
 export function describeSave(json: string): SaveSummary {
   const data = migrate(JSON.parse(json) as SaveData);
-  const level = typeof data.level === 'string' ? levelById(data.level) : data.level;
+  const level = typeof data.level === 'string' ? levelById(data.level) : sandboxWords(data.level);
   if (!level) throw new Error(`unknown level ${String(data.level)}`);
   return { level: level.name, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.endless === undefined ? level.schedule.waves.length : null, time: data.state.time, savedAt: data.savedAt };
 }

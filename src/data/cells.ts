@@ -1,14 +1,15 @@
 /** What happens to mortals who are taken alive, and what the manual says of it. */
 import type { HeroKind } from './bestiary';
+import { worded } from '../lang/say.ts';
 
 /** What may be done with a prisoner. */
 export type Plan = 'ransom' | 'question' | 'persuade';
 export const PLAN_ORDER: readonly Plan[] = ['ransom', 'question', 'persuade'];
 
 export const PLANS: Record<Plan, { label: string; doing: string; seconds: number; text: string }> = {
-  ransom: { label: 'Ransom', doing: 'The money is on its way', seconds: 30, text: 'His family pays in half a minute, and he goes home.' },
-  question: { label: 'Question', doing: 'Talking', seconds: 12, text: 'He tells you what is in the two waves after the next. He stays.' },
-  persuade: { label: 'Persuade', doing: 'Coming round to it', seconds: 40, text: 'He comes round to it, and fights for the hall. He will want a bed, a wage and his dinner.' },
+  ransom: worded('plans.ransom', { seconds: 30 }),
+  question: worded('plans.question', { seconds: 12 }),
+  persuade: worded('plans.persuade', { seconds: 40 }),
 };
 
 /** What each is worth to somebody, on top of the purse he dropped. The raiders with names cannot be held. */
@@ -40,6 +41,3 @@ export const CELLS = {
 
 /** For those who come round to it and have to be called something. */
 export const RECRUITS = ['Hywel', 'Rhys', 'Gruffudd', 'Madog', 'Tudur', 'Cadog', 'Einion', 'Llywarch', 'Meurig', 'Idwal'] as const;
-
-export const CELLS_TEXT =
-  'With a cell free, a beaten mortal drops his purse and lies where he fell for thirty seconds. If a Coblyn reaches him in that time he is carried to it alive. They will not go while another mortal is near him. A prisoner can be ransomed, questioned or persuaded, one thing at a time. He eats an egg every twenty-five seconds. Keep a creature within three tiles of the cell, or the next mortal to pass will let him out. A Cantref Lord is worth most, and one more knight will come for him with the next wave.';

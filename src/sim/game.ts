@@ -12,6 +12,7 @@ import {
   isNamed,
   WARD_SECONDS,
 } from '../data/bestiary';
+import { type Key, type Line, type Values, line, say } from '../lang/say';
 import type { DoorKind } from '../data/doors';
 import { EXPOSED, type EngineKind } from '../data/engines';
 import { type Level, THE_CAIRN } from '../data/levels';
@@ -33,7 +34,7 @@ import {
   UNPAID_TOLERANCE,
   sellPrice,
 } from './economy';
-import { type Boulder, type Dark, type Door, type Drop, type Entity, type Horn, type Trap, fullName, hasTrait, isCreature, isFair, isHero, spawnEntity } from './entities';
+import { type Boulder, type Dark, type Door, type Drop, type Entity, type Horn, type Trap, hasTrait, isCreature, isFair, isHero, kindOf, spawnEntity, whoIs } from './entities';
 import {
   GATE_POS,
   type Grid,
@@ -73,7 +74,11 @@ export type Status = 'playing' | 'won' | 'lost';
 export type LogTopic = 'hall' | 'beasts' | 'mortals' | 'works';
 export interface LogLine {
   t: number;
-  text: string;
+  /** Which message, and what goes in it: it is put into words when it is read, in whatever language that is. */
+  key?: Key;
+  v?: Values;
+  /** The words themselves, in a hall saved before that. */
+  text?: string;
   /** Left out for the hall itself. */
   about?: LogTopic;
   /** Something is about to be lost, or has been. */
@@ -345,7 +350,7 @@ export function createGame(seed = Date.now() & 0xffffffff, pages: Pages = freshP
     .sort((a, b) => a.d - b.d)
     .map((x) => x.p);
   for (let i = 0; i < 3; i++) spawn(s, 'coblyn', spots[Math.min(spots.length - 1, i * 2)] ?? heart);
-  addLog(s, 'Arawn rides with the Hunt. The hall is yours to keep until he returns.');
+  addLog(s, line('log.start'));
   welcome(s, brought, [spots[Math.min(spots.length - 1, 1)] ?? heart, spots[Math.min(spots.length - 1, 3)] ?? heart]);
   return s;
 }
@@ -355,8 +360,10 @@ export const heartOf = (s: GameState): Vec => tilesOf(s.grid, Tile.Heart)[0] ?? 
 /** Where the Portal is on this map. */
 export const portalOf = (s: GameState): Vec => tilesOf(s.grid, Tile.Portal)[0] ?? PORTAL_POS;
 
-export function addLog(s: GameState, text: string, { about, urgent, at }: { about?: LogTopic; urgent?: boolean; at?: Vec | undefined } = {}): void {
-  s.log.push({ t: s.time, text, ...(about ? { about } : {}), ...(urgent ? { urgent: true } : {}), ...(at ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) });
+export const textOf = (l: LogLine | undefined): string => (l?.key ? say(l.key, l.v) : (l?.text ?? ''));
+
+export function addLog(s: GameState, said: Line, { about, urgent, at }: { about?: LogTopic; urgent?: boolean; at?: Vec | undefined } = {}): void {
+  s.log.push({ t: s.time, ...said, ...(about ? { about } : {}), ...(urgent ? { urgent: true } : {}), ...(at ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) });
   if (s.log.length > MAX_LOG) s.log.shift();
 }
 
@@ -366,7 +373,7 @@ export function spawn(s: GameState, kind: BeastKind, at: Vec): Entity {
   s.entities.push(e);
   if (s.pages[kind] === 'unseen') {
     s.pages[kind] = 'seen';
-    addLog(s, `The manual's page on the ${BESTIARY[kind].name} is legible now.`);
+    addLog(s, line('log.page', { who: line(`beasts.${kind}.name`) }));
   }
   return e;
 }
@@ -375,7 +382,7 @@ export function spawn(s: GameState, kind: BeastKind, at: Vec): Entity {
 export function studyPage(s: GameState, kind: BeastKind): void {
   if (s.pages[kind] === 'studied') return;
   s.pages[kind] = 'studied';
-  addLog(s, `Field notes on the ${BESTIARY[kind].name} have been added to the manual.`);
+  addLog(s, line('log.notes', { who: line(`beasts.${kind}.name`) }));
 }
 
 export function removeEntity(s: GameState, e: Entity): void {
@@ -503,7 +510,7 @@ export function paintRoom(s: GameState, x: number, y: number, room: RoomTile): P
       s.gold -= over;
       s.book.earned -= over; // it was, and will be again when somebody picks it up
       dropGold(s, { x, y }, over);
-      addLog(s, `${over} gold spills from the broken vault. Someone should pick that up.`, { about: 'works', urgent: true, at: { x, y } });
+      addLog(s, line('log.spills', { gold: over }), { about: 'works', urgent: true, at: { x, y } });
     }
     refund(s, sellPrice(room));
     return 'sold';
@@ -591,19 +598,19 @@ export function damage(s: GameState, target: Entity, amount: number, by: Entity 
   }
   if (target.kind === 'gwydion' && dispel(s)) {
     target.stay = GWYDION.again;
-    addLog(s, 'That one was there. The others go out like candles, and Gwydion is standing in the hall with his staff.', { about: 'mortals' });
+    addLog(s, line('log.imagesOut'), { about: 'mortals' });
   }
   if (target.kind === 'hafgan') {
     if (target.task === 'felled') {
       Object.assign(target, { hp: target.maxHp, task: 'idle', timer: 0 } satisfies Partial<Entity>);
       emit(s, { kind: 'whole', x: target.x, y: target.y });
-      addLog(s, 'Somebody has struck him again. Hafgan gets up, and he is whole.', { about: 'mortals', urgent: true, at: target });
+      addLog(s, line('log.hafganUp'), { about: 'mortals', urgent: true, at: target });
       return;
     }
     if (target.hp <= 0) {
       Object.assign(target, { hp: 1, task: 'felled', timer: HAFGAN.down, path: [], pathGoal: null, targetId: null } satisfies Partial<Entity>);
       emit(s, { kind: 'fell', x: target.x, y: target.y });
-      addLog(s, `Hafgan is down, and asks to be finished. Do not. Keep everyone off him for ${HAFGAN.down} seconds.`, { about: 'mortals', urgent: true, at: target });
+      addLog(s, line('log.hafganDown', { n: HAFGAN.down }), { about: 'mortals', urgent: true, at: target });
       return;
     }
   }
@@ -649,14 +656,14 @@ export function slay(s: GameState, target: Entity): void {
     if (s.book.lords[target.id]) s.book.hounded += 1;
     if (target.captive) letGo(s, target);
     const gold = spillPurse(s, target);
-    addLog(s, DEATH_LOG[kind](gold), { about: 'mortals', at: target });
+    addLog(s, line(`deaths.${kind}`, { gold }), { about: 'mortals', at: target });
     // One who has lain there twenty seconds already has been grieved for.
     if (target.task !== 'downed') loseHeart(s, target);
   } else {
     dropGold(s, at, target.carrying);
     dropCaptive(s, target);
     writeOff(s, target, 'slain');
-    addLog(s, `The hall is quieter. ${fullName(target)} has been slain.${kept ? ' There is the Cauldron, if a Coblyn is quick.' : ''}`, { about: 'beasts', urgent: true, at: target });
+    addLog(s, line(kept ? 'log.slainKept' : 'log.slain', { who: whoIs(target) }), { about: 'beasts', urgent: true, at: target });
   }
 }
 
@@ -688,22 +695,8 @@ function letGo(s: GameState, e: Entity): void {
   const at = { x: Math.round(e.x), y: Math.round(e.y) };
   Object.assign(back, { x: at.x, y: at.y, px: at.x, py: at.y, task: 'idle', path: [], pathGoal: null, target: null, targetId: null, dazed: 1 } satisfies Partial<Entity>);
   s.entities.push(back);
-  addLog(s, `${fullName(back)} shakes itself and is back in the hall.`, { about: 'beasts' });
+  addLog(s, line('log.freed', { who: whoIs(back) }), { about: 'beasts' });
 }
-
-const DEATH_LOG: Record<HeroKind, (gold: number) => string> = {
-  knight: (g) => `The knight's plume is in the dirt. ${g} gold spills from his purse.`,
-  priest: (g) => `The hedge-priest has stopped talking. ${g} gold found in his sandal.`,
-  lord: (g) => `The Cantref Lord is down, and a hundred farms are suddenly for sale. ${g} gold in his purse.`,
-  levy: (g) => `A levy falls, and the rest remember their farms. ${g} gold and a billhook.`,
-  robber: (g) => `The tomb-robber is down, and the sack with him. ${g} gold rolls out of it.`,
-  sapper: (g) => `The sapper is down. It is very quiet in the rock. ${g} gold and a good pick.`,
-  harper: (g) => `The harp hits the floor in the wrong key, and the hall wakes up. ${g} gold.`,
-  hafgan: (g) => `Nobody touches him, and Hafgan dies of the one blow, as he was always going to. ${g} gold. Annwn has one king.`,
-  amaethon: (g) => `Amaethon is down, a long way from his plough. ${g} gold.`,
-  gwydion: (g) => `Gwydion falls, and there is only the one of him. ${g} gold, some of which is toadstools.`,
-  relic: (g) => `The reliquary bearer drops, and the box with him. The hush lifts. ${g} gold.`,
-};
 
 /** A mortal whose nerve is gone reaches the Gate and leaves with what he carries. */
 export function heroFlees(s: GameState, e: Entity): void {
@@ -714,10 +707,10 @@ export function heroFlees(s: GameState, e: Entity): void {
   s.book.stolen += e.carrying;
   if (e.captive) {
     writeOff(s, e.captive, 'taken');
-    addLog(s, `Amaethon is gone up the stair with ${fullName(e.captive)} under his arm. There has been a war about less.`, { about: 'beasts', urgent: true, at: e });
+    addLog(s, line('log.amaethonGone', { who: whoIs(e.captive) }), { about: 'beasts', urgent: true, at: e });
     return;
   }
-  addLog(s, `The ${BESTIARY[e.kind].name} has had enough and is gone up the stair${e.carrying > 0 ? ` with ${e.carrying} of your gold` : ''}.`, { about: 'mortals', at: e });
+  addLog(s, e.carrying > 0 ? line('log.fledWith', { who: kindOf(e), gold: e.carrying }) : line('log.fled', { who: kindOf(e) }), { about: 'mortals', at: e });
 }
 
 export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].stats.attack): void {
@@ -728,7 +721,7 @@ export function strikeHeart(s: GameState, e: Entity, blow = BESTIARY[e.kind].sta
   emit(s, { kind: 'heart' });
   if (!e.struckHeart) {
     e.struckHeart = true;
-    addLog(s, e.kind === 'relic' ? 'The bearer has knelt down by the Heart and begun to pray, and it does not like it.' : `Steel on the Heart. The ${BESTIARY[e.kind].name} has reached it, and the hall shudders.`, { about: 'mortals', urgent: true, at: heartOf(s) });
+    addLog(s, e.kind === 'relic' ? line('log.prays') : line('log.strikes', { who: kindOf(e) }), { about: 'mortals', urgent: true, at: heartOf(s) });
   }
 }
 
@@ -745,12 +738,7 @@ export function offendEmissary(s: GameState, e: Entity, how: 'struck' | 'robbed'
   removeEntity(s, e);
   s.tegCooldown = TEG_COOLDOWN * 2;
   s.book.offended += 1;
-  addLog(
-    s,
-    how === 'struck'
-      ? 'The emissary is struck, and is simply not there any more. A note has been made.'
-      : "The Pwca has lifted something from the emissary's sleeve. The emissary leaves without a word, which is worse.",
-  );
+  addLog(s, line(how === 'struck' ? 'log.tegStruck' : 'log.tegRobbed'));
 }
 
 /** Buy one of the emissary's terms. Needs an emissary present and the gold. */
@@ -759,10 +747,10 @@ export function trade(s: GameState, kind: TradeKind): boolean {
   s.book.trades += 1;
   if (kind === 'heal') {
     for (const e of s.entities) if (!isHero(e)) e.hp = e.maxHp;
-    addLog(s, 'The emissary says a word in a language with no vowels, and every wound in the hall closes.');
+    addLog(s, line('log.healed'));
   } else {
     s.wardUntil = s.time + WARD_SECONDS;
-    addLog(s, `The emissary hangs something small on the Gate. Nothing mortal will pass it for ${WARD_SECONDS} seconds.`);
+    addLog(s, line('log.warded', { n: WARD_SECONDS }));
   }
   return true;
 }
@@ -770,27 +758,6 @@ export function trade(s: GameState, kind: TradeKind): boolean {
 export const warded = (s: GameState): boolean => s.time < s.wardUntil;
 
 // ---------- arrivals ----------
-
-export const ARRIVAL_LOG: Record<BeastKind, string> = {
-  coblyn: 'A tapping behind the seam. A Coblyn has come up through the portal.',
-  cwn: 'Baying, then silence. A Cŵn Annwn has slunk in from the portal.',
-  pwca: 'Two lamp-yellow eyes open in the dark. A Pwca has taken up residence.',
-  gwyllgi: 'Something the size of a calf has lain down across the corridor. The Gwyllgi is here.',
-  ceffyl: 'The Pool goes still, then empties itself upward. A Ceffyl Dŵr shakes the water off.',
-  afanc: 'The floor shakes and the walls reconsider. The Afanc has arrived.',
-  teg: 'A courtesy at the portal. An emissary of the Tylwyth Teg has terms, if the steward has a minute.',
-  knight: 'Boots on the stair. A Mortal Knight is in the hall.',
-  priest: 'A psalm, badly sung. A Hedge-Priest is in the hall.',
-  lord: 'A banner, and a man who expects the banner to be enough. The Cantref Lord is in the hall.',
-  levy: 'Singing on the stair. The levy is in the hall, and has not yet noticed.',
-  robber: 'Soft shoes on the stair, and an empty sack. A Tomb-robber is in the hall.',
-  sapper: 'Someone is knocking on the rock and listening. A Sapper is in the hall.',
-  harper: 'Three notes on the stair, and the hounds lie down. A Harper is in the hall.',
-  hafgan: 'A king of Annwn, and not yours. Hafgan is in the hall.',
-  amaethon: 'A farmer, looking over the stock. Amaethon fab Dôn is in the hall.',
-  gwydion: 'Hooves on the stair, and paws, and only one pair of feet. Gwydion is in the hall.',
-  relic: 'A silence walks in. The reliquary bearer is in the hall.',
-};
 
 function tickArrivals(s: GameState, dt: number): void {
   s.arrivalTimer -= dt;
@@ -801,7 +768,7 @@ function tickArrivals(s: GameState, dt: number): void {
   const e = spawn(s, kind, portalOf(s));
   if (kind === 'teg') e.stay = TEG_STAY;
   emit(s, { kind: 'arrive', beast: kind });
-  addLog(s, ARRIVAL_LOG[kind] + (e.name ? ` It answers to ${e.name}.` : ''), { about: 'beasts', at: portalOf(s) });
+  addLog(s, e.name ? line('log.named', { arrival: line(`arrivals.${kind}`), name: e.name }) : line(`arrivals.${kind}`), { about: 'beasts', at: portalOf(s) });
 }
 
 // ---------- wages ----------
@@ -829,17 +796,11 @@ export function payWages(s: GameState): void {
     if (e.unpaid >= UNPAID_TOLERANCE) {
       removeEntity(s, e);
       writeOff(s, e, 'unpaid');
-      addLog(s, `Twice unpaid, ${fullName(e)} has gone to find a hall that keeps its word.`, { about: 'beasts', urgent: true, at: e });
+      addLog(s, line('log.unpaid', { who: whoIs(e) }), { about: 'beasts', urgent: true, at: e });
     }
   }
   if (paid === 0 && owed === 0) return;
-  addLog(
-    s,
-    owed > 0
-      ? `Payday. ${paid} gold paid; ${owed} owed, and the unpaid are muttering.`
-      : `Payday. ${paid} gold paid to the hall's denizens.`,
-    { about: 'beasts', urgent: owed > 0 },
-  );
+  addLog(s, owed > 0 ? line('log.paydayShort', { paid, owed }) : line('log.payday', { paid }), { about: 'beasts', urgent: owed > 0 });
 }
 
 /** How long before payday the hall says that it cannot be met. */
@@ -847,7 +808,7 @@ export const PAY_WARNING = 20;
 
 function warnOfPayday(s: GameState): void {
   const bill = wageBill(s);
-  if (bill > s.gold) addLog(s, `Payday in ${PAY_WARNING}s. The wages come to ${bill} gold, and there is ${s.gold}.`, { about: 'beasts', urgent: true });
+  if (bill > s.gold) addLog(s, line('log.paydaySoon', { n: PAY_WARNING, bill, gold: s.gold }), { about: 'beasts', urgent: true });
 }
 
 /** How near the Heart a mortal gets before the hall says so, in tiles, and how long before it says so again. */
@@ -860,7 +821,7 @@ function warnOfHeart(s: GameState): void {
   const e = s.entities.find((o) => isHero(o) && o.task === 'toHeart' && o.kind !== 'gwydion' && !o.struckHeart && Math.hypot(o.x - heart.x, o.y - heart.y) <= NEAR_HEART.tiles);
   if (!e) return;
   s.nearAt = s.time;
-  addLog(s, `The ${BESTIARY[e.kind].name} is ${Math.max(1, Math.round(Math.hypot(e.x - heart.x, e.y - heart.y)))} tiles from the Heart.`, { about: 'mortals', urgent: true, at: e });
+  addLog(s, line('log.nearHeart', { who: kindOf(e), n: Math.max(1, Math.round(Math.hypot(e.x - heart.x, e.y - heart.y))) }), { about: 'mortals', urgent: true, at: e });
 }
 
 function tickWages(s: GameState, dt: number): void {
@@ -884,7 +845,7 @@ export const nextWave = (s: GameState): HeroKind[] => {
 function announce(s: GameState): void {
   for (const kind of nextWave(s)) {
     if (!isNamed(kind)) continue;
-    addLog(s, `Word on the stair: ${BESTIARY[kind].name} is coming with the next wave. Read his page.`, { about: 'mortals' });
+    addLog(s, line('log.coming', { who: line(`beasts.${kind}.name`) }), { about: 'mortals' });
     if (s.pages[kind] !== 'studied') s.pages[kind] = 'studied';
   }
 }
@@ -913,9 +874,9 @@ function tickWaves(s: GameState, dt: number): void {
     s.spawnTimer = 0;
     s.waveActive = true;
     emit(s, { kind: 'wave', n: s.wave });
-    const where = s.gates.length > 1 ? ` at the ${['west', 'east', 'third', 'fourth'][s.pendingGate] ?? ''} Gate`.replace('  ', ' ') : ' at the Gate';
-    addLog(s, `Boots on the stair. Wave ${s.wave}: ${s.pendingHeroes.length} mortals${spec.both ? ', at two Gates' : where}.`, { about: 'mortals', urgent: true, at: s.gates[s.pendingGate] });
-    if (spec.hardy) addLog(s, 'These have heard what became of the others, and have had their supper.', { about: 'mortals' });
+    const where = line(spec.both ? 'gates.two' : s.gates.length > 1 && s.pendingGate < 4 ? `gates.${s.pendingGate as 0 | 1 | 2 | 3}` : 'gates.only');
+    addLog(s, line('log.wave', { wave: s.wave, n: s.pendingHeroes.length, where }), { about: 'mortals', urgent: true, at: s.gates[s.pendingGate] });
+    if (spec.hardy) addLog(s, line('log.hardy'), { about: 'mortals' });
     announce(s);
   }
   if (s.pendingHeroes.length > 0 && !warded(s)) {
@@ -931,7 +892,7 @@ function tickWaves(s: GameState, dt: number): void {
       e.facing = gate.x > s.grid.w / 2 ? -1 : 1;
       if (isNamed(kind)) {
         emit(s, { kind: 'named', who: kind });
-        addLog(s, `${BESTIARY[kind].name} is at the Gate.`, { about: 'mortals', urgent: true, at: gate });
+        addLog(s, line('log.atGate', { who: kindOf(e) }), { about: 'mortals', urgent: true, at: gate });
       }
     }
   }
@@ -948,8 +909,8 @@ function tickHunt(s: GameState): void {
   s.hunt = true;
   s.pendingHeroes = [];
   s.horn = null; // there is only one horn in the hall now, and it is not yours
-  addLog(s, 'Horns on the stair. Not mortal horns.', { about: 'mortals', urgent: true });
-  addLog(s, 'The torches go white. Arawn is home, and the Hunt is with him.');
+  addLog(s, line('log.huntHorns'), { about: 'mortals', urgent: true });
+  addLog(s, line('log.huntHome'));
   for (const e of s.entities) if (isHero(e)) e.morale = 0;
   for (const gate of s.gates) {
     for (let i = 0; i < HUNT_HOUNDS_PER_GATE; i++) {
@@ -958,7 +919,7 @@ function tickHunt(s: GameState): void {
       hound.sleep = -1e9;
     }
   }
-  addLog(s, 'The hounds of Annwn pour down the stair. Stand aside and let them work.');
+  addLog(s, line('log.huntHounds'));
   emit(s, { kind: 'wave', n: finalWave(s) + 1 });
 }
 
@@ -971,8 +932,8 @@ function checkWaveCleared(s: GameState): void {
   for (const e of s.entities) if (isCreature(e)) studyPage(s, e.kind);
   learnFromWave(s);
   closeWave(s);
-  if (s.wave < finalWave(s)) addLog(s, 'The stair is quiet again. The hall counts its wounds and its gold.');
-  if (s.horn) addLog(s, 'The horn is still sounding, and still wants paying.');
+  if (s.wave < finalWave(s)) addLog(s, line('log.quiet'));
+  if (s.horn) addLog(s, line('log.hornWaits'));
 }
 
 function checkEnd(s: GameState): void {

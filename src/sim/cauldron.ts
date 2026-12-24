@@ -1,7 +1,8 @@
 /** The Pair Dadeni: the hall's dead are carried to it, and come back without their voices. */
 import { CAULDRON } from '../data/cauldron';
+import { line } from '../lang/say';
 import { strikeOut } from './book';
-import { type Entity, distBetween, fullName, isCreature, isThreat } from './entities';
+import { type Entity, distBetween, isCreature, isThreat, whoIs } from './entities';
 import { type GameState, addLog, doorAt, emit, trapAt } from './game';
 import { Tile, type Vec, inBounds, tileAt, tilesOf } from './grid';
 
@@ -64,7 +65,7 @@ export function putDown(s: GameState, e: Entity): void {
 export function tipIn(s: GameState, e: Entity): void {
   if (!e.captive) return;
   s.brews.push({ who: e.captive, left: CAULDRON.seconds, lit: false });
-  addLog(s, `${fullName(e.captive)} goes into the Cauldron.`, { about: 'beasts', at: e });
+  addLog(s, line('log.intoPot', { who: whoIs(e.captive) }), { about: 'beasts', at: e });
   e.captive = null;
 }
 
@@ -77,7 +78,7 @@ function rise(s: GameState, who: Entity, p: Vec): void {
   s.entities.push(who);
   strikeOut(s, who);
   emit(s, { kind: 'whole', x: p.x, y: p.y });
-  addLog(s, `${fullName(who)} climbs out of the Cauldron as good as ever, and says nothing about it.`, { about: 'beasts', at: who });
+  addLog(s, line('log.outOfPot', { who: whoIs(who) }), { about: 'beasts', at: who });
 }
 
 export function tickCauldron(s: GameState, dt: number): void {
@@ -88,7 +89,7 @@ export function tickCauldron(s: GameState, dt: number): void {
   const [tile] = cauldronTiles(s);
   if (!tile) {
     s.brews = [];
-    addLog(s, 'The Cauldron has gone, and whoever was in it.', { about: 'beasts', urgent: true });
+    addLog(s, line('log.potGone'), { about: 'beasts', urgent: true });
     return;
   }
   if (!first.lit) {

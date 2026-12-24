@@ -4,6 +4,7 @@
  * temperament, so the rules for that live here too; ai.ts asks.
  */
 import { HORN } from '../data/steward';
+import { line } from '../lang/say';
 import { type Entity, isCreature } from './entities';
 import { type GameState, addLog, emit, spend } from './game';
 import { type GroundBlock, groundBlock } from './hand';
@@ -36,7 +37,7 @@ export function tickHorn(s: GameState, dt: number): void {
     return;
   }
   s.horn = null;
-  addLog(s, 'The horn stops in the middle of a note. There is no more silver in it.');
+  addLog(s, line('log.hornSpent'));
 }
 
 /** Hears the horn and will not come: the hungry eat first, the angry stay where they are. */

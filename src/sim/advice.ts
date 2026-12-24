@@ -1,5 +1,6 @@
 /** What is about to lose the hall, said while there is still something to be done about it. */
-import { candidates, portalSays } from './arrivals';
+import { candidates, portalLine } from './arrivals';
+import { say } from '../lang/say';
 import { callBlock, callPay } from './calling';
 import { ROOM_COST, sellPrice } from './economy';
 import { isCreature, isHero } from './entities';
@@ -29,15 +30,13 @@ export function adviceFor(s: GameState): Advice | null {
   if (s.status !== 'playing' || s.hunt || s.time < SETTLE) return null;
   const vault = ROOM_COST[Tile.Treasury];
   if (treasuryCapacity(s.grid) === 0 && s.gold < vault) {
-    const why = `Gold wants a vault, and there is not the ${vault} for one.`;
-    if (s.gold + resale(s) >= vault) return { key: 'novault', text: `${why} Right-click a room to sell it for half, lay a Treasury, and dig the seams.` };
-    if (callBlock(s) === null && s.gold + callPay(s) >= vault) return { key: 'novault', text: `${why} Call the next wave early, and Arawn will pay you ${callPay(s)}.` };
-    return { key: 'novault', text: `${why} Start again with R, and lay the Treasury first.` };
+    if (s.gold + resale(s) >= vault) return { key: 'novault', text: say('advice.sell', { vault }) };
+    if (callBlock(s) === null && s.gold + callPay(s) >= vault) return { key: 'novault', text: say('advice.call', { vault, gold: callPay(s) }) };
+    return { key: 'novault', text: say('advice.restart', { vault }) };
   }
   const near = s.entities.some(isHero) || (s.wave < finalWave(s) && s.nextWaveAt - s.time < NEAR);
   if (near && ![...s.entities, ...s.hand].some(isCreature) && candidates(s).length === 0) {
-    const says = portalSays(s);
-    return { key: 'nobody', text: `There is nobody to fight for this hall. The Portal says: ${says}.` };
+    return { key: 'nobody', text: say('advice.nobody', { says: portalLine(s) }) };
   }
   return null;
 }

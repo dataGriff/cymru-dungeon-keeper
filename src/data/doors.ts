@@ -4,6 +4,8 @@
  * prices and text from here.
  */
 
+import { worded } from '../lang/say.ts';
+
 export type DoorKind = 'oak' | 'iron';
 
 export interface DoorStats {
@@ -41,34 +43,12 @@ const stats: Record<DoorKind, DoorStats> = {
 };
 
 export const DOORS: Record<DoorKind, DoorEntry> = {
-  oak: {
-    name: 'Oak door',
-    label: 'Oak',
-    gloss: 'It opens for friends.',
-    flavour:
-      'Hung in an afternoon by Coblynau who measured the gap by lying down in it. The creatures of the hall know the trick of the latch. Mortals do not, and have never once tried it, and go straight to the axe. What you have bought is the time it takes them, and the noise.',
-    notes: [
-      'Goes in a gap one tile wide, with rock on both sides.',
-      'Mortals break it unless there is a shorter way. It buys a few seconds, and they stand still for them.',
-      'Coblynau mend it for a little gold when no mortal is near.',
-    ],
-    short: `${stats.oak.hp} strength. Mortals will usually break it.`,
+  oak: worded('doors.oak', {
     stats: stats.oak,
-  },
-  iron: {
-    name: 'Iron-bound door',
-    label: 'Iron',
-    gloss: 'It makes an argument for the other corridor.',
-    flavour:
-      'Oak again, under as much iron as the hinges will carry. A mortal looks at it, looks at his axe, and thinks about the rest of the hall. If there is another way he takes it. If there is only rock he takes that, slowly, and you have a new corridor where you did not want one.',
-    notes: [
-      'Mortals go round by another corridor if there is one, so it chooses where they walk.',
-      'With no other way and rock beside it, they will tunnel past, and the hole stays.',
-      'Lock a door with another click and the hall’s creatures stop at it too, all but the Afanc. One locked away from the Hatchery will not wait for ever.',
-    ],
-    short: `${stats.iron.hp} strength. Mortals go round it if they can, by corridor or by rock.`,
+  }, { ...stats.oak }),
+  iron: worded('doors.iron', {
     stats: stats.iron,
-  },
+  }, { ...stats.iron }),
 };
 
 export const DOOR_ORDER: readonly DoorKind[] = ['oak', 'iron'];

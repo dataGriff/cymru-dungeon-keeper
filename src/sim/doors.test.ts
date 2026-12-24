@@ -7,7 +7,7 @@ import { speak } from './awen';
 import { doorWants, mendCost, planDoor, sellDoor } from './doors';
 import { planTrap } from './engines';
 import { type Door, type Entity, attackOf, tileOf } from './entities';
-import { type GameState, createGame, doorAt, paintRoom, spawn, trapAt } from './game';
+import { type GameState, createGame, doorAt, paintRoom, spawn, trapAt, textOf } from './game';
 import { Tile, setTile, tileAt } from './grid';
 import { tick } from './index';
 import { ROCK_COST, findPath, pathCost } from './path';
@@ -135,7 +135,7 @@ describe('who a door is open to', () => {
     hound.hunger = 41;
     run(s, 3);
     expect(s.entities).not.toContain(hound);
-    expect(s.log.some((l) => /Unfed/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /Unfed/.test(textOf(l)))).toBe(true);
   });
 
   it('a boulder stops at a door, and does not see through one', () => {
@@ -161,7 +161,7 @@ describe('mortals at a door', () => {
     expect(doorAt(s, 12, 8)).toBeUndefined();
     expect(s.grid.bars.every((b) => b === 0)).toBe(true);
     expect(knight.x).toBeLessThan(12);
-    expect(s.log.map((l) => l.text).join()).toMatch(/Axes on the oak door.*The oak door is down/s);
+    expect(s.log.map((l) => textOf(l)).join()).toMatch(/Axes on the oak door.*The oak door is down/s);
   });
 
   it('one who does not fight still has a shoulder, and one whose nerve has gone breaks his way out', () => {
