@@ -89,6 +89,24 @@ test('the opening, each picture held', async ({ browser }) => {
   await context.close();
 });
 
+for (const [name, viewport] of Object.entries({ desktop: { width: 1100, height: 800 }, phone: small.phone, 'phone-landscape': small['phone-landscape'] })) {
+  test(`the map between the halls, ${name}`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: name === 'desktop' ? 1 : 2, reducedMotion: 'reduce' });
+    await context.addInitScript(() => {
+      localStorage.setItem('annwn.installed.v1', '1');
+      localStorage.setItem('annwn.campaign.v1', '3');
+    });
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForFunction(() => performance.getEntriesByName(new URL('sprites.png', location.href).href).length > 0);
+    await page.getByRole('button', { name: /^4\. The Fair Court/ }).click();
+    await page.locator('.map').waitFor();
+    await expect(page.locator('.map')).toHaveScreenshot(`map-${name}.png`);
+    await context.close();
+  });
+}
+
 /** English again, a quarter longer and with every hat on; and Welsh itself, once there is some to show. */
 test.describe('in another language', () => {
   for (const lang of ['long', ...(REVIEWED_BY ? ['cy'] : [])]) {

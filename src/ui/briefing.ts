@@ -1,4 +1,4 @@
-/** The page before a level: name, lesson, briefing, and a button to descend. */
+/** The page before a level: what is asked, who may come, what sort of year it is, and a button to descend. A hall that is not on the map (src/ui/map.ts) is told of here as well. */
 import { say } from '../lang/say';
 import { CAMPAIGN, type Level } from '../data/levels';
 import { MEANS } from '../data/steward';
@@ -19,10 +19,11 @@ export interface Going {
   year: YearKey;
 }
 
-/** Resolves when the steward goes down. Only a campaign hall is asked what sort of year it is; any other is a common one. */
-export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common', doneBefore: readonly boolean[] = []): Promise<Going> {
+/** Resolves when the steward goes down, or with nothing if they go back to the map. Only a campaign hall is asked what sort of year it is; any other is a common one. */
+export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common', doneBefore: readonly boolean[] = []): Promise<Going | null> {
   return new Promise((resolve) => {
     const go = el('button', { className: 'btn btn--primary', text: say('briefing.go') });
+    const back = el('button', { className: 'btn btn--ghost', text: say('map.back') });
     // The words this level adds to what the last one allowed.
     const before = index === null || index === 0 ? [] : wordsOf(CAMPAIGN[index - 1] as Level);
     const taught = (index === null ? [] : wordsOf(level).filter((w) => !before.includes(w))).map((w) =>
@@ -78,29 +79,36 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
     const card = el('div', { className: 'overlay-card briefing-card' }, [
       el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : say('briefing.level', { n: index + 1, of: CAMPAIGN.length, lesson: level.lesson }) }),
       el('h2', { className: 'overlay-title', text: level.name }),
-      el('p', { className: 'overlay-body briefing-body', text: level.briefing }),
+      ...(index === null ? [el('p', { className: 'overlay-body briefing-body', text: level.briefing })] : []),
       ...comers,
       ...taught,
       ...(asked.length > 0 ? [tasks] : []),
       ...(picks.length > 0 ? [roster] : []),
       ...(index === null ? [] : [years]),
-      go,
+      el('div', { className: 'briefing-row' }, [go, ...(index === null ? [] : [back])]),
     ]);
     card.setAttribute('role', 'dialog');
     const root = el('div', { className: 'overlay' }, [card]);
-    const done = (): void => {
+    const done = (going: Going | null): void => {
       root.remove();
       window.removeEventListener('keydown', onKey);
-      resolve({ brought: brought(), year: chosen });
+      resolve(going);
     };
+    const down = (): void => done({ brought: brought(), year: chosen });
     const onKey = (ev: KeyboardEvent): void => {
+      if (ev.repeat && ev.key === 'Enter') {
+        ev.preventDefault(); // still held from the page before
+        return;
+      }
       // Space ticks the box it is on.
       if (ev.key === 'Enter' || (ev.key === ' ' && !(ev.target instanceof HTMLInputElement))) {
         ev.preventDefault();
-        done();
+        if (ev.target === back) done(null);
+        else down();
       }
     };
-    go.addEventListener('click', done);
+    go.addEventListener('click', down);
+    back.addEventListener('click', () => done(null));
     window.addEventListener('keydown', onKey);
     parent.append(root);
     go.focus();

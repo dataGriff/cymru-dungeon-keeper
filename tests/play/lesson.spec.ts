@@ -10,6 +10,7 @@ async function begin(page: Page): Promise<void> {
   await page.goto('/');
   await page.locator('.title-press').waitFor();
   await page.keyboard.press('x');
+  await button(page, 'Make ready').click();
   await page.getByRole('button', { name: 'Descend' }).click();
   await expect(says(page)).toContainText('The rock that glints is gold');
 }
@@ -83,6 +84,7 @@ test('it can be passed by, does not come back, and can be asked for again', asyn
   });
   await page.goto('/');
   await button(page, '1. The Cairn').click();
+  await button(page, 'Make ready').click();
   await button(page, 'Descend').click();
   await expect(page.locator('.hud-status')).toContainText('Next wave');
   await expect(says(page)).toHaveText('');
@@ -91,6 +93,7 @@ test('it can be passed by, does not come back, and can be asked for again', asyn
   });
   await page.goto('/');
   await button(page, 'Teach me again').click();
+  await button(page, 'Make ready').click();
   await button(page, 'Descend').click();
   await expect(says(page)).toContainText('The rock that glints is gold');
 });

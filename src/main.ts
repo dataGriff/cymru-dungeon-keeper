@@ -28,7 +28,7 @@ import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
 import { TICK, advance } from './sim/index';
 import { createCaveAudio } from './ui/audio';
-import { SILENCE, TITLE, layersFor } from './ui/score';
+import { type Layer, SILENCE, TITLE, layersFor } from './ui/score';
 import { LANG_NAMES, type Lang, lang, onLang, say } from './lang/say';
 import { type Words, el, tell } from './ui/dom';
 import { createHud } from './ui/hud';
@@ -45,7 +45,7 @@ import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
 import { playOpening } from './ui/opening';
-import type { Scene } from './ui/scene';
+import { showMap } from './ui/map';
 import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, openingSeen, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setOpeningSeen, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
@@ -307,12 +307,22 @@ function main(): void {
     card.close();
     lookIn();
   };
-  /** Brief the steward for a campaign hall, and go down. */
-  const descend = async (index: number): Promise<void> => {
-    const level = CAMPAIGN[index] ?? CAMPAIGN[0]!;
-    const { brought, year } = await showBriefing(app, level, index, veteransFor(index), chosenYear(), tasksDone(index));
-    setChosenYear(year);
-    startLevel(level, brought, undefined, year);
+  /** What is being told or shown over the hall, and its music. */
+  let scene: { readonly music: Record<Layer, number> } | null = null;
+  /** Show the way to a campaign hall, make ready for it or for another, and go down. `arriving`: from the hall above, or the opening. */
+  const descend = async (index: number, arriving = false): Promise<void> => {
+    for (let at = index, first = arriving; ; first = false) {
+      const map = showMap(app, { at, arriving: first, progress: Math.max(index, campaignProgress()), kept: keptIn, still: settings.reducedMotion });
+      scene = map;
+      at = await map.chosen;
+      scene = null;
+      const level = CAMPAIGN[at] ?? CAMPAIGN[0]!;
+      const going = await showBriefing(app, level, at, veteransFor(at), chosenYear(), tasksDone(at));
+      if (!going) continue;
+      setChosenYear(going.year);
+      startLevel(level, going.brought, undefined, going.year);
+      return;
+    }
   };
   const restart = (): void => startLevel(state.level, state.brought, undefined, state.year);
   /** Take up a saved hall. Every load comes through here; the campaign level follows from state.level. */
@@ -1086,13 +1096,13 @@ function main(): void {
   });
 
   // ---------- title ----------
-  let scene: Scene | null = null;
   const opening = async (last: () => string): Promise<void> => {
     if (scene) return;
     const from = document.activeElement;
-    scene = playOpening(app, settings.reducedMotion, last);
+    const told = playOpening(app, settings.reducedMotion, last);
+    scene = told;
     setOpeningSeen();
-    await scene.over;
+    await told.over;
     scene = null;
     if (from instanceof HTMLElement && from.isConnected) from.blur(); // so any key still leaves the title
   };
@@ -1133,8 +1143,9 @@ function main(): void {
       teaching = choice.teach === true || (!quickLevel && !taught());
       if (quickLevel) startLevel(level);
       else {
-        if (choice.index === 0 && !openingSeen()) await opening(() => say('scene.goOn'));
-        await descend(choice.index);
+        const first = choice.index === 0 && !openingSeen();
+        if (first) await opening(() => say('scene.goOn'));
+        await descend(choice.index, first);
       }
     } else if (choice.mode === 'sandbox') {
       const level = generateSandbox(choice.seed);
@@ -1196,7 +1207,7 @@ function main(): void {
       return best;
     }, state.grid.w);
     if (events.some((ev) => ev.kind === 'hit')) lastBlow = now;
-    if (!started) audio.score(scene?.music ?? TITLE, false);
+    if (scene || !started) audio.score(scene?.music ?? TITLE, false);
     else audio.score(layersFor(state, (now - lastBlow) / 1000), holding);
     const t = still === null ? now / 1000 : 0;
     if (notice && now >= notice.until) {
@@ -1293,7 +1304,7 @@ function main(): void {
             label: say('over.next', { hall: CAMPAIGN[nextIndex]?.name ?? '' }),
             onNext: () => {
               overlay.hide();
-              void descend(nextIndex);
+              void descend(nextIndex, true);
             },
           },
         }));

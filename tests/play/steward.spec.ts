@@ -170,6 +170,7 @@ test('the briefing introduces the word a level teaches and the mortal it brings'
   await page.evaluate(() => localStorage.setItem('annwn.campaign.v1', '1'));
   await page.reload();
   await page.locator('.title').getByRole('button', { name: /The Seam/ }).first().click();
+  await page.getByRole('button', { name: 'Make ready' }).click();
   await expect(page.locator('.briefing-comer')).toHaveText('Tomb-robber, new on the stair. The thief: goes for the Treasury and runs with what he takes.');
   await expect(page.locator('.briefing-word')).toHaveCount(2);
   await expect(page.locator('.briefing-word').last()).toHaveText('Brys, a word of power. Coblynau work twice as fast for 12 seconds. Key E, paid for in awen.');

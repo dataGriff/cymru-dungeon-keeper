@@ -13,6 +13,7 @@ test('the sort of year is chosen at the briefing, says what it does, and is reme
   await expect(page.getByRole('button', { name: /^2\. The Seam.*Kept in a common year/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^3\. The Pool/ })).not.toContainText('Kept');
   await page.getByRole('button', { name: /^2\. The Seam/ }).click();
+  await button(page, 'Make ready').click();
   await expect(page.getByRole('radio', { name: 'A common year' })).toBeChecked();
   await expect(page.locator('.briefing-year-text')).toContainText('Start with 90 gold');
   await page.getByRole('radio', { name: 'A bad year' }).focus();
@@ -35,6 +36,7 @@ test('the sort of year is chosen at the briefing, says what it does, and is reme
   await page.goto('/');
   await page.getByRole('button', { name: /^Continue/ }).click();
   await page.getByRole('button', { name: 'Next: The Pool' }).click();
+  await button(page, 'Make ready').click();
   await expect(page.getByRole('radio', { name: 'A bad year' })).toBeChecked();
   await page.getByRole('radio', { name: 'A quiet year' }).check();
   await button(page, 'Descend').click();

@@ -34,6 +34,8 @@ keep it that way. The [style guide](../styleguide.html) (`task dev`, then
 | Every other pixel map: icons, engines, the Heart gem, glyphs, room details | `art/pixels.json` |
 | Board colours as the renderer sees them, with the theme merged in | `src/render/colors.ts` (`B`, `look`) |
 | Scenes told in pictures: the player, and the opening's drawing | `src/ui/scene.ts`, `src/render/opening.ts` |
+| The map between the halls | `src/ui/map.ts`, `src/render/map.ts` |
+| What pictures drawn from the side share: stone, light, their size | `src/render/stage.ts` |
 | Pixel-perfect sizes | `src/render/scale.ts` |
 | The style guide | `styleguide.html`, `src/styleguide.ts`, `src/styles/styleguide.css` |
 | Visual baselines | `tests/visual/__screenshots__` |
@@ -152,7 +154,7 @@ every other character is a palette key.
   (`outline` colour) and flipped for facing. The renderer, the sprite
   sheet, the manual PDF and the box art all read it.
 - `art/pixels.json`: names are `kind.name` (`icon.*`, `engine.*`,
-  `gem.heart`, `tile.*`, `glyph.*`, `arawn.*`, ...). `variants` override palette
+  `gem.heart`, `tile.*`, `glyph.*`, `arawn.*`, `map.*`, ...). `variants` override palette
   entries (the Heart's `lit` state); a single-colour map can be recoloured
   at draw time (`drawPixels(ctx, 'glyph.angry', x, y, PX, { color })`).
 
