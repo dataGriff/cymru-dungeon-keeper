@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 import { open, stage, tilePoint } from './lib';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 test('the wave preview shows who is coming, how many, and what each is after', async ({ page }) => {

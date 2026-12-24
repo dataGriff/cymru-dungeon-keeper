@@ -9,6 +9,7 @@ import * as levels from './en/levels.ts';
 import * as means from './en/means.ts';
 import * as mortals from './en/mortals.ts';
 import * as print from './en/print.ts';
+import * as scenes from './en/scenes.ts';
 import * as screens from './en/screens.ts';
 import * as tasks from './en/tasks.ts';
 import * as terms from './en/terms.ts';
@@ -16,4 +17,4 @@ import * as times from './en/times.ts';
 import * as veterans from './en/veterans.ts';
 import * as works from './en/works.ts';
 
-export const en = { ...beasts, ...desk, ...endings, ...hall, ...lessons, ...levels, ...log, ...means, ...mortals, ...print, ...screens, ...tasks, ...terms, ...times, ...veterans, ...works };
+export const en = { ...beasts, ...desk, ...endings, ...hall, ...lessons, ...levels, ...log, ...means, ...mortals, ...print, ...scenes, ...screens, ...tasks, ...terms, ...times, ...veterans, ...works };

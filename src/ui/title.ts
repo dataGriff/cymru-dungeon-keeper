@@ -35,6 +35,8 @@ export interface TitleMenu {
   language: { name(): string; change(): void } | null;
   /** The sound switch has been pressed here: the theme cannot be heard without it. */
   onSound(): void;
+  /** The opening has been asked for. */
+  onOpening(): void;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
   autosave: (() => string) | null;
   /** The slots with a hall in them. */
@@ -79,6 +81,8 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     menu.onSound();
     soundBtn.blur(); // as below
   });
+  const openingBtn = el('button', { className: 'btn btn--ghost btn--small', text: () => say('opening.label') });
+  openingBtn.addEventListener('click', () => menu.onOpening());
   const { language } = menu;
   const languageBtn = language && el('button', { className: 'btn btn--ghost btn--small', text: () => language.name() });
   languageBtn?.addEventListener('click', () => {
@@ -176,7 +180,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     el('p', { className: 'title-credits-foot', text: () => say('title.closeCredits') }),
   ]);
   const install = el('pre', { className: 'title-install hidden' });
-  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, soundBtn, ...(languageBtn ? [languageBtn] : []), options]), credits, install]);
+  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [openingBtn, creditsBtn, soundBtn, ...(languageBtn ? [languageBtn] : []), options]), credits, install]);
   const root = el('div', { className: 'title', label: () => say('title.label') }, [card]);
   root.setAttribute('role', 'dialog');
 

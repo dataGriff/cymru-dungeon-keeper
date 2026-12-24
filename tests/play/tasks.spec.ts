@@ -4,7 +4,10 @@ import { AUTO, PHONE, button, hall, open } from './lib';
 
 /** M12: what a hall is asked for besides being kept. */
 test('tasks are given at the briefing, followed in play, reported, and remembered on the level select', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
   await page.goto('/');
   await page.getByRole('button', { name: /^1\. The Cairn/ }).click();
   const brief = page.locator('.briefing-card');
@@ -49,7 +52,10 @@ test('six tasks put the light of the Hunt among the themes', async ({ page }) =>
 });
 
 test('the editor asks for them too', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
   await page.goto('/');
   await button(page, 'Editor').click();
   await page.getByLabel('Task 1').selectOption({ label: 'Nobody gets a hand into the Treasury.' });

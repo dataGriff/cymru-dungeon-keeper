@@ -3,7 +3,10 @@ import { type Page, expect, test } from '@playwright/test';
 import { PHONE, finger, hall, stage, tilePoint } from './lib';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 const where = async (page: Page, kind: string): Promise<number[][]> => (await hall(page)).state.entities.filter((e) => e.kind === kind).map((e) => [Math.round(e.x), Math.round(e.y)]);

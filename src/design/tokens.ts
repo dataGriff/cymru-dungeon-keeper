@@ -186,6 +186,16 @@ export const board = {
     shimmer: '#96afdc',
   },
   heart: { glow: '#ff5050', glowEdge: '#ff2828' },
+  /** Out of doors, which is only ever seen in the opening. */
+  outdoors: {
+    sky: ['#0c0e1e', '#121630', '#1a2142', '#263056'],
+    star: '#dfe6ff',
+    moon: '#e6ecf8',
+    moonShade: '#b4bed6',
+    hills: ['#1c2440', '#141a30', '#0c1020'],
+    grass: '#24304a',
+    night: '#5a6690',
+  },
 
   light: {
     /** The hall's own dark: low enough to hide, high enough that undug rock still reads. */

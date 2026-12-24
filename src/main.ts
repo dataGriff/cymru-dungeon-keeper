@@ -44,7 +44,9 @@ import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } fr
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
-import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
+import { playOpening } from './ui/opening';
+import type { Scene } from './ui/scene';
+import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, openingSeen, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setOpeningSeen, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { LANGUAGES, type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -1084,6 +1086,16 @@ function main(): void {
   });
 
   // ---------- title ----------
+  let scene: Scene | null = null;
+  const opening = async (last: () => string): Promise<void> => {
+    if (scene) return;
+    const from = document.activeElement;
+    scene = playOpening(app, settings.reducedMotion, last);
+    setOpeningSeen();
+    await scene.over;
+    scene = null;
+    if (from instanceof HTMLElement && from.isConnected) from.blur(); // so any key still leaves the title
+  };
   const bestLines = (seed: number): string[] => bestOf(seed).map((b) => say('title.aGame', { points: inFigures(b.score), waves: b.waves, time: inWords(b.time) }));
   const auto = slotInfo('auto');
   const otherLanguage = (): Lang => LANGUAGES.find((l) => l !== lang()) ?? 'en';
@@ -1099,6 +1111,7 @@ function main(): void {
     best: (seed) => bestLines(seed).slice(0, 1).map((b) => say('title.best', { what: b })).join(''),
     taught: taught(),
     onSound: () => void audio.toggle().then(showSound),
+    onOpening: () => void opening(() => say('scene.back')),
     language: LANGUAGES.length < 2 ? null : { name: () => LANG_NAMES[otherLanguage()], change: () => setLanguage(otherLanguage()) },
     autosave: typeof auto === 'object' ? () => say('title.hall', { hall: auto.level, wave: waveText(auto) }) : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
@@ -1119,7 +1132,10 @@ function main(): void {
       const level = CAMPAIGN[choice.index] ?? CAMPAIGN[0]!;
       teaching = choice.teach === true || (!quickLevel && !taught());
       if (quickLevel) startLevel(level);
-      else await descend(choice.index);
+      else {
+        if (choice.index === 0 && !openingSeen()) await opening(() => say('scene.goOn'));
+        await descend(choice.index);
+      }
     } else if (choice.mode === 'sandbox') {
       const level = generateSandbox(choice.seed);
       await showBriefing(app, level, null);
@@ -1180,7 +1196,7 @@ function main(): void {
       return best;
     }, state.grid.w);
     if (events.some((ev) => ev.kind === 'hit')) lastBlow = now;
-    if (!started) audio.score(TITLE, false);
+    if (!started) audio.score(scene?.music ?? TITLE, false);
     else audio.score(layersFor(state, (now - lastBlow) / 1000), holding);
     const t = still === null ? now / 1000 : 0;
     if (notice && now >= notice.until) {

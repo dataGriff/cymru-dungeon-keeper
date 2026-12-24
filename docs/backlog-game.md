@@ -1,6 +1,6 @@
 # Steward of Annwn — making it a better game
 
-Format: as `docs/backlog.md`. Created as issues #53 to #84 with `scripts/create-issues.sh dataGriff/cymru-dungeon-keeper docs/backlog-game.md`.
+Format: as `docs/backlog.md`. Created as issues #53 to #84 with `scripts/create-issues.sh dataGriff/cymru-dungeon-keeper docs/backlog-game.md`. M14 was added later, as #113 to #115.
 
 ## What this is based on
 
@@ -388,3 +388,44 @@ Acceptance
 - The Welsh is written or reviewed by a fluent speaker, not machine translated and shipped
 - Fonts cover every Welsh letter, the longest strings fit, and visual tests run in both languages
 - The manual and reference card are printed in both
+
+# M14 The story, shown
+
+The story is told on cards: a paragraph in the briefing, a paragraph at the end. Nothing opens the game, nothing happens between halls, and Arawn, whose hall it is, is never seen to leave it. These show it, using the figures, lighting and score there already are.
+
+## [M14] An opening: Arawn rides, and leaves you the keys
+labels: ui, render, content, audio
+A new player goes from the title art and the install joke to a briefing card. The premise, that Arawn has gone with the Hunt and left a steward to mind his hall, is one line on the title.
+
+Acceptance
+- A short scene in pixel art before the first hall: Arawn and the hounds, the riding out, the keys left by the Heart, the quiet, and boots on the stair
+- Seen once, the first time a player begins the campaign, and again from the title whenever it is asked for
+- Moves on by itself or at a press; one key or button skips all of it, and it says which
+- Held still under reduced motion, with no flash; every line is read out by a screen reader
+- Drawn from the figures and the design tokens, at whole art pixels, on a phone and on a desktop
+- Music from the score there is, and nothing told by sound alone
+- Every word comes from the language files, in both languages, and fits in both
+
+## [M14] The way down: a map between the halls
+labels: ui, render, content
+Winning a hall goes from one card to another. Nothing shows that the halls lie one below the next, or how far down the steward has come, and the story in a briefing shares its card with the tasks, the veterans and the sort of year.
+
+Acceptance
+- A cross-section of Annwn with the five halls in it, the ones held marked, the next one lit
+- After a win the marker goes down to the next hall while a line or two of story is told
+- The story and what is to be chosen (tasks, veterans, the sort of year) are two steps, and the second can be reached at once
+- A hall can be picked from the map as it can from the list on the title
+- One press skips it; still under reduced motion; works by keyboard and on a phone
+- Every word in both languages
+
+## [M14] Arawn comes home: an ending worth the last hall
+labels: ui, render, content, audio
+The Hunt comes in white light down the stair, and then the campaign ends on the same card as any other hall. Arawn's verdict is a paragraph.
+
+Acceptance
+- After the last hall, a scene: the Hunt is in, Arawn looks round his hall and says what he finds
+- What he finds is what happened: it differs by verdict, and names a veteran who came all the way down and any who fell
+- Losing the last hall has a short scene of its own, not a mock
+- The account and its figures follow, as they do now
+- Skippable, still under reduced motion, read out, in both languages
+- Seen again from the title once it has been earned

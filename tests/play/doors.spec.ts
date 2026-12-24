@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 import { finger, hall, PHONE, stage, tilePoint } from './lib';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 /** A corridor out of the chamber along row 8. */

@@ -20,6 +20,7 @@ import * as log from './cy/log.ts';
 import * as means from './cy/means.ts';
 import * as mortals from './cy/mortals.ts';
 import * as print from './cy/print.ts';
+import * as scenes from './cy/scenes.ts';
 import * as screens from './cy/screens.ts';
 import * as tasks from './cy/tasks.ts';
 import * as terms from './cy/terms.ts';
@@ -31,4 +32,4 @@ import type { Words } from './words.ts';
 /** Who wrote it or read it over. While this is empty the game does not offer Welsh. */
 export const REVIEWED_BY = '';
 
-export const cy: Words = { ...beasts, ...desk, ...endings, ...hall, ...lessons, ...levels, ...log, ...means, ...mortals, ...print, ...screens, ...tasks, ...terms, ...times, ...veterans, ...works };
+export const cy: Words = { ...beasts, ...desk, ...endings, ...hall, ...lessons, ...levels, ...log, ...means, ...mortals, ...print, ...scenes, ...screens, ...tasks, ...terms, ...times, ...veterans, ...works };

@@ -3,7 +3,10 @@ import { PHONE, button, finger, hall } from './lib';
 
 /** M12: the first hall teaches itself, by pointer, by touch and by keyboard. */
 async function begin(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
   await page.goto('/');
   await page.locator('.title-press').waitFor();
   await page.keyboard.press('x');
