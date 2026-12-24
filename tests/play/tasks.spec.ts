@@ -10,6 +10,7 @@ test('tasks are given at the briefing, followed in play, reported, and remembere
   });
   await page.goto('/');
   await page.getByRole('button', { name: /^1\. The Cairn/ }).click();
+  await button(page, 'Make ready').click();
   const brief = page.locator('.briefing-card');
   await expect(brief.locator('.task')).toHaveCount(3);
   await expect(brief).toContainText('The Heart is never struck.');

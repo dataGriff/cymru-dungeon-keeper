@@ -31,3 +31,18 @@ export const opening = {
     shown: 'A long stone stair with cold daylight at the top. A knight and three others are coming down it.',
   },
 };
+
+/** The map between the halls. `way` is told on the stair down to each, when it is gone down to from the hall above. */
+export const map = {
+  label: 'The way down',
+  halls: 'The halls',
+  go: 'Make ready',
+  back: 'Back to the map',
+  way: {
+    cairn: 'The door is under the third stone. It has been under the third stone for a very long time.',
+    seam: 'Below the cairn the stair goes on, and gets meaner. The Coblynau who cut it were paid by the yard.',
+    pool: 'The next stair is wet from the seventh step down. Nobody had mentioned it.',
+    court: 'Past the water there is music, and the stair is suddenly very clean. This is not a good sign.',
+    hunt: 'The last stair is wide enough for horses. It was cut for a king to come home by.',
+  },
+};

@@ -30,3 +30,17 @@ export const opening: Part<'opening'> = {
     shown: 'Grisiau carreg hir, a golau dydd oer ar y brig. Mae marchog a thri arall yn dod i lawr.',
   },
 };
+
+export const map: Part<'map'> = {
+  label: 'Y ffordd i lawr',
+  halls: 'Y neuaddau',
+  go: 'Paratoi',
+  back: 'Yn ôl i’r map',
+  way: {
+    cairn: 'Mae’r drws o dan y drydedd garreg. Mae wedi bod o dan y drydedd garreg ers amser maith iawn.',
+    seam: 'O dan y garnedd mae’r grisiau’n mynd yn eu blaen, ac yn culhau. Fesul llath y talwyd y Coblynau a’u torrodd.',
+    pool: 'Mae’r grisiau nesaf yn wlyb o’r seithfed gris i lawr. Ni soniodd neb am hynny.',
+    court: 'Heibio i’r dŵr mae cerddoriaeth, ac yn sydyn mae’r grisiau’n lân iawn. Nid yw hynny’n arwydd da.',
+    hunt: 'Mae’r grisiau olaf yn ddigon llydan i geffylau. Fe’u torrwyd er mwyn i frenin ddod adref ar eu hyd.',
+  },
+};

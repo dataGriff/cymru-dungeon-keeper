@@ -305,6 +305,90 @@
     background: var(--accent);
   }
 
+  /* The map between the halls: a picture with a button over each hall, and what is told of the one chosen. */
+  .map {
+    justify-content: center;
+  }
+  .map-picture {
+    position: relative;
+    flex: none;
+    line-height: 0;
+  }
+  .map .scene-picture {
+    cursor: default;
+  }
+  .map-hall {
+    position: absolute;
+    padding: 1px 5px;
+    font-family: var(--font-hud);
+    font-size: var(--fs-hud);
+    line-height: 1;
+    color: var(--text);
+    text-align: left;
+    vertical-align: top;
+    display: flex;
+    align-items: flex-start;
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .map-hall--right {
+    justify-content: flex-end;
+  }
+  .map-hall:disabled {
+    color: var(--text-disabled);
+    cursor: default;
+  }
+  .map-hall:hover:enabled {
+    border-color: var(--accent-dim);
+  }
+  .map-hall[aria-current] {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .map-words {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-5);
+    width: 100%;
+    max-width: 640px;
+    min-height: 0;
+  }
+  /* A long story scrolls inside itself, so the way on stays on the screen. */
+  .map-story {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .map-story .overlay-title {
+    margin-bottom: var(--sp-3);
+  }
+  .map-story .overlay-body {
+    margin-bottom: var(--sp-3);
+  }
+  .map-way {
+    font-style: italic;
+  }
+  .map-way:empty {
+    display: none;
+  }
+  .map-words .btn {
+    flex: none;
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .map {
+      flex-direction: row;
+    }
+    .map-words {
+      max-height: 100%;
+    }
+  }
+  .briefing-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-5);
+  }
+
   /* ---------- editor ---------- */
   .editor {
     margin: var(--sp-5) 0 var(--sp-4);

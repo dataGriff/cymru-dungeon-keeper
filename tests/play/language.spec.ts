@@ -55,6 +55,10 @@ test('nothing on the title, the briefing, the hall or its menus is written anywh
   expect(await english(page, true)).toEqual([]);
   expect(await cutOff(page)).toEqual([]);
   await page.locator('.title-menu .btn--level').nth(0).click();
+  await page.locator('.map').waitFor();
+  expect(await english(page)).toEqual([]);
+  expect(await cutOff(page)).toEqual([]);
+  await page.keyboard.press('Enter');
   await page.locator('.briefing-card').waitFor();
   expect(await english(page)).toEqual([]);
   await page.keyboard.press('Enter');
@@ -120,6 +124,9 @@ test('the Welsh fits on the title, in the briefing and in the editor', async ({ 
   await page.evaluate(() => document.fonts.ready);
   expect(await cutOff(page)).toEqual([]);
   await page.locator('.title-menu .btn--level').nth(0).click();
+  await page.locator('.map').waitFor();
+  expect(await cutOff(page)).toEqual([]);
+  await page.keyboard.press('Enter');
   await page.locator('.briefing-card').waitFor();
   expect(await cutOff(page)).toEqual([]);
   await page.goto('/?lang=cy');

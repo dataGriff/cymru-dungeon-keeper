@@ -5,7 +5,7 @@
  * still, and waits to be sent away.
  */
 import { say } from '../lang/say';
-import { SCENE_H, SCENE_W, type Paint } from '../render/opening';
+import { SCENE_H, SCENE_W, type Paint } from '../render/stage';
 import { el, tell } from './dom';
 import type { Layer } from './score';
 

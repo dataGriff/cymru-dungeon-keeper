@@ -24,12 +24,12 @@ test('a new player sees it before the first hall, and not again', async ({ page 
   await expect(line(page)).toContainText('boots on the stair');
   await expect(page.getByRole('button', { name: 'Skip (Esc)' })).toBeHidden();
   await page.getByRole('button', { name: 'Go down' }).click();
-  await expect(page.locator('.briefing-card')).toContainText('The Cairn');
+  await expect(page.locator('.map')).toContainText('The door is under the third stone');
 
   await page.reload();
   await cairn(page);
-  await expect(page.locator('.briefing-card')).toBeVisible();
-  await expect(page.locator('.scene')).toHaveCount(0);
+  await expect(page.locator('.map')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'The opening' })).toHaveCount(0);
 });
 
 test('one key leaves all of it, and the key does nothing else', async ({ page }) => {
@@ -37,16 +37,16 @@ test('one key leaves all of it, and the key does nothing else', async ({ page })
   await cairn(page);
   await page.locator('.scene').waitFor();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.scene')).toHaveCount(0);
-  await expect(page.locator('.briefing-card')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'The opening' })).toHaveCount(0);
+  await expect(page.locator('.map')).toBeVisible();
 });
 
 test('it is not in the way of a later hall, or of a player who was here before it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('annwn.campaign.v1', '2'));
   await page.goto('/');
   await cairn(page);
-  await expect(page.locator('.briefing-card')).toBeVisible();
-  await expect(page.locator('.scene')).toHaveCount(0);
+  await expect(page.locator('.map')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'The opening' })).toHaveCount(0);
 });
 
 test('the title shows it again, and is still there afterwards', async ({ page }) => {
@@ -54,11 +54,11 @@ test('the title shows it again, and is still there afterwards', async ({ page })
   await page.getByRole('button', { name: 'The opening' }).click();
   await page.locator('.scene').waitFor();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
-  await expect(page.locator('.scene')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'The opening' })).toHaveCount(0);
   await expect(page.locator('.title-press')).toBeVisible();
   // Any key still leaves the title, and goes where it did.
   await page.keyboard.press('Enter');
-  await expect(page.locator('.briefing-card')).toBeVisible();
+  await expect(page.locator('.map')).toBeVisible();
 });
 
 test('it moves, and goes on by itself', async ({ page }) => {
@@ -82,7 +82,7 @@ test('under reduced motion each picture is held, and waits', async ({ page }) =>
     await expect(page.locator('.scene-picture')).toHaveAttribute('aria-label', /\w{4,}/);
     await page.keyboard.press('ArrowRight');
   }
-  await expect(page.locator('.scene')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'The opening' })).toHaveCount(0);
 });
 
 test('nothing in it flashes: no picture is much lighter or darker than it was a moment ago more than three times a second', async ({ page }) => {

@@ -1153,6 +1153,20 @@
     ".II....gG.",
     ".......gG."
    ]
+  },
+  "map.lantern": {
+   "note": "Where the steward has got to, on the map between the halls.",
+   "palette": {"o": "#0b0a12", "b": "#8a90a0", "y": "#ffb45a", "Y": "#fff6d0"},
+   "rows": [
+    "..bbb..",
+    ".b...b.",
+    ".ooooo.",
+    ".oyyyo.",
+    ".oyYyo.",
+    ".oyYyo.",
+    ".oyyyo.",
+    ".ooooo."
+   ]
   }
  }
 }

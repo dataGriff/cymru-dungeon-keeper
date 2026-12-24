@@ -51,6 +51,7 @@ test('after a win, two veterans chosen in the briefing arrive in the next level,
   await page.locator('.title').waitFor();
   await page.keyboard.press('x');
   await page.getByRole('button', { name: /^Next: The Seam/ }).click();
+  await page.getByRole('button', { name: 'Make ready' }).click();
 
   const box = (name: string): ReturnType<typeof page.getByRole> => page.getByRole('checkbox', { name });
   await expect(page.getByRole('checkbox')).toHaveCount(3); // Eira has no rank
@@ -86,6 +87,7 @@ test('a spoiled roster does not stop a level from starting', async ({ page }) =>
   await page.reload();
   await page.locator('.title').getByRole('button', { name: /The Seam/ }).first().click();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Make ready' }).click();
   await page.getByRole('button', { name: 'Descend' }).click();
   await expect(page.locator('.hud')).toContainText('The Seam');
 });
