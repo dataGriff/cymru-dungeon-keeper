@@ -3,7 +3,7 @@
  * turning a grid back into a level that the loader accepts.
  */
 import { dayLine, endlessSchedule } from '../data/endless';
-import { worded } from '../lang/say';
+import { say, worded } from '../lang/say';
 import { type Level, validateLevel } from '../data/levels';
 import { PLAIN, SPENT } from '../data/endings';
 import { type Grid, Tile, createGrid, rowsFromGrid, setTile, tileAt } from './grid';
@@ -80,6 +80,13 @@ export interface LevelMeta {
   ending?: Level['ending'];
 }
 
+/** A level that cannot be played, and everything that is wrong with it. */
+export class Unsound extends Error {
+  constructor(readonly faults: string[]) {
+    super(say('faults.unsound', { why: faults.join('; ') }));
+  }
+}
+
 /** The editor's export: a grid plus metadata becomes a level the loader accepts. */
 export function levelFromGrid(g: Grid, meta: LevelMeta): Level {
   const level: Level = {
@@ -99,7 +106,7 @@ export function levelFromGrid(g: Grid, meta: LevelMeta): Level {
     ...(meta.tasks && meta.tasks.length > 0 ? { tasks: meta.tasks } : {}),
   };
   const errors = validateLevel(level);
-  if (errors.length > 0) throw new Error(`level is not sound: ${errors.join('; ')}`);
+  if (errors.length > 0) throw new Unsound(errors);
   return level;
 }
 
@@ -107,6 +114,6 @@ export function levelFromGrid(g: Grid, meta: LevelMeta): Level {
 export function parseLevel(json: string): Level {
   const level = JSON.parse(json) as Level;
   const errors = validateLevel(level);
-  if (errors.length > 0) throw new Error(`level is not sound: ${errors.join('; ')}`);
+  if (errors.length > 0) throw new Unsound(errors);
   return level;
 }

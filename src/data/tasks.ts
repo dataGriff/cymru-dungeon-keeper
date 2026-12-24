@@ -1,6 +1,6 @@
 /** Optional tasks: things a hall can be asked for besides being kept. What each means is checked in src/sim/tasks.ts. */
 
-import { type Line, line, sayLine, worded } from '../lang/say.ts';
+import { type Line, line, say, sayLine, worded } from '../lang/say.ts';
 
 /** `n` is how many, where there is a number in it. */
 export type Task =
@@ -24,17 +24,17 @@ export const MOST_TASKS = 3;
 /** What is wrong with a level's tasks, for a level out of a file. */
 export function taskErrors(tasks: unknown): string[] {
   if (tasks === undefined) return [];
-  if (!Array.isArray(tasks)) return ['tasks must be a list'];
-  const errors: string[] = tasks.length > MOST_TASKS ? [`no more than ${MOST_TASKS} tasks`] : [];
+  if (!Array.isArray(tasks)) return [say('faults.tasks')];
+  const errors: string[] = tasks.length > MOST_TASKS ? [say('faults.manyTasks', { n: MOST_TASKS })] : [];
   const seen = new Set<string>();
   for (const t of tasks as Partial<Record<'kind' | 'n', unknown>>[]) {
     const kind = t?.kind as TaskKind;
     if (!TASK_KINDS.includes(kind)) {
-      errors.push(`unknown task '${String(kind)}'`);
+      errors.push(say('faults.task', { what: String(kind) }));
       continue;
     }
-    if ((COUNTED as readonly TaskKind[]).includes(kind) && !(Number.isInteger(t.n) && (t.n as number) >= 0)) errors.push(`task '${kind}' needs a number`);
-    if (seen.has(kind)) errors.push(`task '${kind}' is asked for twice`);
+    if ((COUNTED as readonly TaskKind[]).includes(kind) && !(Number.isInteger(t.n) && (t.n as number) >= 0)) errors.push(say('faults.taskNumber', { what: kind }));
+    if (seen.has(kind)) errors.push(say('faults.taskTwice', { what: kind }));
     seen.add(kind);
   }
   return errors;

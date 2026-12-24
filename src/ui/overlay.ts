@@ -1,6 +1,7 @@
+import { onLang, say } from '../lang/say';
 import type { Report } from '../sim/book';
 import { type Score, inFigures } from '../sim/score';
-import { el } from './dom';
+import { el, tell } from './dom';
 
 export type OverlayMode = 'hidden' | 'won' | 'lost' | 'paused' | 'confirm';
 
@@ -11,11 +12,18 @@ export interface EndExtras {
   score?: Score & { best: { text: string; now: boolean }[]; share: string };
 }
 
+/** How a hall ended. `next` is a second button (the next level, say), if there is one. */
+export interface Account {
+  report: Report;
+  extra: EndExtras;
+  next?: { label: string; onNext: () => void };
+}
+
 export interface Overlay {
   root: HTMLElement;
   mode: OverlayMode;
-  /** How it ended. `next` is the label of a second button (e.g. the next level), if any. */
-  show(status: 'won' | 'lost', report: Report, extra: EndExtras, next?: { label: string; onNext: () => void }): void;
+  /** How it ended. The account is asked for again if the language is changed. */
+  show(status: 'won' | 'lost', account: () => Account): void;
   pause(): void;
   confirmRestart(): void;
   /** Say that the hall could not be saved, and let a second press leave anyway. */
@@ -23,7 +31,7 @@ export interface Overlay {
   hide(): void;
 }
 
-const TO_TITLE = 'Back to the title';
+const TO_TITLE = (): string => say('over.toTitle');
 
 /** The verdict or the blame, the figures, and the names. */
 const figures = (lines: readonly { what: string; is: string }[]): HTMLElement =>
@@ -31,7 +39,7 @@ const figures = (lines: readonly { what: string; is: string }[]): HTMLElement =>
 
 /** Copies the result, or, where the browser will not have it, shows it to be copied by hand. */
 function shareButton(text: string): HTMLElement {
-  const b = el('button', { className: 'btn btn--small', text: 'Copy the result' });
+  const b = el('button', { className: 'btn btn--small', text: say('over.copy') });
   const said = el('span', { className: 'account-copied' });
   said.setAttribute('role', 'status');
   b.addEventListener('click', () => {
@@ -40,23 +48,23 @@ function shareButton(text: string): HTMLElement {
       box.value = text;
       box.readOnly = true;
       box.rows = 3;
-      box.setAttribute('aria-label', 'The result');
+      box.setAttribute('aria-label', say('over.result'));
       b.replaceWith(box);
       box.select();
     };
     if (!('clipboard' in navigator)) byHand();
     else
       navigator.clipboard.writeText(text).then(() => {
-        said.textContent = 'Copied.';
+        said.textContent = say('over.copied');
       }, byHand);
   });
   return el('p', { className: 'account-sharing' }, [b, said]);
 }
 
 function scoreCard({ total, lines, best, share }: NonNullable<EndExtras['score']>): HTMLElement[] {
-  const list = el('ol', { className: 'account-best' }, best.map(({ text, now }) => el('li', { className: now ? 'is-now' : '', text: now ? `${text}, this time` : text })));
-  list.setAttribute('aria-label', 'The best of this seed');
-  return [el('p', { className: 'account-rank', text: `${inFigures(total)} points` }), figures(lines), ...(best.length > 0 ? [list] : []), shareButton(share)];
+  const list = el('ol', { className: 'account-best' }, best.map(({ text, now }) => el('li', { className: now ? 'is-now' : '', text: now ? say('over.bestNow', { game: text }) : text })));
+  list.setAttribute('aria-label', say('over.bestLabel'));
+  return [el('p', { className: 'account-rank', text: say('over.points', { points: inFigures(total) }) }), figures(lines), ...(best.length > 0 ? [list] : []), shareButton(share)];
 }
 
 function accountOf(r: Report, { honours, score }: EndExtras): HTMLElement[] {
@@ -70,21 +78,21 @@ function accountOf(r: Report, { honours, score }: EndExtras): HTMLElement[] {
   }
   if (r.blame) {
     out.push(
-      el('p', { className: 'account-blame' }, [el('strong', { text: 'What went wrong. ' }), r.blame.why]),
-      el('p', { className: 'account-blame' }, [el('strong', { text: 'Something to try. ' }), r.blame.try]),
+      el('p', { className: 'account-blame' }, [el('strong', { text: say('over.wrong') }), r.blame.why]),
+      el('p', { className: 'account-blame' }, [el('strong', { text: say('over.try') }), r.blame.try]),
     );
   }
   if (r.tasks.length > 0) {
-    const tasks = r.tasks.map(({ text, done }) => el('li', { className: `task task--${done ? 'done' : 'lost'}` }, [el('span', { text }), el('span', { className: 'task-now', text: done ? 'Done' : 'Not done' })]));
+    const tasks = r.tasks.map(({ text, done }) => el('li', { className: `task task--${done ? 'done' : 'lost'}` }, [el('span', { text }), el('span', { className: 'task-now', text: say(done ? 'over.done' : 'over.notDone') })]));
     const list = el('ul', { className: 'tasks account-tasks' }, tasks);
-    list.setAttribute('aria-label', 'Tasks');
+    list.setAttribute('aria-label', say('over.tasksLabel'));
     out.push(list);
   }
   out.push(...honours.map((text) => el('p', { className: 'account-honour', text })));
   out.push(figures(r.lines));
   if (r.gone.length > 0) {
     const names = el('ul', { className: 'account-gone' }, r.gone.map((text) => el('li', { text })));
-    names.setAttribute('aria-label', 'Creatures lost');
+    names.setAttribute('aria-label', say('over.goneLabel'));
     names.tabIndex = 0; // a long list scrolls inside itself, by keyboard too
     out.push(names);
   }
@@ -112,39 +120,49 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
     root.classList.remove('overlay--end');
   };
 
+  /** Draws the account up again. */
+  let again: () => void = () => undefined;
+  const fill = ({ report, extra, next }: Account): void => {
+    tell(toTitle, 'text', TO_TITLE);
+    tell(toTitle, 'title', '');
+    root.classList.remove('overlay-pause');
+    tell(title, 'text', report.title);
+    tell(body, 'text', report.text);
+    account.replaceChildren(...accountOf(report, extra));
+    account.classList.remove('hidden');
+    root.classList.add('overlay--end');
+    toTitle.classList.remove('hidden');
+    if (next) {
+      tell(primary, 'text', next.label);
+      primary.onclick = next.onNext;
+      tell(secondary, 'text', () => say('over.again'));
+      secondary.onclick = handlers.onRestart;
+      secondary.classList.remove('hidden');
+    } else if (report.verdict) {
+      // The end of the campaign: nothing follows but the title.
+      tell(primary, 'text', TO_TITLE);
+      primary.onclick = handlers.onTitle;
+      tell(secondary, 'text', () => say('over.again'));
+      secondary.onclick = handlers.onRestart;
+      secondary.classList.remove('hidden');
+      toTitle.classList.add('hidden');
+    } else {
+      tell(primary, 'text', () => say('over.retry'));
+      primary.onclick = handlers.onRestart;
+      secondary.classList.add('hidden');
+    }
+  };
+  onLang(() => {
+    if (overlay.mode === 'won' || overlay.mode === 'lost') again();
+  });
+
   const overlay: Overlay = {
     root,
     mode: 'hidden',
-    show(status, report, extra, next) {
+    show(status, account) {
       overlay.mode = status;
-      toTitle.textContent = TO_TITLE;
-      toTitle.title = '';
-      root.classList.remove('overlay-pause');
-      title.textContent = report.title;
-      body.textContent = report.text;
-      account.replaceChildren(...accountOf(report, extra));
-      account.classList.remove('hidden');
-      root.classList.add('overlay--end');
-      toTitle.classList.remove('hidden');
-      if (next) {
-        primary.textContent = next.label;
-        primary.onclick = next.onNext;
-        secondary.textContent = 'Play this hall again';
-        secondary.onclick = handlers.onRestart;
-        secondary.classList.remove('hidden');
-      } else if (report.verdict) {
-        // The end of the campaign: nothing follows but the title.
-        primary.textContent = TO_TITLE;
-        primary.onclick = handlers.onTitle;
-        secondary.textContent = 'Play this hall again';
-        secondary.onclick = handlers.onRestart;
-        secondary.classList.remove('hidden');
-        toTitle.classList.add('hidden');
-      } else {
-        primary.textContent = 'Take up the keys again';
-        primary.onclick = handlers.onRestart;
-        secondary.classList.add('hidden');
-      }
+      again = () => fill(account());
+      again();
       root.classList.toggle('overlay-lost', status === 'lost');
       root.classList.remove('hidden');
       primary.focus({ preventScroll: true }); // the account is read from the top
@@ -153,13 +171,13 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
     pause() {
       overlay.mode = 'paused';
       noAccount();
-      title.textContent = 'The hall holds its breath.';
-      body.textContent = 'Nothing moves below while the steward thinks, but marks and rooms may still be laid. The torches, being torches, carry on.';
-      primary.textContent = 'Resume (Space)';
+      tell(title, 'text', () => say('over.paused'));
+      tell(body, 'text', () => say('over.pausedText'));
+      tell(primary, 'text', () => say('over.resume'));
       primary.onclick = handlers.onResume;
       secondary.classList.add('hidden');
-      toTitle.textContent = TO_TITLE;
-      toTitle.title = 'Saves the hall first; Continue on the title comes back to it';
+      tell(toTitle, 'text', TO_TITLE);
+      tell(toTitle, 'title', () => say('over.toTitleTip'));
       toTitle.classList.remove('hidden');
       root.classList.remove('overlay-lost');
       root.classList.add('overlay-pause');
@@ -169,11 +187,11 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
       overlay.mode = 'confirm';
       noAccount();
       root.classList.remove('overlay-pause');
-      title.textContent = 'Give up the keys?';
-      body.textContent = 'The hall as it stands will be forgotten and the stair will be quiet again. The manual does not record attempts.';
-      primary.textContent = 'Start again';
+      tell(title, 'text', () => say('over.restart'));
+      tell(body, 'text', () => say('over.restartText'));
+      tell(primary, 'text', () => say('over.restartYes'));
       primary.onclick = handlers.onRestart;
-      secondary.textContent = 'Keep going';
+      tell(secondary, 'text', () => say('over.restartNo'));
       secondary.onclick = handlers.onResume;
       secondary.classList.remove('hidden');
       toTitle.classList.add('hidden');
@@ -182,7 +200,7 @@ export function createOverlay(handlers: { onRestart: () => void; onResume: () =>
       secondary.focus();
     },
     leaveUnsaved() {
-      toTitle.textContent = 'Could not save. Leave anyway?';
+      tell(toTitle, 'text', () => say('over.unsaved'));
     },
     hide() {
       overlay.mode = 'hidden';

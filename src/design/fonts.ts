@@ -46,8 +46,8 @@ const LATIN =
 const LATIN_EXT =
   'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF';
 
-/** The circumflexed w and y. */
-const WELSH = 'U+0174-0177';
+/** w and y with any accent Welsh puts on them. */
+const WELSH = 'U+0174-0178, U+1E80-1E85, U+1EF2-1EF3';
 
 const GEORGIA: Metrics = { unitsPerEm: 2048, ascent: 1878, descent: -449, lineGap: 0, avgWidth: 913 };
 const COURIER_NEW: Metrics = { unitsPerEm: 2048, ascent: 1705, descent: -615, lineGap: 0, avgWidth: 1229 };
@@ -64,8 +64,8 @@ export const FACES: Face[] = [
     fallback: { local: ['Georgia', 'Palatino Linotype'], metrics: GEORGIA },
   },
   {
-    // IM Fell English has no Latin Extended, so Welsh's Ŵ ŵ Ŷ ŷ come from a
-    // four-glyph subset of EB Garamond (OFL), never from a system font.
+    // IM Fell English has no Latin Extended, so its accented w and y come from a
+    // small subset of EB Garamond (OFL), never from a system font.
     family: 'IM Fell English',
     dir: 'im-fell-english',
     files: [

@@ -9,7 +9,7 @@ import {
   MANUAL_FIRST_PAGE,
   TRADES,
   type TradeKind, type HeroKind } from '../data/bestiary';
-import { say } from '../lang/say';
+import { onLang, say } from '../lang/say';
 import { DOORS, DOOR_ORDER, type DoorKind, isDoor } from '../data/doors';
 import { ENGINES, ENGINE_ORDER, type EngineKind } from '../data/engines';
 import { PAGED_ROOMS, type PagedRoom, ROOM_PAGES, isPagedRoom } from '../data/room-pages';
@@ -17,11 +17,11 @@ import { MANUAL_DOORS_FIRST_PAGE, MANUAL_ENGINES_FIRST_PAGE, MANUAL_MEANS_FIRST_
 import { MEANS, MEANS_ORDER, type MeansKind } from '../data/steward';
 import { RANKS, TRAIT_RANK, traitOf } from '../data/veterans';
 import { drawPixels, mapSize } from '../render/pixels';
-import { type Entity, isCreature, rankOf } from '../sim/entities';
+import { type Entity, isCreature, kindOf, rankOf } from '../sim/entities';
 import { crispSize } from '../render/scale';
 import { drawBeast, drawDoor, drawEngine } from '../render/sprites';
 import type { Pages } from '../sim/game';
-import { el } from './dom';
+import { el, tell } from './dom';
 import { type IconName, iconMap } from './icons';
 
 export interface Manual {
@@ -50,15 +50,11 @@ export interface ManualHandlers {
   onClose(): void;
 }
 
-const APPETITE_LABEL: Record<string, string> = {
-  none: 'None',
-  low: 'Low',
-  high: 'High',
-  ruinous: 'Ruinous',
-};
-
 /** The means are drawn with their toolbar icons. */
 const MEANS_ICON: Record<MeansKind | PagedRoom, IconName> = { cells: 'cells', cauldron: 'cauldron', hand: 'hand', horn: 'call', mend: 'mend', dark: 'dark', haste: 'haste', fall: 'fall' };
+
+const goldText = (n: number): string => say('units.gold', { n });
+const secondsText = (n: number): string => say('units.seconds', { n });
 
 const PORTRAIT = 112;
 const PORTRAIT_PX = 7; // 16x16 logical pixels at 7px = 112x112
@@ -71,37 +67,37 @@ export function createManual(h: ManualHandlers): Manual {
   let means: MeansKind | PagedRoom | null = null;
   const meansTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   meansTabs.setAttribute('role', 'tablist');
-  meansTabs.setAttribute('aria-label', "The Steward's Means");
+  tell(meansTabs, 'label', () => say('manual.means'));
   const meansButtons = new Map<MeansKind, HTMLButtonElement>();
   const roomTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   roomTabs.setAttribute('role', 'tablist');
-  roomTabs.setAttribute('aria-label', 'Rooms');
+  tell(roomTabs, 'label', () => say('manual.rooms'));
   const roomButtons = new Map<PagedRoom, HTMLButtonElement>();
   const engineTabs = el('div', { className: 'manual-tabs manual-tabs-engines' });
   engineTabs.setAttribute('role', 'tablist');
-  engineTabs.setAttribute('aria-label', 'Engines of the Hall');
+  tell(engineTabs, 'label', () => say('manual.engines'));
   const engineButtons = new Map<EngineKind | DoorKind, HTMLButtonElement>();
   const sectionLabel = el('div', { className: 'manual-section' });
-  const faded = el('p', { className: 'manual-faded hidden', text: 'The page is faded. Something must be seen in the hall before it can be read.' });
-  const notesFaded = el('p', { className: 'manual-faded hidden', text: 'The field notes are blank. They are written after a wave is weathered.' });
+  const faded = el('p', { className: 'manual-faded hidden', text: () => say('manual.faded') });
+  const notesFaded = el('p', { className: 'manual-faded hidden', text: () => say('manual.notesFaded') });
   // The emissary's card.
-  const tradeTitle = el('div', { className: 'manual-trade-title', text: 'A WORD WITH THE EMISSARY' });
-  const tradeText = el('p', { className: 'manual-trade-text', text: 'The emissary has terms, and a minute.' });
+  const tradeTitle = el('div', { className: 'manual-trade-title', text: () => say('manual.emissary').toUpperCase() });
+  const tradeText = el('p', { className: 'manual-trade-text', text: () => say('manual.emissaryText') });
   const tradeButtons = (Object.keys(TRADES) as TradeKind[]).map((k) => {
-    const b = el('button', { className: 'btn btn--ink', text: `${TRADES[k].label} · ${TRADES[k].cost}g`, title: TRADES[k].text });
+    const b = el('button', { className: 'btn btn--ink', text: () => say('manual.price', { what: TRADES[k].label, gold: TRADES[k].cost }), title: () => TRADES[k].text });
     b.addEventListener('click', () => h.onTrade(k));
     return b;
   });
   const trade = el('div', { className: 'manual-trade hidden' }, [tradeTitle, tradeText, el('div', { className: 'manual-trade-buttons' }, tradeButtons)]);
   // Whoever is in the cells, and what is to be done with them.
   const cellRows = el('div', { className: 'manual-cells' });
-  const cells = el('div', { className: 'manual-trade hidden' }, [el('div', { className: 'manual-trade-title', text: 'IN THE CELLS' }), cellRows]);
+  const cells = el('div', { className: 'manual-trade hidden' }, [el('div', { className: 'manual-trade-title', text: () => say('manual.cells').toUpperCase() }), cellRows]);
   cells.setAttribute('role', 'group');
-  cells.setAttribute('aria-label', 'In the cells');
+  tell(cells, 'label', () => say('manual.cells'));
   let cellsKey = '';
   const tabs = el('div', { className: 'manual-tabs' });
   tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Bestiary entries');
+  tell(tabs, 'label', () => say('manual.bestiaryLabel'));
   const portrait = el('canvas', { className: 'manual-portrait' });
   portrait.width = PORTRAIT;
   portrait.height = PORTRAIT;
@@ -118,11 +114,11 @@ export function createManual(h: ManualHandlers): Manual {
   const trait = el('p', { className: 'manual-roll hidden' });
   /** What brings one through the Portal. Shown on a faded page too, since that is when it is wanted. */
   const brings = el('p', { className: 'manual-brings hidden' });
-  const notesTitle = el('h3', { className: 'manual-notes-title', text: 'Field notes' });
+  const notesTitle = el('h3', { className: 'manual-notes-title', text: () => say('manual.notes') });
   const notes = el('ul', { className: 'manual-notes' });
   /** What the old story says, and what the manual has done to it. */
   const story = el('p', { className: 'manual-story hidden' });
-  const footnote = el('p', { className: 'manual-footnote', text: say('footnote') });
+  const footnote = el('p', { className: 'manual-footnote', text: () => say('footnote') });
   const page = el('div', { className: 'manual-page' }, [
     header,
     trade,
@@ -145,10 +141,10 @@ export function createManual(h: ManualHandlers): Manual {
     notesFaded,
     footnote,
   ]);
-  const close = el('button', { className: 'btn btn--primary manual-close', text: 'Back to the hall' });
+  const close = el('button', { className: 'btn btn--primary manual-close', text: () => say('manual.back') });
   close.addEventListener('click', h.onClose);
   const root = el('aside', { className: 'manual' }, [close, page]);
-  root.setAttribute('aria-label', 'The manual');
+  tell(root, 'label', () => say('manual.label'));
 
   const tabButtons = new Map<BeastKind, HTMLButtonElement>();
   let current: BeastKind = BESTIARY_ORDER[0] ?? 'coblyn';
@@ -170,7 +166,7 @@ export function createManual(h: ManualHandlers): Manual {
     roll.classList.add('hidden');
     brings.classList.add('hidden');
     trait.classList.add('hidden');
-    header.textContent = `${section.toUpperCase()} · p. ${pageNo}`;
+    header.textContent = say('manual.page', { section: section.toUpperCase(), n: pageNo });
     sectionLabel.textContent = section;
     faded.classList.add('hidden');
     flavour.classList.remove('hidden');
@@ -193,15 +189,15 @@ export function createManual(h: ManualHandlers): Manual {
     markTabs(kind);
     if (isDoor(kind)) {
       const { cost, hp, build } = DOORS[kind].stats;
-      openPlain('Engines of the Hall', MANUAL_DOORS_FIRST_PAGE + DOOR_ORDER.indexOf(kind), DOORS[kind], [['Cost', `${cost}g`], ['Labour', `${build}s`], ['Strength', String(hp)]]);
+      openPlain(say('manual.engines'), MANUAL_DOORS_FIRST_PAGE + DOOR_ORDER.indexOf(kind), DOORS[kind], [[say('manual.cost'), goldText(cost)], [say('manual.labour'), secondsText(build)], [say('manual.strength'), String(hp)]]);
       return;
     }
     const st = ENGINES[kind].stats;
-    openPlain('Engines of the Hall', MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind), ENGINES[kind], [
-      ['Cost', `${st.cost}g`],
-      ['Labour', `${st.build}s`],
+    openPlain(say('manual.engines'), MANUAL_ENGINES_FIRST_PAGE + ENGINE_ORDER.indexOf(kind), ENGINES[kind], [
+      [say('manual.cost'), goldText(st.cost)],
+      [say('manual.labour'), secondsText(st.build)],
       ...ENGINES[kind].figures.map(([k, v]): [string, string] => [k, v]),
-      ['Set again', `${st.reset}g`],
+      [say('manual.reset'), goldText(st.reset)],
     ]);
   };
 
@@ -212,12 +208,12 @@ export function createManual(h: ManualHandlers): Manual {
     markTabs(kind);
     if (isPagedRoom(kind)) {
       const { source = '', ...entry } = ROOM_PAGES[kind];
-      openPlain('Rooms', MANUAL_ROOMS_FIRST_PAGE + PAGED_ROOMS.indexOf(kind), entry, entry.figures);
-      story.textContent = `The story. ${source}`;
+      openPlain(say('manual.rooms'), MANUAL_ROOMS_FIRST_PAGE + PAGED_ROOMS.indexOf(kind), entry, entry.figures);
+      story.textContent = say('manual.story', { text: source });
       story.classList.toggle('hidden', source === '');
       return;
     }
-    openPlain("The Steward's Means", MANUAL_MEANS_FIRST_PAGE + MEANS_ORDER.indexOf(kind), MEANS[kind], MEANS[kind].figures);
+    openPlain(say('manual.means'), MANUAL_MEANS_FIRST_PAGE + MEANS_ORDER.indexOf(kind), MEANS[kind], MEANS[kind].figures);
   };
 
   /** A page-turn flourish, skipped when motion is reduced. */
@@ -236,8 +232,8 @@ export function createManual(h: ManualHandlers): Manual {
     const entry = BESTIARY[kind];
     const state = stateOf(kind);
     const pageNo = MANUAL_FIRST_PAGE + BESTIARY_ORDER.indexOf(kind);
-    header.textContent = `BESTIARY · p. ${pageNo}`;
-    sectionLabel.textContent = BESTIARY[kind].stats.allegiance === 'mortal' ? 'Mortals' : 'Denizens';
+    header.textContent = say('manual.page', { section: say('manual.bestiary').toUpperCase(), n: pageNo });
+    sectionLabel.textContent = BESTIARY[kind].stats.allegiance === 'mortal' ? say('manual.mortals') : say('manual.denizens');
     faded.classList.toggle('hidden', state !== 'unseen');
     flavour.classList.toggle('hidden', state === 'unseen');
     stats.classList.toggle('hidden', state === 'unseen');
@@ -245,7 +241,7 @@ export function createManual(h: ManualHandlers): Manual {
     notes.classList.toggle('hidden', state !== 'studied');
     notesFaded.classList.toggle('hidden', state !== 'seen');
     const { source = '' } = BESTIARY[kind];
-    story.textContent = `The story. ${source}`;
+    story.textContent = say('manual.story', { text: source });
     story.classList.toggle('hidden', state !== 'studied' || source === '');
     for (const [k, b] of tabButtons) b.tabIndex = k === kind ? 0 : -1;
     name.textContent = entry.name;
@@ -254,12 +250,12 @@ export function createManual(h: ManualHandlers): Manual {
     stats.replaceChildren();
     const st = entry.stats;
     const rows: [string, string][] = [
-      ['Vigour', String(st.hp)],
-      ['Blow', String(st.attack)],
-      ['Pace', st.speed.toFixed(1)],
-      ['Wage', st.wage === 0 ? '—' : `${st.wage}g`],
-      ['Appetite', APPETITE_LABEL[st.appetite] ?? st.appetite],
-      ['Allegiance', st.allegiance === 'hall' ? 'Hall' : 'Mortal'],
+      [say('manual.vigour'), String(st.hp)],
+      [say('manual.blow'), String(st.attack)],
+      [say('manual.pace'), st.speed.toFixed(1)],
+      [say('manual.wage'), st.wage === 0 ? '—' : goldText(st.wage)],
+      [say('manual.appetite'), say(`manual.appetites.${st.appetite}`)],
+      [say('manual.allegiance'), say(`manual.allegiances.${st.allegiance}`)],
     ];
     for (const [k, v] of rows) {
       stats.append(el('dt', { text: k }), el('dd', { text: v }));
@@ -267,10 +263,10 @@ export function createManual(h: ManualHandlers): Manual {
     notes.replaceChildren(...entry.notes.map((n) => el('li', { text: n })));
     const terms = GUESTS.find((k) => k === kind);
     brings.classList.toggle('hidden', !terms);
-    if (terms) brings.replaceChildren(el('strong', { text: 'What brings it. ' }), TERMS[terms].text);
+    if (terms) brings.replaceChildren(el('strong', { text: say('manual.brings') }), TERMS[terms].text);
     const learns = traitOf(kind);
     trait.classList.toggle('hidden', state !== 'studied' || learns === null);
-    trait.replaceChildren(el('strong', { text: `${RANKS[TRAIT_RANK]?.name ?? ''}. ` }), learns ?? '');
+    trait.replaceChildren(el('strong', { text: say('manual.learns', { rank: RANKS[TRAIT_RANK]?.name ?? '' }) }), learns ?? '');
     callRoll();
   };
 
@@ -278,16 +274,16 @@ export function createManual(h: ManualHandlers): Manual {
   let rollKey = '';
   const callRoll = (): void => {
     if (engine !== null || means !== null) return;
-    const here = hall.filter((e) => e.kind === current && e.name !== '').map((e) => (isCreature(e) ? `${e.name}, ${RANKS[rankOf(e)]?.name ?? ''}` : e.name));
+    const here = hall.filter((e) => e.kind === current && e.name !== '').map((e) => (isCreature(e) ? say('manual.veteran', { name: e.name, rank: RANKS[rankOf(e)]?.name ?? '' }) : e.name));
     const key = here.join(' · ');
     roll.classList.toggle('hidden', key === '');
     if (key === rollKey) return;
     rollKey = key;
-    roll.replaceChildren(el('strong', { text: 'In the hall. ' }), key);
+    roll.replaceChildren(el('strong', { text: say('manual.here') }), key);
   };
 
   for (const kind of BESTIARY_ORDER) {
-    const b = el('button', { className: 'btn btn--tab', text: BESTIARY[kind].name });
+    const b = el('button', { className: 'btn btn--tab', text: () => BESTIARY[kind].name });
     b.classList.toggle('is-unseen', stateOf(kind) === 'unseen');
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => open(kind));
@@ -313,21 +309,21 @@ export function createManual(h: ManualHandlers): Manual {
     tabs.append(b);
   }
   for (const kind of [...ENGINE_ORDER, ...DOOR_ORDER]) {
-    const b = el('button', { className: 'btn btn--tab', text: isDoor(kind) ? DOORS[kind].name : ENGINES[kind].name });
+    const b = el('button', { className: 'btn btn--tab', text: () => (isDoor(kind) ? DOORS[kind].name : ENGINES[kind].name) });
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => openEngine(kind));
     engineButtons.set(kind, b);
     engineTabs.append(b);
   }
   for (const kind of PAGED_ROOMS) {
-    const b = el('button', { className: 'btn btn--tab', text: ROOM_PAGES[kind].name });
+    const b = el('button', { className: 'btn btn--tab', text: () => ROOM_PAGES[kind].name });
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => openMeans(kind));
     roomButtons.set(kind, b);
     roomTabs.append(b);
   }
   for (const kind of MEANS_ORDER) {
-    const b = el('button', { className: 'btn btn--tab', text: MEANS[kind].name });
+    const b = el('button', { className: 'btn btn--tab', text: () => MEANS[kind].name });
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => openMeans(kind));
     meansButtons.set(kind, b);
@@ -339,6 +335,12 @@ export function createManual(h: ManualHandlers): Manual {
 
   let pagesKey = '';
   let emissaryKey = '';
+  onLang(() => {
+    cellsKey = rollKey = '';
+    if (engine) openEngine(engine);
+    else if (means) openMeans(means);
+    else open(current);
+  });
   return {
     root,
     open,
@@ -366,16 +368,18 @@ export function createManual(h: ManualHandlers): Manual {
         const focused = (document.activeElement as HTMLElement | null)?.dataset['plan'];
         cellRows.replaceChildren(
           ...s.prisoners.map((p) => {
-            const who = BESTIARY[p.who.kind].name;
+            const who = kindOf(p.who);
             const buttons = PLAN_ORDER.map((plan) => {
               const why = refusesTo(s, p, plan);
-              const pay = plan === 'ransom' ? ` · ${RANSOM[p.who.kind as HeroKind] ?? 0}g` : '';
-              const b = el('button', { className: 'btn btn--ink', text: `${PLANS[plan].label}${pay}`, title: why || `${PLANS[plan].text} ${Math.round(secondsFor(s, p, plan))}s.` });
+              const { label } = PLANS[plan];
+              const paid = plan === 'ransom';
+              const gold = RANSOM[p.who.kind as HeroKind] ?? 0;
+              const b = el('button', { className: 'btn btn--ink', text: paid ? say('manual.price', { what: label, gold }) : label, title: why || say('manual.planTip', { text: PLANS[plan].text, n: Math.round(secondsFor(s, p, plan)) }) });
               b.dataset['plan'] = `${p.who.id}:${plan}`;
               b.disabled = why !== '';
               b.classList.toggle('active', p.plan === plan);
               b.setAttribute('aria-pressed', String(p.plan === plan));
-              b.setAttribute('aria-label', `${PLANS[plan].label} the ${who}${pay}`);
+              b.setAttribute('aria-label', say(paid ? 'manual.planPaid' : 'manual.plan', { plan: label, who, gold }));
               b.addEventListener('click', () => h.onPrisoner(p.who.id, plan));
               return b;
             });
@@ -386,8 +390,8 @@ export function createManual(h: ManualHandlers): Manual {
       }
       s.prisoners.forEach((p, i) => {
         const line = cellRows.children[i]?.firstElementChild;
-        const doing = p.plan ? `${PLANS[p.plan].doing}, ${Math.ceil(p.left)}s.` : 'Nothing decided.';
-        const text = `${BESTIARY[p.who.kind].name}. ${doing}${p.hungry > CELLS.eats ? ' He is starving.' : ''}${guarded(s, p) ? '' : ' Nobody is guarding him.'}`;
+        const doing = p.plan ? say('manual.doing', { what: PLANS[p.plan].doing, n: Math.ceil(p.left) }) : say('manual.undecided');
+        const text = [say('manual.prisoner', { who: kindOf(p.who), doing }), p.hungry > CELLS.eats ? say('manual.starving') : '', guarded(s, p) ? '' : say('manual.unguarded')].filter(Boolean).join(' ');
         if (line && line.textContent !== text) line.textContent = text;
       });
     },

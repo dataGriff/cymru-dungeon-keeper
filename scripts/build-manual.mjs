@@ -8,8 +8,10 @@
  *
  * Writes dist/manual.pdf (A5, booklet-ready) and dist/reference-card.pdf
  * (one A5 landscape page). All creature, engine, room and wave text comes
- * from src/data; only the intro and colophon are written here, once.
+ * from src/data, and every word from src/lang: what is only in print is in
+ * src/lang/en/print.ts.
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,11 +27,21 @@ import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
 import { CAIRN, HERO_ROLES, SIEGE } from '../src/data/waves.ts';
-import { say } from '../src/lang/say.ts';
+import { REVIEWED_BY } from '../src/lang/cy.ts';
+import { say, setLang, worded } from '../src/lang/say.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const figures = loadFigures();
+const option = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+/** --lang cy prints the Welsh, as manual.cy.pdf; --lang long shows what would not fit. With neither, the English, and the Welsh once it is ready. */
+const LANG = option('--lang') ?? 'en';
+const OUT = option('--out') ?? join(root, 'dist');
+if (!['en', 'cy', 'long'].includes(LANG)) throw new Error(`no such language: ${LANG}`);
+setLang(LANG);
+const file = (name) => (LANG === 'en' ? `${name}.pdf` : `${name}.${LANG}.pdf`);
+/** The paragraphs and lists. */
+const PROSE = worded('print', {});
 
 // ---------------------------------------------------------------- PDF writer
 
@@ -78,18 +90,34 @@ const METRICS = {
     { ' ': 278, '.': 278, ',': 278, ':': 333, ';': 333, '-': 333, '·': 278, '’': 278, '/': 278, '&': 722, '(': 333, ')': 333 },
   ),
 };
+const bare = (text) => text.normalize('NFD').replace(/\p{M}/gu, '');
 function charWidth(ch, font) {
   if (font === 'F5') return 0.6;
   const m = METRICS[font] ?? METRICS.F1;
-  const base = ch === 'ŵ' ? 'w' : ch === 'Ŵ' ? 'W' : ch;
-  const w = m[base];
+  const w = m[ch] ?? m[bare(ch)]; // an accent takes no room
+
   if (w !== undefined) return w / 1000;
-  if (/[0-9]/.test(base)) return font === 'F4' ? 0.556 : 0.5;
+  if (/[0-9]/.test(ch)) return font === 'F4' ? 0.556 : 0.5;
   return 0.5;
 }
 const textWidth = (text, font, size) => [...text].reduce((w, ch) => w + charWidth(ch, font), 0) * size;
 
-/** WinAnsi has no w-with-circumflex; it is drawn as w plus a separate hat. */
+/**
+ * WinAnsi has no w with an accent, and not every y; each is drawn as the
+ * letter plus a separate mark: how large, half its width, and how far up it
+ * goes over a small letter and a capital.
+ */
+const MARKS = {
+  '\u0302': { mark: '^', size: 0.8, half: 0.17, small: 0.3, capital: 0.43 },
+  '\u0301': { mark: '´', size: 1, half: 0.166, small: 0, capital: 0.2 },
+  '\u0300': { mark: '`', size: 1, half: 0.166, small: 0, capital: 0.2 },
+  '\u0308': { mark: '¨', size: 1, half: 0.166, small: 0, capital: 0.2 },
+};
+/** The letter and the mark of one that has to be made by hand; nothing for any other. */
+function byHand(ch) {
+  const [letter, mark] = ch.codePointAt(0) > 255 ? ch.normalize('NFD') : '';
+  return MARKS[mark] ? { letter, ...MARKS[mark] } : undefined;
+}
 const WINANSI = {
   '—': 0x97,
   '–': 0x96,
@@ -108,15 +136,17 @@ function encode(text) {
     let b;
     if (cp < 128) b = cp;
     else if (WINANSI[ch] !== undefined) b = WINANSI[ch];
-    else if (ch === 'ŵ') b = 'w'.charCodeAt(0);
-    else if (ch === 'Ŵ') b = 'W'.charCodeAt(0);
+    else if (byHand(ch)) b = byHand(ch).letter.charCodeAt(0);
     else if (cp <= 255) b = cp;
-    else b = '?'.charCodeAt(0);
+    else throw new Error(`the printer has no “${ch}”, in “${text}”`);
     if (b === 0x28 || b === 0x29 || b === 0x5c) bytes.push(0x5c);
     bytes.push(b);
   }
   return Buffer.from(bytes);
 }
+
+/** For the title of the file, where there is no setting a hat by hand. */
+const ascii = (text) => text.normalize('NFD').replace(/[^\x20-\x7e]|[()\\]/g, '');
 
 const rgb = (c) => c.map((v) => v.toFixed(3)).join(' ');
 
@@ -138,29 +168,29 @@ class Doc {
   op(s) {
     this.cur.push(Buffer.isBuffer(s) ? s : Buffer.from(s, 'latin1'));
   }
-  /** Draw one line of text at baseline (x, y). Handles the circumflex on w. */
+  /** Draw one line of text at baseline (x, y). Sets by hand the accents the printer has not got. */
   text(x, y, str, font = 'F1', size = 10.5, color = [0.17, 0.13, 0.09]) {
     this.op(`BT /${font} ${size} Tf ${rgb(color)} rg 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (`);
     this.op(encode(str));
     this.op(') Tj ET\n');
     let dx = 0;
     for (const ch of str) {
-      const base = ch === 'ŵ' ? 'w' : ch === 'Ŵ' ? 'W' : ch;
-      if (base !== ch) {
-        const w = charWidth(base, font) * size;
-        const hatSize = size * 0.8;
-        const hx = x + dx + w / 2 - hatSize * 0.17;
-        const hy = y + size * (base === 'W' ? 0.5 : 0.3);
-        this.op(`BT /${font} ${hatSize} Tf ${rgb(color)} rg 1 0 0 1 ${hx.toFixed(2)} ${hy.toFixed(2)} Tm (^) Tj ET\n`);
+      const w = charWidth(ch, font) * size;
+      const made = byHand(ch);
+      if (made) {
+        const up = made.letter === made.letter.toUpperCase() ? made.capital : made.small;
+        this.op(`BT /${font} ${size * made.size} Tf ${rgb(color)} rg 1 0 0 1 ${(x + dx + w / 2 - size * made.size * made.half).toFixed(2)} ${(y + size * up).toFixed(2)} Tm (`);
+        this.op(encode(made.mark));
+        this.op(') Tj ET\n');
       }
-      dx += charWidth(base, font) * size;
+      dx += w;
     }
   }
   /** Text rotated 180 degrees, ending at (x, y). */
-  textUpsideDown(x, y, str, font = 'F1', size = 10.5, color = [0.17, 0.13, 0.09]) {
-    this.op(`BT /${font} ${size} Tf ${rgb(color)} rg -1 0 0 -1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (`);
-    this.op(encode(str));
-    this.op(') Tj ET\n');
+  textUpsideDown(x, y, str, font, size, color) {
+    this.op(`q -1 0 0 -1 ${x.toFixed(2)} ${y.toFixed(2)} cm\n`);
+    this.text(0, 0, str, font, size, color);
+    this.op('Q\n');
   }
   rect(x, y, w, h, color) {
     this.op(`${rgb(color)} rg ${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f\n`);
@@ -192,6 +222,14 @@ class Doc {
       y -= leading;
     }
     return y;
+  }
+  /** Nothing may be off the foot of the paper, where nobody would see it had gone. */
+  check() {
+    this.pages.forEach((page, i) => {
+      for (const [, y] of Buffer.concat(page).toString('latin1').matchAll(/1 0 0 1 [\d.-]+ ([\d.-]+) Tm/g)) {
+        if (Number(y) < 0) throw new Error(`page ${i + 1} runs off the foot of the paper`);
+      }
+    });
   }
   toBuffer() {
     const objects = [];
@@ -225,7 +263,7 @@ class Doc {
     const pagesIdReal = add(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
     if (pagesIdReal !== pagesId) throw new Error('pages object index mismatch');
     const catalogId = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
-    const infoId = add(`<< /Title (Steward of Annwn: The Manual) /Producer (scripts/build-manual.mjs) /Creator (Steward of Annwn) >>`);
+    const infoId = add(`<< /Title (${ascii(say('print.pdfTitle'))}) /Producer (scripts/build-manual.mjs) /Creator (${ascii(say('title.game'))}) >>`);
     const parts = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')];
     const offsets = [];
     let length = parts[0].length;
@@ -263,7 +301,7 @@ const sections = []; // { title, page }
 
 function header(title) {
   const y = A5.h - M + 8;
-  doc.text(M, y, 'STEWARD OF ANNWN · THE MANUAL', 'F4', 6.5, SOFT);
+  doc.text(M, y, say('print.running'), 'F4', 6.5, SOFT);
   const right = title.toUpperCase();
   doc.text(A5.w - M - textWidth(right, 'F4', 6.5), y, right, 'F4', 6.5, SOFT);
   doc.line(M, y - 5, A5.w - M, y - 5, RULE, 0.5);
@@ -272,14 +310,41 @@ function footer() {
   const n = String(doc.pageNumber);
   doc.text(A5.w / 2 - textWidth(n, 'F1', 9) / 2, M - 14, n, 'F1', 9, SOFT);
 }
+let running;
 function page(title) {
+  running = title;
   doc.newPage();
   header(title);
   footer();
   return A5.h - M - 22;
 }
+/**
+ * Draw something that must not be split: `draw` takes the height to start at
+ * and gives the height it ended at. If that is off the foot of the page it is
+ * taken back and drawn again at the top of the next, so a language longer than
+ * the English runs to more pages, not off the paper.
+ */
+function keep(y, draw, foot = M - 4) {
+  const before = doc.cur.length;
+  const end = draw(y);
+  if (end >= foot) return end;
+  doc.cur.length = before;
+  return draw(page(running));
+}
+/** The largest size, up to the one asked for, at which a line fits. */
+const snug = (text, font, size, width) => Math.min(size, (size * width) / Math.max(1, textWidth(text, font, size)));
+/** A list of notes, each with its point. */
+function notes(y, list, size, leading, gap) {
+  for (const n of list) {
+    y = keep(y, (y) => {
+      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
+      return doc.paragraph(M + 14, y - 10, n, { size, width: A5.w - 2 * M - 14, leading }) + gap;
+    });
+  }
+  return y;
+}
 function heading(y, text, size = 20) {
-  doc.text(M, y - size, text, 'F3', size, INK);
+  doc.text(M, y - size, text, 'F3', snug(text, 'F3', size, A5.w - 2 * M), INK);
   return y - size - 20;
 }
 function sub(y, text) {
@@ -300,65 +365,35 @@ function portrait(kind, x, y, px) {
   }
 }
 
-const COVER_STRAP =
-  'A manual for the keeping of a hall in Annwn, written for the steward who must keep it while its lord rides with the Hunt.';
 
-const INTRO = [
-  'You will have been told that this is a game. It is not; it is a post, and you have been given it because nobody else would take it. Arawn rides with the Hunt and will not be back before the mortals have heard he is gone, and they have heard already. They are on the stair.',
-  'The hall below the cairn is dug by Coblynau, lit by what the Heart gives off, and defended by whatever the portal sends when it judges the rooms good enough. It judges harshly. A Lair of four and a Hatchery of two will fetch the hounds; everything better wants more, and wants paying.',
-  'This manual is the only one. Keep it open. The pages on the creatures are copied from the one the Hunt left behind, and are the truth as far as it goes. The pages on the mortals are from the mortals’ own books, which is why they are so sure of themselves.',
-  'When the third wave is bones on the stair you may close it. Not before.',
-];
 
-const CONTROLS = [
-  ['Hand', 'G', 'Click a creature to lift it, or drag it; click a tile to set it down. Right-click sets down all you hold.'],
-  ['Dig', 'D', 'Mark rock for the Coblynau. Click or drag. Right-click, or click again, to unmark.'],
-  ['Lair', 'L', 'Paint onto floor. Click a Lair tile again, or right-click it, to sell for half.'],
-  ['Hatchery', 'H', 'Paint onto floor. Sell the same way.'],
-  ['Treasury', 'T', 'Paint onto floor. Selling a tile the vault cannot spare spills gold on the floor.'],
-  ['Pool', 'P', 'Paint onto floor. For the water-beasts.'],
-  ['Sparring', 'A', 'Paint onto floor. Idle creatures practise there.'],
-  ['Cells', 'X', 'Paint onto floor. Beaten mortals are kept there.'],
-  ['Cauldron', 'V', 'Set down whole on two tiles by two. Right-click it to sell for half.'],
-  ['Pit', 'I', 'Plan on floor; a Coblyn digs it. Click again to cancel before it is built.'],
-  ['Boulder', 'B', 'Plan at the top of a straight corridor. Cancel the same way.'],
-  ['Snare', 'S', 'Plan on floor. Cancel the same way.'],
-  ['Bell', 'K', 'Plan on floor, far out. Click any spent engine to clear it.'],
-  ['Hoard', 'O', 'Plan on floor, where mortals will see it.'],
-  ['Doors', 'J U', 'Oak and iron. Plan in a gap one tile wide. Click a hung one to turn the key; right-click to sell it.'],
-  ['Horn', 'N', 'Plant it on floor. Click it again, or right-click anywhere, to take it up.'],
-  ['Words', 'QWEF', 'Mend, Dark, Haste, Fall. Click where it is wanted; Haste needs no aiming. Right-click thinks better of it.'],
-  ['Call them', 'Y', 'Between waves: the next one comes at once, and Arawn pays for the time saved. The hall has twenty seconds first.'],
-  ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
-  ['Speed', '1 2 3', 'How fast the hall runs.'],
-  ['Restart', 'R', 'Asks first.'],
-  ['Sound', '—', 'The Sound button; the Mixer beneath the toolbar has master, ambient, music and effects.'],
-];
+/** Every tool and its key, in the order they are explained. */
+const CONTROLS = [['hand', 'G'], ['dig', 'D'], ['lair', 'L'], ['hatchery', 'H'], ['treasury', 'T'], ['pool', 'P'], ['sparring', 'A'], ['cells', 'X'], ['cauldron', 'V'], ['pit', 'I'], ['boulder', 'B'], ['snare', 'S'], ['bell', 'K'], ['hoard', 'O'], ['doors', 'J U'], ['horn', 'N'], ['words', 'QWEF'], ['call', 'Y'], ['pause', 'Space'], ['speed', '1 2 3'], ['restart', 'R'], ['sound', '—']].map(([id, key]) => ({ id, key, tool: say(`print.controls.${id}.name`), text: say(`print.controls.${id}.text`) }));
 
 /** The card gives the rooms, the engines and the clock a line each; it lists the first two beside this. */
-const keysOf = (tools) => CONTROLS.filter(([tool]) => tools.includes(tool)).map(([, key]) => key).join('');
-const ROOM_TOOLS = ['Lair', 'Hatchery', 'Treasury', 'Pool', 'Sparring', 'Cells', 'Cauldron'];
-const ENGINE_TOOLS = ['Pit', 'Boulder', 'Snare', 'Bell', 'Hoard'];
+const some = (ids) => CONTROLS.filter(({ id }) => ids.includes(id));
+const ROOM_TOOLS = some(['lair', 'hatchery', 'treasury', 'pool', 'sparring', 'cells', 'cauldron']);
+const ENGINE_TOOLS = some(['pit', 'boulder', 'snare', 'bell', 'hoard']);
+const together = (id, tools) => ({ id, key: tools.map(({ key }) => key).join(''), tool: say(`print.card.${id}.name`), text: say(`print.card.${id}.text`, { tools: tools.map(({ tool }) => tool).join(', ') }) });
 const CARD_CONTROLS = CONTROLS.flatMap((row) => {
-  if (row[0] === ROOM_TOOLS[0]) return [['Rooms', keysOf(ROOM_TOOLS), `Paint onto floor: ${ROOM_TOOLS.join(', ')}.`]];
-  if (row[0] === ENGINE_TOOLS[0]) return [['Engines', keysOf(ENGINE_TOOLS), `Plan on floor: ${ENGINE_TOOLS.join(', ')}.`]];
-  if (row[0] === 'Pause') return [['Time', '—', 'Space pauses, 1 2 3 set the speed, Y calls the next wave early for gold, and R starts again, asking first.']];
-  return [...ROOM_TOOLS, ...ENGINE_TOOLS, 'Call them', 'Speed', 'Restart', 'Sound'].includes(row[0]) ? [] : [row];
+  if (row === ROOM_TOOLS[0]) return [together('rooms', ROOM_TOOLS)];
+  if (row === ENGINE_TOOLS[0]) return [together('engines', ENGINE_TOOLS)];
+  if (row.id === 'pause') return [{ id: 'time', key: '—', tool: say('print.card.time.name'), text: say('print.card.time.text') }];
+  return [...ROOM_TOOLS, ...ENGINE_TOOLS].includes(row) || ['call', 'speed', 'restart', 'sound'].includes(row.id) ? [] : [row];
 });
 
 const ARRIVALS = [
-  ['Coblyn', 'Replaced from the portal while fewer than three remain.'],
+  [BESTIARY.coblyn.name, say('print.coblyn')],
   ...GUESTS.map((k) => [BESTIARY[k].name, TERMS[k].text]),
-  ['Tylwyth Teg emissary', 'When the vault holds 150 gold, and not twice in a row. Stays a minute.'],
+  [BESTIARY.teg.name, say('print.teg')],
 ];
 /** The same for the card, where there is a line for each. */
 const cardTerms = ({ rooms, gold, comesFor, many, tiles, only, beds }) => {
   const name = (key) => ROOMS.find((r) => r.key === key).name;
-  const needs = [...Object.entries(rooms).map(([k, n]) => `${name(k)} ${n}`), ...(gold ? [`${gold} gold`] : [])].join(', ');
-  return `${needs}. ${only ? `One only, ${beds} beds.` : `${many} per ${tiles} ${name(comesFor)}.`}`;
+  const needs = [...Object.entries(rooms).map(([k, n]) => say('print.card.needs', { room: name(k), n })), ...(gold ? [say('print.card.gold', { gold })] : [])].join(', ');
+  return only ? say('print.card.only', { needs, beds }) : say('print.card.many', { needs, n: many, tiles, room: name(comesFor) });
 };
-const CARD_ARRIVALS = [ARRIVALS[0], ...GUESTS.map((k) => [BESTIARY[k].name, cardTerms(TERMS[k])]), ['Tylwyth Teg emissary', 'When the vault holds 150. Stays a minute.']];
-const ARRIVAL_NOTE = 'Room sizes are the largest contiguous region of that room, not scattered tiles. The portal looks every seven seconds.';
+const CARD_ARRIVALS = [ARRIVALS[0], ...GUESTS.map((k) => [BESTIARY[k].name, cardTerms(TERMS[k])]), [BESTIARY.teg.name, say('print.card.teg')]];
 
 // ---- cover
 doc.newPage();
@@ -369,145 +404,145 @@ doc.line(M + 10, A5.h - M - 10, A5.w - M - 10, A5.h - M - 10, RULE, 1);
 doc.line(M + 10, M + 10, A5.w - M - 10, M + 10, RULE, 1);
 {
   let y = A5.h - 120;
-  doc.text(M + 14, y, 'STEWARD', 'F3', 44, INK);
+  doc.text(M + 14, y, say('print.cover.one'), 'F3', 44, INK);
   y -= 44;
-  doc.text(M + 14, y, 'OF ANNWN', 'F3', 44, INK);
+  doc.text(M + 14, y, say('print.cover.two'), 'F3', 44, INK);
   y -= 26;
-  doc.text(M + 14, y, 'THE MANUAL', 'F4', 12, SOFT);
+  doc.text(M + 14, y, say('print.cover.manual'), 'F4', 12, SOFT);
   portrait('cwn', A5.w / 2 - 64, y - 170, 8);
   y -= 200;
-  doc.paragraph(M + 14, y, COVER_STRAP, { font: 'F2', size: 11, width: A5.w - 2 * M - 28, color: INK });
-  doc.text(M + 14, M + 26, 'Hungovercoders · For one steward · Not to be lent', 'F4', 7, SOFT);
+  doc.paragraph(M + 14, y, say('print.cover.strap'), { font: 'F2', size: 11, width: A5.w - 2 * M - 28, color: INK });
+  doc.text(M + 14, M + 26, say('print.cover.foot'), 'F4', 7, SOFT);
 }
 
 // ---- a word from the steward
 let contentsPage;
 let contentsY;
 {
-  let y = page('A word from the steward');
-  sections.push({ title: 'A word from the steward', page: doc.pageNumber });
-  y = heading(y, 'A Word from the Steward');
-  for (const p of INTRO) y = body(y, p, { size: 11 }) - 6;
+  let y = page(say('print.sections.intro'));
+  sections.push({ title: say('print.sections.intro'), page: doc.pageNumber });
+  y = heading(y, say('print.headings.intro'));
+  for (const p of PROSE.intro) y = body(y, p, { size: 11 }) - 6;
   y -= 10;
-  y = sub(y, 'Contents');
+  y = sub(y, say('print.sections.contents'));
   contentsPage = doc.pageNumber;
   contentsY = y;
 }
 
 // ---- controls
 {
-  let y = page('Controls');
-  sections.push({ title: 'Controls', page: doc.pageNumber });
-  y = heading(y, 'Controls');
+  let y = page(say('print.sections.controls'));
+  sections.push({ title: say('print.sections.controls'), page: doc.pageNumber });
+  y = heading(y, say('print.sections.controls'));
   y =
-    body(y, 'One tool is active at a time. The board takes a mouse or a finger; a long press is a right-click.', {
+    body(y, say('print.controlsNote'), {
       font: 'F2',
       size: 10,
     }) - 8;
-  for (const [tool, key, text] of CONTROLS) {
-    doc.text(M, y - 10, tool, 'F3', 10.5, INK);
-    doc.text(M + 70, y - 10, key, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) + 5.5;
+  for (const { tool, key, text } of CONTROLS) {
+    y = keep(y, (y) => {
+      doc.text(M, y - 10, tool, 'F3', 10.5, INK);
+      doc.text(M + 70, y - 10, key, 'F5', 9.5, SOFT);
+      return doc.paragraph(M + 110, y - 10, text, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11 }) + 7.5;
+    });
   }
 }
 
 // ---- who arrives
 {
-  let y = page('Who arrives');
-  sections.push({ title: 'Who arrives, and when', page: doc.pageNumber });
-  y = heading(y, 'Who Arrives, and When');
-  y = body(y, ARRIVAL_NOTE, { font: 'F2', size: 10 }) - 10;
+  let y = page(say('print.sections.arrives'));
+  sections.push({ title: say('print.sections.arrivesWhen'), page: doc.pageNumber });
+  y = heading(y, say('print.headings.arrives'));
+  y = body(y, say('print.arrivalNote'), { font: 'F2', size: 10 }) - 10;
   for (const [who, rule] of ARRIVALS) {
-    doc.text(M, y - 11, who, 'F3', 11, INK);
-    y = doc.paragraph(M, y - 23, rule, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
+    y = keep(y, (y) => {
+      doc.text(M, y - 11, who, 'F3', 11, INK);
+      return doc.paragraph(M, y - 23, rule, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
+    });
   }
   y -= 4;
-  y = sub(y, 'Beds');
-  y = body(y, say('beds'), { size: 10, leading: 12.5 }) - 4;
-  y = sub(y, 'Wages');
-  body(
-    y,
-    'Every creature with a wage draws it from the Treasury on payday, every sixty seconds from the ninetieth. One missed payday makes a creature angry; a second and it leaves to find a hall that keeps its word. ' + say('crowd'),
-    { size: 10.5 },
-  );
+  y = keep(y, (y) => body(sub(y, say('print.beds')), say('beds'), { size: 10, leading: 12.5 }) - 4);
+  keep(y, (y) => body(sub(y, say('print.wages')), `${say('print.wagesText')} ${say('crowd')}`, { size: 10.5 }));
 }
 
 // ---- rooms
 {
-  let y = page('Rooms');
-  sections.push({ title: 'Rooms', page: doc.pageNumber });
-  y = heading(y, 'Rooms');
+  let y = page(say('print.sections.rooms'));
+  sections.push({ title: say('print.sections.rooms'), page: doc.pageNumber });
+  y = heading(y, say('print.sections.rooms'));
   y =
     body(
       y,
-      'Rooms are painted onto dug floor and sold back for half. A room is a region: tiles that touch. The creatures count the largest region, and the Treasury holds more per tile the larger the room.',
+      say('print.roomsNote'),
       { font: 'F2', size: 10 },
     ) - 10;
   for (const room of ROOMS.filter((r) => !isPagedRoom(r.key))) {
-    doc.text(M, y - 12, room.name, 'F3', 13, INK);
-    doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, `${room.cost} gold a tile`, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M, y - 24, `${room.text} ${room.large}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
+    y = keep(y, (y) => {
+      doc.text(M, y - 12, room.name, 'F3', 13, INK);
+      doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, say('print.aTile', { gold: room.cost }), 'F5', 9.5, SOFT);
+      return doc.paragraph(M, y - 24, `${room.text} ${room.large}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 4;
+    });
   }
   y -= 2;
-  y = sub(y, 'The emissary’s terms');
+  y = sub(y, say('print.trades'));
   for (const k of Object.keys(TRADES)) {
-    doc.text(M, y - 10, `${TRADES[k].label} · ${TRADES[k].cost}g`, 'F3', 10, INK);
-    y = doc.paragraph(M, y - 22, TRADES[k].text, { size: 9.5, width: A5.w - 2 * M }) - 4;
+    y = keep(y, (y) => {
+      doc.text(M, y - 10, say('manual.price', { what: TRADES[k].label, gold: TRADES[k].cost }), 'F3', 10, INK);
+      return doc.paragraph(M, y - 22, TRADES[k].text, { size: 9.5, width: A5.w - 2 * M }) - 4;
+    });
   }
 }
 
 // ---- the cells
 {
   const room = ROOMS.find((r) => r.key === 'cells');
-  let y = page('The Cells');
-  sections.push({ title: 'The Cells', page: doc.pageNumber });
-  y = heading(y, 'The Cells');
-  y = body(y, `${room.text} ${room.cost} gold a tile. ${room.large}`, { font: 'F2', size: 10 }) - 10;
+  let y = page(say('print.sections.cells'));
+  sections.push({ title: say('print.sections.cells'), page: doc.pageNumber });
+  y = heading(y, say('print.sections.cells'));
+  y = body(y, `${room.text} ${say('print.aTile', { gold: room.cost })}. ${room.large}`, { font: 'F2', size: 10 }) - 10;
   y = body(y, ROOM_PAGES.cells.flavour, { size: 10.5 }) - 10;
   for (const k of PLAN_ORDER) {
-    doc.text(M, y - 12, PLANS[k].label, 'F3', 13, INK);
-    doc.text(M + textWidth(PLANS[k].label, 'F3', 13) + 8, y - 12, `${PLANS[k].seconds} seconds`, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M, y - 26, PLANS[k].text, { size: 10.5, width: A5.w - 2 * M }) - 4;
+    y = keep(y, (y) => {
+      doc.text(M, y - 12, PLANS[k].label, 'F3', 13, INK);
+      doc.text(M + textWidth(PLANS[k].label, 'F3', 13) + 8, y - 12, say('print.seconds', { n: PLANS[k].seconds }), 'F5', 9.5, SOFT);
+      return doc.paragraph(M, y - 26, PLANS[k].text, { size: 10.5, width: A5.w - 2 * M }) - 4;
+    });
   }
-  y = sub(y - 4, 'What they will pay');
-  Object.entries(RANSOM).forEach(([k, gold], i) => {
-    const x = M + (i % 2) * 165;
-    doc.text(x, y - 12, BESTIARY[k].name, 'F1', 10.5, INK);
-    doc.text(x + 105, y - 12, `${gold} gold`, 'F5', 9.5, SOFT);
-    if (i % 2) y -= 15;
+  keep(y - 4, (y) => {
+    y = sub(y, say('print.ransoms'));
+    Object.entries(RANSOM).forEach(([k, gold], i) => {
+      const x = M + (i % 2) * 165;
+      doc.text(x, y - 12, BESTIARY[k].name, 'F1', snug(BESTIARY[k].name, 'F1', 10.5, 101), INK);
+      doc.text(x + 105, y - 12, say('print.gold', { n: gold }), 'F5', 9.5, SOFT);
+      if (i % 2) y -= 15;
+    });
+    return body(y - 10, say('print.stubborn'), { size: 10 });
   });
-  body(y - 10, 'A lord has a hall of his own and will not be persuaded to serve in yours. Nor will the bearer of a relic. The raiders with names cannot be held at all.', { size: 10 });
 }
 
 // ---- the cauldron
 {
   const e = ROOM_PAGES.cauldron;
-  let y = page('The Cauldron');
-  sections.push({ title: 'The Cauldron', page: doc.pageNumber });
+  let y = page(say('print.sections.cauldron'));
+  sections.push({ title: say('print.sections.cauldron'), page: doc.pageNumber });
   y = heading(y, e.name);
   y = body(y, e.gloss, { font: 'F2', size: 10 }) - 8;
   y = body(y, e.flavour, { size: 10.5 }) - 6;
   doc.text(M, y - 9, e.figures.map(([a, b]) => `${a} ${b}`.toUpperCase()).join('  ·  '), 'F4', 7, SOFT);
   y -= 18;
-  for (const n of e.notes) {
-    doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
-    y = doc.paragraph(M + 14, y - 10, n, { size: 10, width: A5.w - 2 * M - 14, leading: 12 }) + 3;
-  }
-  y = sub(y - 12, 'The story');
-  body(y, e.source, { font: 'F2', size: 10 });
+  y = notes(y, e.notes, 10, 12, 3);
+  keep(y - 12, (y) => body(sub(y, say('print.story')), e.source, { font: 'F2', size: 10 }));
 }
 
 // ---- bestiary pages
-const STAT_LABEL = { hp: 'Vigour', attack: 'Blow', speed: 'Pace', wage: 'Wage', appetite: 'Appetite', allegiance: 'Allegiance' };
-const APPETITE = { none: 'None', low: 'Low', high: 'High', ruinous: 'Ruinous' };
-const ALLEGIANCE = { hall: 'The Hall', mortal: 'Mortal', fair: 'The Fair Folk' };
+const STAT_LABEL = { hp: 'vigour', attack: 'blow', speed: 'pace', wage: 'wage', appetite: 'appetite', allegiance: 'allegiance' };
 const beastPages = {};
 function beastPage(kind, sectionTitle) {
   const e = BESTIARY[kind];
   let y = page(sectionTitle);
   beastPages[kind] = doc.pageNumber;
   portrait(kind, M, y - 100, 6);
-  doc.text(M + 110, y - 22, e.name, 'F3', 20, INK);
+  doc.text(M + 110, y - 22, e.name, 'F3', snug(e.name, 'F3', 20, A5.w - 2 * M - 110), INK);
   doc.paragraph(M + 110, y - 42, e.gloss, { font: 'F2', size: 11, width: A5.w - 2 * M - 110, color: SOFT });
   y -= 118;
   y = body(y, e.flavour, { size: 10.5 }) - 8;
@@ -518,249 +553,237 @@ function beastPage(kind, sectionTitle) {
     ['hp', String(st.hp)],
     ['attack', String(st.attack)],
     ['speed', st.speed.toFixed(1)],
-    ['wage', st.wage === 0 ? '—' : `${st.wage}g`],
-    ['appetite', APPETITE[st.appetite]],
-    ['allegiance', ALLEGIANCE[st.allegiance]],
+    ['wage', st.wage === 0 ? '—' : say('units.gold', { n: st.wage })],
+    ['appetite', say(`manual.appetites.${st.appetite}`)],
+    ['allegiance', say(`print.allegiances.${st.allegiance}`)],
   ];
   rows.forEach(([k, v], i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const x = M + col * ((A5.w - 2 * M) / 2);
     const yy = y - 12 - row * 15;
-    doc.text(x, yy, STAT_LABEL[k].toUpperCase(), 'F4', 7, SOFT);
+    doc.text(x, yy, say(`manual.${STAT_LABEL[k]}`).toUpperCase(), 'F4', 7, SOFT);
     doc.text(x + 70, yy, v, 'F5', 10, INK);
   });
   y -= 12 + 3 * 15;
   doc.line(M, y, A5.w - M, y, RULE, 0.5);
   y -= 6;
-  y = sub(y, 'Field notes');
-  for (const n of e.notes) {
-    doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
-    y = doc.paragraph(M + 14, y - 10, n, { size: 10, width: A5.w - 2 * M - 14, leading: 12.5 }) - 2;
-  }
+  y = sub(y, say('manual.notes'));
+  y = notes(y, e.notes, 10, 12.5, e.source ? 6 : -2);
   if (e.source) {
-    y = sub(y - 2, 'The story');
-    doc.paragraph(M, y - 10, e.source, { font: 'F2', size: 9, width: A5.w - 2 * M, leading: 11, color: SOFT });
+    const story = (y) => doc.paragraph(M, sub(y, say('print.story')), e.source, { font: 'F2', size: 9, width: A5.w - 2 * M, leading: 11, color: SOFT });
+    keep(y - 2, story, M + 26); // clear of the footnote
   }
   doc.paragraph(M, M + 18, say('footnote'), { font: 'F2', size: 7.5, width: A5.w - 2 * M, leading: 9, color: SOFT });
 }
 const denizens = BESTIARY_ORDER.filter((k) => BESTIARY[k].stats.allegiance !== 'mortal');
 const mortals = BESTIARY_ORDER.filter((k) => BESTIARY[k].stats.allegiance === 'mortal');
-sections.push({ title: 'Denizens', page: doc.pageNumber + 1 });
-for (const k of denizens) beastPage(k, 'Denizens');
-sections.push({ title: 'Mortals', page: doc.pageNumber + 1 });
-for (const k of mortals) beastPage(k, 'Mortals');
+sections.push({ title: say('manual.denizens'), page: doc.pageNumber + 1 });
+for (const k of denizens) beastPage(k, say('manual.denizens'));
+sections.push({ title: say('manual.mortals'), page: doc.pageNumber + 1 });
+for (const k of mortals) beastPage(k, say('manual.mortals'));
 
 // ---- engines of the hall
-sections.push({ title: 'Engines of the Hall', page: doc.pageNumber + 1 });
+sections.push({ title: say('manual.engines'), page: doc.pageNumber + 1 });
 {
-  let y = page('Engines of the Hall');
-  y = heading(y, 'Engines of the Hall');
+  let y = page(say('manual.engines'));
+  y = heading(y, say('manual.engines'));
   y =
     body(
       y,
-      `Planned on floor and paid for at once; a Coblyn builds each over a few seconds. Planning on an unbuilt engine cancels it with a refund. A sprung engine stays as a spent frame until a Coblyn sets it again, for a little gold, when no mortal is near. A mortal who is held or slowed takes ${Math.round((EXPOSED - 1) * 100)}% more from every blow, so lay them together.`,
+      say('print.enginesNote', { n: Math.round((EXPOSED - 1) * 100) }),
       { font: 'F2', size: 10 },
     ) - 6;
   for (const k of ENGINE_ORDER) {
     const e = ENGINES[k];
-    if (y < 170) y = page('Engines of the Hall');
-    doc.text(M, y - 14, e.name, 'F3', 15, INK);
-    doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
-    y = body(y - 42, e.flavour, { size: 10 }) - 2;
-    const st = e.stats;
-    const figures = [`${st.cost} gold`, `${st.reset} to set again`, `${st.build}s labour`, ...e.figures.map(([a, b]) => `${a} ${b}`)];
-    doc.text(M, y - 9, figures.join('  ·  ').toUpperCase(), 'F4', 7, SOFT);
-    y -= 14;
-    for (const n of e.notes) {
-      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
-      y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) - 1;
-    }
+    if (y < 170) y = page(say('manual.engines'));
+    y = keep(y, (y) => {
+      doc.text(M, y - 14, e.name, 'F3', 15, INK);
+      doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
+      y = body(y - 42, e.flavour, { size: 10 }) - 2;
+      const st = e.stats;
+      const figures = [say('print.gold', { n: st.cost }), say('print.reset', { n: st.reset }), say('print.labour', { n: st.build }), ...e.figures.map(([a, b]) => `${a} ${b}`)];
+      doc.text(M, y - 9, figures.join('  ·  ').toUpperCase(), 'F4', 7, SOFT);
+      return y - 14;
+    });
+    y = notes(y, e.notes, 9.5, 11.5, -1);
     y -= 10;
   }
-if (y < 330) y = page('Engines of the Hall');
-  y = heading(y, 'Doors', 16);
-  y = body(y, 'Hung in a gap one tile wide, and opened by everyone who lives here. A mortal weighs what it would take to break one against walking round by another corridor, or tunnelling. The Coblynau mend a battered one, for up to half its price, when no mortal is near.', { font: 'F2', size: 10 }) - 6;
+  if (y < 330) y = page(say('manual.engines'));
+  y = heading(y, say('print.doors'), 16);
+  y = body(y, say('print.doorsNote'), { font: 'F2', size: 10 }) - 6;
   for (const k of DOOR_ORDER) {
     const d = DOORS[k];
-    if (y < 170) y = page('Engines of the Hall');
-    doc.text(M, y - 14, d.name, 'F3', 15, INK);
-    doc.paragraph(M, y - 28, d.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
-    y = body(y - 42, d.flavour, { size: 10 }) - 2;
-    doc.text(M, y - 9, `${d.stats.cost} gold  ·  ${d.stats.build}s labour  ·  ${d.stats.hp} strength`.toUpperCase(), 'F4', 7, SOFT);
-    y -= 14;
-    for (const n of d.notes) {
-      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
-      y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) - 1;
-    }
+    if (y < 170) y = page(say('manual.engines'));
+    y = keep(y, (y) => {
+      doc.text(M, y - 14, d.name, 'F3', 15, INK);
+      doc.paragraph(M, y - 28, d.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
+      y = body(y - 42, d.flavour, { size: 10 }) - 2;
+      doc.text(M, y - 9, [say('print.gold', { n: d.stats.cost }), say('print.labour', { n: d.stats.build }), say('print.strength', { n: d.stats.hp })].join('  ·  ').toUpperCase(), 'F4', 7, SOFT);
+      return y - 14;
+    });
+    y = notes(y, d.notes, 9.5, 11.5, -1);
     y -= 10;
   }
 }
 
 // ---- veterans
-sections.push({ title: 'Veterans', page: doc.pageNumber + 1 });
+sections.push({ title: say('print.sections.veterans'), page: doc.pageNumber + 1 });
 {
-  let y = page('Veterans');
-  y = heading(y, 'Veterans');
+  let y = page(say('print.sections.veterans'));
+  y = heading(y, say('print.sections.veterans'));
   y =
     body(
       y,
-      `Everything that answers the portal has a name, and the ones that live learn something. They learn it by fighting, and by being there when the stair goes quiet. Rank is shown as pips at a creature’s feet. Up to ${FOLLOWERS} with a rank may follow the steward to the next hall.`,
+      say('print.veteransNote', { n: FOLLOWERS }),
       { font: 'F2', size: 10 },
     ) - 10;
   RANKS.forEach((r, i) => {
     doc.text(M, y - 12, r.name, 'F3', 12, INK);
-    doc.text(M + 90, y - 12, i === 0 ? 'no pips' : i === 1 ? '1 pip' : `${i} pips`, 'F5', 9.5, SOFT);
-    doc.text(M + 150, y - 12, i === 0 ? 'as they come' : `+${Math.round((r.vigour - 1) * 100)}% vigour, +${Math.round((r.blow - 1) * 100)}% blow, at ${r.xp}`, 'F1', 10, INK);
+    doc.text(M + 90, y - 12, say('print.pips', { n: i }), 'F5', 9.5, SOFT);
+    doc.text(M + 150, y - 12, i === 0 ? say('print.newcome') : say('print.rank', { vigour: Math.round((r.vigour - 1) * 100), blow: Math.round((r.blow - 1) * 100), xp: r.xp }), 'F1', 10, INK);
     y -= 18;
   });
   y -= 14;
-  y = sub(y, `What a ${RANKS[TRAIT_RANK].name} learns`);
+  y = sub(y, say('print.learns', { rank: RANKS[TRAIT_RANK].name }));
   for (const [k, text] of Object.entries(TRAITS)) {
-    doc.text(M, y - 12, BESTIARY[k].name, 'F3', 11, INK);
-    y = doc.paragraph(M + 90, y - 12, text, { size: 10, width: A5.w - 2 * M - 90, leading: 12 }) - 4;
+    y = keep(y, (y) => {
+      doc.text(M, y - 12, BESTIARY[k].name, 'F3', 11, INK);
+      return doc.paragraph(M + 90, y - 12, text, { size: 10, width: A5.w - 2 * M - 90, leading: 12 }) - 4;
+    });
   }
   y -= 8;
-  y = sub(y, 'Experience');
-  body(
-    y,
-    `Half a point for each point of vigour taken off a mortal, ${XP.wave} for each wave seen out, and ${SPARRING.xp} for a bout on the Sparring Floor, which costs ${SPARRING.cost} gold and teaches nothing past ${RANKS[SPARRING.upTo].name}. Nobody spars when the hall is down to its last ${SPARRING.reserve} gold.`,
+  keep(y, (y) => body(
+    sub(y, say('print.experience')),
+    say('print.experienceText', { wave: XP.wave, bout: SPARRING.xp, cost: SPARRING.cost, rank: RANKS[SPARRING.upTo].name, reserve: SPARRING.reserve }),
     { size: 10.5 },
-  );
+  ));
 }
 
 // ---- the steward's means
-sections.push({ title: 'The Steward’s Means', page: doc.pageNumber + 1 });
+sections.push({ title: say('print.means'), page: doc.pageNumber + 1 });
 {
-  let y = page('The Steward’s Means');
-  y = heading(y, 'The Steward’s Means');
+  let y = page(say('print.means'));
+  y = heading(y, say('print.means'));
   y =
     body(
       y,
-      `The hand is free. The horn is paid for in gold. The words are paid for in awen, which is the old name for the breath a poet waits for: it gathers at the Heart by itself, about ${Math.round(AWEN.battle / AWEN.rest)} times as fast while mortals are in the hall, never past ${AWEN.cap}, and nobody has ever sold any. The words come to a steward one at a time, hall by hall.`,
+      say('print.meansNote', { n: Math.round(AWEN.battle / AWEN.rest), cap: AWEN.cap }),
       { font: 'F2', size: 10 },
     ) - 6;
   for (const k of MEANS_ORDER) {
     const e = MEANS[k];
-    if (y < 215) y = page('The Steward’s Means');
-    doc.text(M, y - 14, e.name, 'F3', 15, INK);
-    doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
-    y = body(y - 42, e.flavour, { size: 10 }) - 2;
-    doc.text(M, y - 9, e.figures.map(([a, b]) => `${a} ${b}`.toUpperCase()).join('  ·  '), 'F4', 7, SOFT);
-    y -= 14;
-    for (const n of e.notes) {
-      doc.text(M + 4, y - 10, '·', 'F3', 11, INK);
-      y = doc.paragraph(M + 14, y - 10, n, { size: 9.5, width: A5.w - 2 * M - 14, leading: 11.5 }) + 5;
-    }
+    if (y < 215) y = page(say('print.means'));
+    y = keep(y, (y) => {
+      doc.text(M, y - 14, e.name, 'F3', 15, INK);
+      doc.paragraph(M, y - 28, e.gloss, { font: 'F2', size: 10, width: A5.w - 2 * M, color: SOFT });
+      y = body(y - 42, e.flavour, { size: 10 }) - 2;
+      doc.text(M, y - 9, e.figures.map(([a, b]) => `${a} ${b}`.toUpperCase()).join('  ·  '), 'F4', 7, SOFT);
+      return y - 14;
+    });
+    y = notes(y, e.notes, 9.5, 11.5, 5);
     y -= 14;
   }
 }
 
 // ---- waves
-const GATE_NAMES = ['west', 'east', 'third', 'fourth'];
-const SHORT = {
-  knight: 'Knight',
-  priest: 'Priest',
-  lord: 'Lord',
-  levy: 'Levy',
-  relic: 'Reliquary bearer',
-  robber: 'Tomb-robber',
-  sapper: 'Sapper',
-  harper: 'Harper',
-  amaethon: 'Amaethon',
-  gwydion: 'Gwydion',
-  hafgan: 'Hafgan',
-};
 function composition(w, short = false) {
   const counts = {};
   for (const h of w.heroes) counts[h] = (counts[h] ?? 0) + 1;
   return Object.entries(counts)
-    .map(([k, n]) => `${n}× ${short ? SHORT[k] : BESTIARY[k].name}`)
+    .map(([k, n]) => `${n}× ${short ? say(`print.short.${k}`) : BESTIARY[k].name}`)
     .join(', ');
 }
-sections.push({ title: 'Waves', page: doc.pageNumber + 1 });
+sections.push({ title: say('print.sections.waves'), page: doc.pageNumber + 1 });
 {
-  let y = page('Waves');
-  y = heading(y, 'Waves');
+  let y = page(say('print.sections.waves'));
+  y = heading(y, say('print.sections.waves'));
   y =
-    body(y, 'Mortals come down the stair on a clock. The hall shows you the next wave as figures above the board, and beside each a sign for what it is after: the Heart, your gold, your strongest creature, your engines, or your creatures’ sleep. These are two of the schedules.', {
+    body(y, say('print.wavesNote'), {
       font: 'F2',
       size: 10,
     }) - 8;
   for (const sched of [CAIRN, SIEGE]) {
     y = sub(y, say(`schedules.${sched.name}`));
-    doc.text(M, y - 9, 'WAVE', 'F4', 7, SOFT);
-    doc.text(M + 40, y - 9, 'AT', 'F4', 7, SOFT);
-    doc.text(M + 75, y - 9, 'GATE', 'F4', 7, SOFT);
-    doc.text(M + 110, y - 9, 'WHO', 'F4', 7, SOFT);
+    doc.text(M, y - 9, say('print.table.wave'), 'F4', 7, SOFT);
+    doc.text(M + 40, y - 9, say('print.table.at'), 'F4', 7, SOFT);
+    doc.text(M + 75, y - 9, say('print.table.gate'), 'F4', 7, SOFT);
+    doc.text(M + 110, y - 9, say('print.table.who'), 'F4', 7, SOFT);
     y -= 12;
     sched.waves.forEach((w, i) => {
-      doc.text(M, y - 10, String(i + 1), 'F5', 9.5, INK);
-      doc.text(M + 40, y - 10, `${w.at}s`, 'F5', 9.5, INK);
-      doc.text(M + 75, y - 10, GATE_NAMES[w.gate] ?? String(w.gate), 'F5', 9.5, INK);
-      y = doc.paragraph(M + 110, y - 10, composition(w), { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 1;
+      y = keep(y, (y) => {
+        doc.text(M, y - 10, String(i + 1), 'F5', 9.5, INK);
+        doc.text(M + 40, y - 10, say('units.seconds', { n: w.at }), 'F5', 9.5, INK);
+        doc.text(M + 75, y - 10, say(`print.gates.${w.gate}`), 'F5', 9.5, INK);
+        return doc.paragraph(M + 110, y - 10, composition(w), { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 1;
+      });
     });
     y -= 8;
   }
-  y = sub(y, 'What each mortal is for');
-  for (const [k, role] of Object.entries(HERO_ROLES)) {
-    doc.text(M, y - 10, BESTIARY[k].name, 'F3', 9.5, INK);
-    y = doc.paragraph(M + 110, y - 10, role, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 1;
-  }
+  y = keep(y, (y) => {
+    y = sub(y, say('print.roles'));
+    for (const [k, role] of Object.entries(HERO_ROLES)) {
+      doc.text(M, y - 10, BESTIARY[k].name, 'F3', 9.5, INK);
+      y = doc.paragraph(M + 110, y - 10, role, { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 1;
+    }
+    return y;
+  });
 }
 
 // ---- notes
-sections.push({ title: 'Notes', page: doc.pageNumber + 1 });
+sections.push({ title: say('print.sections.notes'), page: doc.pageNumber + 1 });
 {
-  let y = page('Notes');
-  y = heading(y, 'Notes');
-  y =
-    body(y, 'For the steward’s own hand: which corridor the knight took, which seed the Afanc liked, what the Pwca stole.', {
-      font: 'F2',
-      size: 10,
-    }) - 10;
-  while (y > M + 30) {
-    doc.line(M, y, A5.w - M, y, [0.6, 0.5, 0.38], 0.4);
-    y -= 18;
-  }
+  /** One page, or as many as make the book a whole number of folded sheets, with one more to come. */
+  do {
+    let y = page(say('print.sections.notes'));
+    y = heading(y, say('print.sections.notes'));
+    y =
+      body(y, say('print.notesNote'), {
+        font: 'F2',
+        size: 10,
+      }) - 10;
+    while (y > M + 30) {
+      doc.line(M, y, A5.w - M, y, [0.6, 0.5, 0.38], 0.4);
+      y -= 18;
+    }
+  } while ((doc.pageNumber + 1) % 4);
 }
 
 // ---- the question, and the colophon
-sections.push({ title: 'A question, and a colophon', page: doc.pageNumber + 1 });
+sections.push({ title: say('print.sections.question'), page: doc.pageNumber + 1 });
 {
   // Computed from the Afanc page as actually laid out above: page number and the third word of its first paragraph.
   const askKind = 'afanc';
   const askPage = beastPages[askKind];
-  const words = BESTIARY[askKind].flavour.split(/\s+/).map((w) => w.replace(/[^\wŵŴ'-]/g, ''));
+  const words = BESTIARY[askKind].flavour.split(/\s+/).map((w) => w.replace(/[^\p{L}\d_'-]/gu, ''));
   // The first substantial word after the opening two, so the answer is not "a".
   let askIndex = words.findIndex((w, i) => i >= 2 && w.length >= 5);
   if (askIndex < 0) askIndex = 2;
-  const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
   const answer = words[askIndex];
-  let y = page('Colophon');
-  y = heading(y, 'A Question Before You Begin');
+  let y = page(say('print.sections.colophon'));
+  y = heading(y, say('print.headings.question'));
   y =
     body(
       y,
-      `To prove this manual is yours and not a borrowed one: what is the ${ORDINAL[askIndex] ?? `${askIndex + 1}th`} word of the first paragraph on page ${askPage}? The hall will not ask. The hall has other ways of knowing.`,
+      say('print.question', { nth: PROSE.ordinals[askIndex] ?? askIndex + 1, page: askPage }),
       { size: 11 },
     ) - 6;
-  y = body(y, 'Write the answer below, in ink, and never on the Treasury wall.', { font: 'F2', size: 10 }) - 20;
+  y = body(y, say('print.writeIt'), { font: 'F2', size: 10 }) - 20;
   doc.line(M, y, A5.w - M, y, RULE, 0.6);
   y -= 50;
-  y = sub(y, 'Colophon');
+  y = sub(y, say('print.sections.colophon'));
   y =
     body(
       y,
-      'Set from the same data the game reads: every creature, engine, room and wave in this book is the one in the hall, and changing one changes the other. The type is Times and Helvetica because the printer had nothing else; the Welsh circumflex is set by hand, which is also how the Coblynau set type.',
+      say('print.colophon'),
       { size: 9.5 },
     ) - 6;
   body(
     y,
-    'Made by Hungovercoders with Claude Code. Steward of Annwn is a work of affection for Dungeon Keeper and for the Mabinogion, and claims no part of either.',
+    say('print.madeBy'),
     { size: 9.5 },
   );
-  doc.textUpsideDown(A5.w - M, M + 40, `The answer is “${answer}”. You looked.`, 'F2', 8, SOFT);
+  doc.textUpsideDown(A5.w - M, M + 40, say('print.answer', { word: answer }), 'F2', 8, SOFT);
 }
 
 // ---- contents, now that every page number is known
@@ -777,9 +800,10 @@ sections.push({ title: 'A question, and a colophon', page: doc.pageNumber + 1 })
   doc.cur = saved;
 }
 
-mkdirSync(join(root, 'dist'), { recursive: true });
-writeFileSync(join(root, 'dist', 'manual.pdf'), doc.toBuffer());
-console.log(`wrote dist/manual.pdf (${doc.pageNumber} pages)`);
+mkdirSync(OUT, { recursive: true });
+doc.check();
+writeFileSync(join(OUT, file('manual')), doc.toBuffer());
+console.log(`wrote dist/${file('manual')} (${doc.pageNumber} pages)`);
 
 // ---------------------------------------------------------------- reference card
 
@@ -790,104 +814,125 @@ card.newPage();
   const H = A5.w;
   card.rect(0, 0, W, H, [0.93, 0.88, 0.76]);
   card.rect(10, 10, W - 20, H - 20, [0.96, 0.92, 0.82]);
-  card.text(20, H - 30, 'STEWARD OF ANNWN', 'F3', 18, INK);
-  card.text(20 + textWidth('STEWARD OF ANNWN', 'F3', 18) + 10, H - 30, 'Reference card. Keep it under the keyboard.', 'F2', 9, SOFT);
+  card.text(20, H - 30, say('title.game').toUpperCase(), 'F3', 18, INK);
+  card.text(20 + textWidth(say('title.game').toUpperCase(), 'F3', 18) + 10, H - 30, say('print.card.strap'), 'F2', 9, SOFT);
   card.line(20, H - 38, W - 20, H - 38, RULE, 0.8);
   const colW = (W - 40) / 3;
   const cols = [20, 20 + colW, 20 + colW * 2];
   const top = H - 52;
-  // Column 1: tools, the steward's means
-  let y = top;
-  card.text(cols[0], y, 'TOOLS AND KEYS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const [tool, key, text] of CARD_CONTROLS) {
-    card.text(cols[0], y, key, 'F5', key.length > 6 ? 6.8 : 8, INK);
-    card.text(cols[0] + 34, y, tool, 'F3', 8, INK);
-    const short = `${text.split('.')[0]}.`;
-    y = card.paragraph(cols[0] + 34, y - 9, short, { size: 6.8, width: colW - 44, leading: 8 }) - 1;
-  }
-  y -= 6;
-  card.text(cols[0], y, 'HAND, HORN AND WORDS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const k of MEANS_ORDER) {
-    card.text(cols[0], y, k === 'hand' ? 'free' : k === 'horn' ? `${HORN.cost}g` : `${WORD_STATS[k].cost}a`, 'F5', 8, INK);
-    card.text(cols[0] + 34, y, MEANS[k].label, 'F3', 8, INK);
-    y = card.paragraph(cols[0] + 34, y - 9, MEANS[k].short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
-  }
-  // Column 2: rooms, engines
-  y = top;
-  card.text(cols[1], y, 'ROOMS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const r of ROOMS) {
-    card.text(cols[1], y, `${r.cost}g`, 'F5', 8, INK);
-    card.text(cols[1] + 34, y, r.name, 'F3', 8, INK);
-    y -= 11;
-  }
-  y =
-    card.paragraph(
-      cols[1],
-      y,
-      'A room is a region of touching tiles; the largest counts. Treasury: 50g a tile, more in rooms of four or more. Sell for half.',
-      { size: 6.8, width: colW - 12, leading: 8 },
-    ) - 8;
-  card.text(cols[1], y, 'ENGINES OF THE HALL', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const k of ENGINE_ORDER) {
-    const e = ENGINES[k];
-    card.text(cols[1], y, `${e.stats.cost}g`, 'F5', 8, INK);
-    card.text(cols[1] + 34, y, e.name, 'F3', 8, INK);
-    y -= 9;
-    y = card.paragraph(cols[1] + 34, y, `${e.short} ${e.stats.reset}g to set again.`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
-  }
-  y -= 6;
-  card.text(cols[1], y, 'DOORS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const k of DOOR_ORDER) {
-    const d = DOORS[k];
-    card.text(cols[1], y, `${d.stats.cost}g`, 'F5', 8, INK);
-    card.text(cols[1] + 34, y, d.name, 'F3', 8, INK);
-    y = card.paragraph(cols[1] + 34, y - 9, d.short, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
-  }
-  // Column 3: arrivals, waves, trades
-  y = top;
-  card.text(cols[2], y, 'WHO ARRIVES', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const [who, rule] of CARD_ARRIVALS) {
-    card.text(cols[2], y, who, 'F3', 8, INK);
-    y = card.paragraph(cols[2], y - 9, rule, { size: 6.8, width: colW - 12, leading: 8 }) - 1;
-  }
-  y =
-    card.paragraph(cols[2], y - 2, 'Checked every 7s. A Lair tile is a bed, a Pool tile one for a wet beast. Payday every 60s from 90s; twice unpaid and a creature leaves.', {
-      size: 6.8,
-      width: colW - 12,
-      leading: 8,
-      font: 'F2',
-    }) - 8;
-  card.text(cols[2], y, 'WAVES', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const sched of [CAIRN, SIEGE]) {
-    card.text(cols[2], y, say(`schedules.${sched.name}`), 'F3', 8, INK);
-    y -= 9;
-    for (const w of sched.waves) {
-      y = card.paragraph(cols[2], y, `${w.at}s: ${composition(w, true)}`, { size: 6.8, width: colW - 12, leading: 8 }) - 1;
+  const FOOT = 22; // the last line of the card is below this
+  /** Draw a column; if it is too long, draw it again a little smaller until it is not. */
+  const column = (i, draw) => {
+    const before = card.cur.length;
+    for (let k = 1; ; k -= 0.04) {
+      card.cur.length = before;
+      if (k < 1) card.op(`q ${k.toFixed(2)} 0 0 ${k.toFixed(2)} ${(cols[i] * (1 - k)).toFixed(2)} ${(top * (1 - k)).toFixed(2)} cm\n`);
+      const end = draw(cols[i], top, colW / k);
+      if (k < 1) card.op('Q\n');
+      if (top - (top - end) * k >= FOOT) return;
+      if (k < 0.7) throw new Error(`column ${i + 1} of the card is too long to be read`);
+    }
+  };
+  // tools, the steward's means
+  column(0, (x, y, w) => {
+    card.text(x, y, say('print.card.tools'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const { tool, key, text } of CARD_CONTROLS) {
+      card.text(x, y, key, 'F5', key.length > 6 ? 6.8 : 8, INK);
+      card.text(x + 34, y, tool, 'F3', 8, INK);
+      const short = `${text.split('.')[0]}.`;
+      y = card.paragraph(x + 34, y - 9, short, { size: 6.8, width: w - 44, leading: 8 }) - 1;
+    }
+    y -= 6;
+    card.text(x, y, say('print.card.means'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const k of MEANS_ORDER) {
+      card.text(x, y, k === 'hand' ? say('print.card.free') : k === 'horn' ? say('units.gold', { n: HORN.cost }) : say('print.card.awen', { n: WORD_STATS[k].cost }), 'F5', 8, INK);
+      card.text(x + 34, y, MEANS[k].label, 'F3', 8, INK);
+      y = card.paragraph(x + 34, y - 9, MEANS[k].short, { size: 6.8, width: w - 44, leading: 8 }) - 2;
+    }
+    return y;
+  });
+  // rooms, engines
+  column(1, (x, y, w) => {
+    card.text(x, y, say('print.card.roomsTitle'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const r of ROOMS) {
+      card.text(x, y, say('units.gold', { n: r.cost }), 'F5', 8, INK);
+      card.text(x + 34, y, r.name, 'F3', 8, INK);
+      y -= 11;
+    }
+    y =
+      card.paragraph(
+        x,
+        y,
+        say('print.card.roomsNote'),
+        { size: 6.8, width: w - 12, leading: 8 },
+      ) - 8;
+    card.text(x, y, say('print.card.enginesTitle'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const k of ENGINE_ORDER) {
+      const e = ENGINES[k];
+      card.text(x, y, say('units.gold', { n: e.stats.cost }), 'F5', 8, INK);
+      card.text(x + 34, y, e.name, 'F3', 8, INK);
+      y -= 9;
+      y = card.paragraph(x + 34, y, say('print.card.engine', { short: e.short, gold: e.stats.reset }), { size: 6.8, width: w - 44, leading: 8 }) - 2;
+    }
+    y -= 6;
+    card.text(x, y, say('print.card.doors'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const k of DOOR_ORDER) {
+      const d = DOORS[k];
+      card.text(x, y, say('units.gold', { n: d.stats.cost }), 'F5', 8, INK);
+      card.text(x + 34, y, d.name, 'F3', 8, INK);
+      y = card.paragraph(x + 34, y - 9, d.short, { size: 6.8, width: w - 44, leading: 8 }) - 2;
+    }
+    return y;
+  });
+  // arrivals, waves, trades
+  column(2, (x, y, w) => {
+    card.text(x, y, say('print.card.arrives'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const [who, rule] of CARD_ARRIVALS) {
+      card.text(x, y, who, 'F3', 8, INK);
+      y = card.paragraph(x, y - 9, rule, { size: 6.8, width: w - 12, leading: 8 }) - 1;
+    }
+    y =
+      card.paragraph(x, y - 2, say('print.card.arrivesNote'), {
+        size: 6.8,
+        width: w - 12,
+        leading: 8,
+        font: 'F2',
+      }) - 8;
+    card.text(x, y, say('print.card.waves'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const sched of [CAIRN, SIEGE]) {
+      card.text(x, y, say(`schedules.${sched.name}`), 'F3', 8, INK);
+      y -= 9;
+      for (const wave of sched.waves) {
+        y = card.paragraph(x, y, say('print.card.wave', { n: wave.at, who: composition(wave, true) }), { size: 6.8, width: w - 12, leading: 8 }) - 1;
+      }
+      y -= 4;
     }
     y -= 4;
-  }
-  y -= 4;
-  card.text(cols[2], y, 'THE EMISSARY’S TERMS', 'F4', 7.5, SOFT);
-  y -= 12;
-  for (const k of Object.keys(TRADES)) {
-    card.text(cols[2], y, `${TRADES[k].cost}g`, 'F5', 8, INK);
-    y = card.paragraph(cols[2] + 34, y, `${TRADES[k].label}: ${TRADES[k].text}`, { size: 6.8, width: colW - 44, leading: 8 }) - 2;
-  }
+    card.text(x, y, say('print.card.trades'), 'F4', 7.5, SOFT);
+    y -= 12;
+    for (const k of Object.keys(TRADES)) {
+      card.text(x, y, say('units.gold', { n: TRADES[k].cost }), 'F5', 8, INK);
+      y = card.paragraph(x + 34, y, say('print.card.trade', { what: TRADES[k].label, text: TRADES[k].text }), { size: 6.8, width: w - 44, leading: 8 }) - 2;
+    }
+    return y;
+  });
   card.text(
     20,
     18,
-    'Win: the last wave cleared with no mortal in the hall. Lose: the Heart (100) at nothing. Heroes tunnel rock at a quarter speed; give them a corridor you chose.',
+    say('print.card.winning'),
     'F2',
-    7,
+    snug(say('print.card.winning'), 'F2', 7, W - 40),
     SOFT,
   );
 }
-writeFileSync(join(root, 'dist', 'reference-card.pdf'), card.toBuffer());
-console.log('wrote dist/reference-card.pdf (1 page)');
+writeFileSync(join(OUT, file('reference-card')), card.toBuffer());
+console.log(`wrote dist/${file('reference-card')} (1 page)`);
+
+if (REVIEWED_BY && !option('--lang')) execFileSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--lang', 'cy', '--out', OUT], { stdio: 'inherit' });

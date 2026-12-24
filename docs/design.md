@@ -130,7 +130,7 @@ add a face: drop the woff2 and its `OFL.txt` in `art/fonts/<family>/`, add
 it to `FACES` with metrics read from the file (`hhea` ascent, descent and
 line gap; the letter-frequency-weighted average advance), add it to a
 `type.family` stack, run `task tokens`. IM Fell English has no Latin
-Extended, so Ŵ ŵ Ŷ ŷ come from a four-glyph subset of EB Garamond (OFL,
+Extended, so its accented w and y come from a small subset of EB Garamond (OFL,
 `art/fonts/eb-garamond`) declared with a `unicode-range`; no glyph on the
 page comes from a system font, which keeps screenshots the same everywhere.
 

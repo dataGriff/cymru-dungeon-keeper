@@ -105,7 +105,8 @@ describe('the language files', () => {
   it('leave no stray braces, and nothing empty', () => {
     for (const [key, all] of [...english, ...messages(cy)]) {
       for (const text of all) {
-        expect(text.trim(), key).not.toBe('');
+        // The installer leaves a line between things.
+        if (!key.startsWith('title.install.')) expect(text.trim(), key).not.toBe('');
         expect(text.replace(/\{\w+(:\w+)?\}/g, ''), key).not.toMatch(/[{}$]/);
       }
     }

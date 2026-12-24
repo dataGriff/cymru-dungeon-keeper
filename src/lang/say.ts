@@ -82,7 +82,10 @@ function choose(c: Choice, v: Values, from: Lang): string {
 }
 
 function put(v: Value | undefined, form: string | undefined): string {
-  if (typeof v === 'number') return form ? ((find(`numbers.${form}.${v}`).is as string | undefined) ?? String(v)) : String(v);
+  if (typeof v === 'number') {
+    const { is, in: from } = find(`numbers.${form ?? ''}.${v}`);
+    return typeof is === 'string' ? write(is, {}, from) : String(v);
+  }
   if (!isLine(v)) return v ?? '';
   if (form) {
     const formed = find(`${v.key}:${form}`);
@@ -108,6 +111,8 @@ export function say(key: Key, v: Values = {}): string {
   return is === undefined ? key : write(is as Message, v, from);
 }
 export const sayLine = (l: Line): string => say(l.key, l.v);
+/** A name in one of its forms, when it is not in a sentence of its own. */
+export const sayAs = (l: Line, form: string): string => put(l, form);
 export const line = (key: Key, v?: Values): Line => (v ? { key, v } : { key });
 
 const isMessage = (m: unknown): m is Message => typeof m === 'string' || (typeof m === 'object' && m !== null && 'by' in m);

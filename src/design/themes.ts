@@ -10,7 +10,6 @@ import { board, fade, ui } from './tokens.ts';
 type Widen<T> = { -readonly [K in keyof T]?: T[K] extends readonly unknown[] ? readonly string[] : T[K] extends string ? string : Widen<T[K]> };
 
 export interface Theme {
-  label: string;
   ui?: Partial<Record<keyof typeof ui, string>>;
   board?: Widen<typeof board>;
   fade?: Partial<Record<keyof typeof fade, number>>;
@@ -41,11 +40,10 @@ const allLights = (c: string): Widen<typeof board>['light'] => ({
 
 export const THEMES = {
   /** The default: torchlight in a violet dark. */
-  hall: { label: 'The hall' },
+  hall: {},
 
   /** Brighter dark, stronger text and outlines, no vignette, nothing faded. AAA for all text. */
   contrast: {
-    label: 'High contrast',
     ui: {
       textDim: '#ece4d4',
       textFaint: '#ddd3e6',
@@ -68,7 +66,6 @@ export const THEMES = {
 
   /** The finale of the last level: the Hunt is home, every torch burns white and the hall goes cold. */
   hunt: {
-    label: 'The Hunt',
     ui: {
       bgGlowWarm: '#0c1322',
       accent: '#9ecbff',

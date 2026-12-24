@@ -1,3 +1,4 @@
+import { say } from '../lang/say';
 import { el } from './dom';
 
 export interface Notice {
@@ -16,8 +17,7 @@ export function createNotice(onSkip: () => void): Notice {
   const where = el('span', { className: 'sr-only' });
   const line = el('p', { className: 'notice-text' }, [words, where]);
   line.setAttribute('role', 'status');
-  const skip = el('button', { className: 'btn btn--ghost btn--small notice-skip hidden', text: 'I know all this' });
-  skip.title = 'Stop the lesson. It can be had again from the title screen.';
+  const skip = el('button', { className: 'btn btn--ghost btn--small notice-skip hidden', text: () => say('board.skip'), title: () => say('board.skipTip') });
   skip.addEventListener('click', onSkip);
   const root = el('div', { className: 'notice is-quiet' }, [line, skip]);
   let said: string | null = null;

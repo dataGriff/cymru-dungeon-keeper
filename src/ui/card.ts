@@ -1,4 +1,5 @@
 /** Whoever has been picked out in the hall: what it is doing, what it wants, and what would mend it. It lies in a corner of the board. */
+import { say } from '../lang/say';
 import { BESTIARY, type BeastKind } from '../data/bestiary';
 import { RANKS } from '../data/veterans';
 import { hidden } from '../sim/ai';
@@ -16,27 +17,26 @@ export interface Card {
   update(s: GameState): void;
 }
 
-const MOOD = { content: 'Content', hungry: 'Hungry', tired: 'Tired', angry: 'Angry', afraid: 'Afraid' } as const;
-const WANTS = [['hunger', 'Hunger'], ['tired', 'Tiredness'], ['temper', 'Temper']] as const;
+const WANTS = ['hunger', 'tired', 'temper'] as const;
 
 export function createCard(h: { onRead(kind: BeastKind): void }): Card {
   const name = el('h2', { className: 'card-name' });
   const how = el('p', { className: 'card-how' });
   const doing = el('p', { className: 'card-doing' });
-  const meters = WANTS.map(([key, label]) => {
+  const meters = WANTS.map((key) => {
+    const label = (): string => say(`card.${key}`);
     const fill = el('span', { className: 'card-fill' });
-    const bar = el('span', { className: 'card-bar' }, [fill]);
+    const bar = el('span', { className: 'card-bar', label }, [fill]);
     bar.setAttribute('role', 'meter');
-    bar.setAttribute('aria-label', label);
     bar.setAttribute('aria-valuemin', '0');
     bar.setAttribute('aria-valuemax', '100');
     return { key, fill, bar, row: [el('dt', { text: label }), el('dd', {}, [bar])] };
   });
   const pay = el('dd');
-  const wants = el('dl', { className: 'card-wants' }, [...meters.flatMap((m) => m.row), el('dt', { text: 'Pay' }), pay]);
+  const wants = el('dl', { className: 'card-wants' }, [...meters.flatMap((m) => m.row), el('dt', { text: () => say('card.pay') }), pay]);
   const mend = el('ul', { className: 'card-mend' });
-  const read = el('button', { className: 'btn btn--small', text: 'Read its page' });
-  const shut = el('button', { className: 'btn btn--small', text: 'Close' });
+  const read = el('button', { className: 'btn btn--small', text: () => say('card.read') });
+  const shut = el('button', { className: 'btn btn--small', text: () => say('card.close') });
   const root = el('section', { className: 'card hidden' }, [name, how, doing, wants, mend, el('div', { className: 'card-buttons' }, [read, shut])]);
   let about: number | null = null;
   let kind: BeastKind | null = null;
@@ -77,8 +77,8 @@ export function createCard(h: { onRead(kind: BeastKind): void }): Card {
       const mine = isCreature(e);
       root.setAttribute('aria-label', fullName(e));
       set(name, mine || e.name ? fullName(e) : BESTIARY[e.kind].name);
-      set(how, [mine ? RANKS[rankOf(e)]?.name : '', mine ? MOOD[e.mood] : '', `${Math.ceil(e.hp)}/${e.maxHp} vigour`, e.carrying > 0 ? `carrying ${e.carrying} gold` : ''].filter(Boolean).join(' · '));
-      set(doing, `${n.doing}.`);
+      set(how, [mine ? RANKS[rankOf(e)]?.name : '', mine ? say(`card.moods.${e.mood}`) : '', say('card.vigour', { hp: Math.ceil(e.hp), of: e.maxHp }), e.carrying > 0 ? say('card.carrying', { gold: e.carrying }) : ''].filter(Boolean).join(' · '));
+      set(doing, say('card.doing', { what: n.doing }));
       wants.classList.toggle('hidden', n.wants === null);
       if (n.wants) {
         for (const m of meters) {
@@ -89,7 +89,7 @@ export function createCard(h: { onRead(kind: BeastKind): void }): Card {
         }
         set(pay, n.pay);
       }
-      const list = n.mend.length > 0 || !mine ? n.mend : ['It wants for nothing.'];
+      const list = n.mend.length > 0 || !mine ? n.mend : [say('card.nothing')];
       const key = list.join('|');
       if (key === last) return;
       last = key;
