@@ -47,6 +47,7 @@ const frames = (page: Page): Promise<unknown> => page.evaluate(() => new Promise
 const installed = (page: Page): Promise<void> => page.addInitScript(() => {
     localStorage.setItem('annwn.installed.v1', '1');
     localStorage.setItem('annwn.opening.v1', '1');
+    localStorage.setItem('annwn.home.v1', JSON.stringify({ verdict: 'keeper', marked: true, stolen: 1204, came: [{ kind: 'cwn', name: 'Bol' }], fell: ['Dai', 'Ned', 'Twm', 'Siw', 'Wil', 'Nan', 'Guto'].map((name) => ({ kind: 'gwyllgi', name })) }));
   });
 test('nothing on the title, the briefing, the hall or its menus is written anywhere else', async ({ page }) => {
   await installed(page);
@@ -137,15 +138,16 @@ test('the Welsh fits on the title, in the briefing and in the editor', async ({ 
 });
 
 for (const lang of ['long', 'cy']) {
-  test(`the opening is in the language files, and fits, ${lang}`, async ({ page }) => {
+  for (const [name, nth, shots] of [['the opening', 0, 5], ['the homecoming', 1, 4]] as const)
+  test(`${name} is in the language files, and fits, ${lang}`, async ({ page }) => {
     await installed(page);
     for (const size of [{ width: 1280, height: 800 }, { width: 360, height: 640 }, { width: 640, height: 360 }]) {
       await page.setViewportSize(size);
       await page.goto(`/?lang=${lang}`);
-      await page.locator('.title-row button').first().click();
+      await page.locator('.title-row button').nth(nth).click();
       await page.locator('.scene').waitFor();
       await page.evaluate(() => document.fonts.ready);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < shots; i++) {
         if (lang === 'long') expect(await english(page)).toEqual([]);
         expect(await cutOff(page)).toEqual([]);
         // All of it is on the screen at once: picture, words and buttons.

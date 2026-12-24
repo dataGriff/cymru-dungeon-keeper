@@ -4,7 +4,9 @@
  * three slots the player fills by hand.
  */
 import { lang, say } from '../lang/say';
+import { VERDICTS } from '../data/endings';
 import { CAMPAIGN } from '../data/levels';
+import { type Homecoming, readHomecoming } from '../sim/book';
 import { type Task, taskKey } from '../data/tasks';
 import { YEARS, type YearKey, isYear } from '../data/years';
 import type { GameState } from '../sim/game';
@@ -238,6 +240,27 @@ export function openingSeen(): boolean {
 export function setOpeningSeen(): void {
   try {
     localStorage.setItem(OPENING_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+const HOME_KEY = 'annwn.home.v1';
+/** The best homecoming there has been, to be told again. Null until there has been one. */
+export function homecoming(): Homecoming | null {
+  try {
+    return readHomecoming(JSON.parse(localStorage.getItem(HOME_KEY) ?? 'null'));
+  } catch {
+    return null;
+  }
+}
+/** Keep it, unless there has been a better. */
+export function setHomecoming(h: Homecoming): void {
+  const place = ({ verdict }: Homecoming): number => VERDICTS.findIndex((v) => v.key === verdict);
+  const had = homecoming();
+  if (had && place(had) > place(h)) return;
+  try {
+    localStorage.setItem(HOME_KEY, JSON.stringify(h));
   } catch {
     /* ignore */
   }

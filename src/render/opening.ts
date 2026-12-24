@@ -5,118 +5,10 @@
  * moment of it can be drawn on its own.
  */
 import { B } from './colors';
-import { type Run, outlined, runs } from './figures';
-import { type PixelName, drawPixels, paletteOf, pixelMap } from './pixels';
-import { type BeastPose, drawBeast } from './sprites';
-import { type Ctx, type Lamp, type Paint, SCENE_H, SCENE_W, bricks, layer, light, pick, rect, rock, waver } from './stage';
+import { FLOOR, HEART, TORCHES, arawn, closeTo, dais, embers, glow, hall, heart, hound, smoke, torch } from './great-hall';
+import { drawBeast } from './sprites';
+import { type Ctx, type Lamp, type Paint, SCENE_H, SCENE_W, bricks, layer, light, rect, rock, waver } from './stage';
 import { hash2 } from './tiles';
-
-const FLOOR = 82;
-
-const PILLARS = [14, 60, 122, 168] as const;
-
-/** The hall from the side: rock, pillars and the arches between them, and a paved floor. */
-function hall(ctx: Ctx): void {
-  rock(ctx, FLOOR);
-  // The arches, darker the further in.
-  for (let i = 0; i <= PILLARS.length; i++) {
-    const left = (PILLARS[i - 1] ?? -32) + 10;
-    const right = PILLARS[i] ?? SCENE_W + 22;
-    const mid = (left + right) / 2;
-    const half = (right - left) / 2;
-    for (let x = left; x < right; x++) {
-      const top = 24 - Math.round(Math.sqrt(Math.max(0, 1 - ((x - mid) / half) ** 2)) * 14);
-      rect(ctx, B.stone.shades[0], x, top, 1, FLOOR - top);
-      rect(ctx, B.stone.lip, x, top - 1);
-    }
-  }
-  // Something of the wall behind.
-  for (let y = 12; y < FLOOR; y += 5)
-    for (let x = 0; x < SCENE_W; x += 9) if (hash2(x, y, 8) > 0.55) rect(ctx, B.stone.lit[1], x + (y % 2) * 4, y, 7, 3);
-  for (const x of PILLARS) {
-    bricks(ctx, x, 20, 10, FLOOR - 20, 6, 5);
-    rect(ctx, B.stone.faceTop, x, 20, 1, FLOOR - 20);
-    rect(ctx, B.stone.faceTop, x - 2, 18, 14, 2);
-    rect(ctx, B.stone.face[0], x - 1, FLOOR - 3, 12, 3);
-  }
-  bricks(ctx, 0, FLOOR, SCENE_W, SCENE_H - FLOOR, 18, 7);
-  rect(ctx, B.stone.faceTop, 0, FLOOR, SCENE_W, 1);
-}
-
-/** Steps, and the Heart on them. `x` is the middle, `y` the floor. */
-function dais(ctx: Ctx, x: number, y: number): void {
-  for (const [half, up] of [
-    [18, 3],
-    [13, 6],
-    [7, 14],
-  ] as const) {
-    bricks(ctx, x - half, y - up, half * 2, up, 6, 4);
-    rect(ctx, B.stone.faceTop, x - half, y - up, half * 2, 1);
-  }
-}
-
-const TORCHES = PILLARS.map((x) => ({ x: x + 5, y: 44 }));
-
-function torch(ctx: Ctx, x: number, y: number, t: number, phase: number, lit: boolean, still: boolean): void {
-  rect(ctx, B.lair.edge, x - 1, y, 2, 7);
-  rect(ctx, B.gate.bars, x - 2, y, 4, 1);
-  if (!lit) return;
-  const [ember, bright] = B.fx.embers;
-  const lean = still ? 0 : Math.round(Math.sin(t * 6 + phase));
-  rect(ctx, ember, x - 2, y - 3, 4, 3);
-  rect(ctx, ember, x - 1 + lean, y - 6, 2, 3);
-  rect(ctx, bright, x - 1, y - 3, 2, 2);
-}
-
-/** A wisp of smoke from a torch that went out `since` seconds ago. */
-function smoke(ctx: Ctx, x: number, y: number, since: number): void {
-  if (since < 0 || since > 1.8) return;
-  for (let i = 0; i < 5; i++) {
-    const up = since * 9 + i * 2;
-    rect(ctx, B.fx.dust[i % 2] as string, x + Math.sin(up / 3 + i) * (1 + since), y - 2 - up, 1, 1);
-  }
-}
-
-const embers = (ctx: Ctx, x: number, y: number, t: number, n: number, wide: number): void => {
-  for (let i = 0; i < n; i++) {
-    const life = (t * (0.18 + hash2(i, 1) * 0.15) + hash2(i, 2)) % 1;
-    rect(ctx, pick(B.fx.embers, i, 3), x + (hash2(i, 4) - 0.5) * wide + Math.sin(t + i) * 2, y - life * 40);
-  }
-};
-
-// ---------- who is in it ----------
-
-const drawn = new Map<PixelName, Run[]>();
-function figure(name: PixelName): Run[] {
-  let r = drawn.get(name);
-  if (!r) {
-    const palette = paletteOf(name);
-    r = runs(outlined(pixelMap(name).rows.map((row) => [...`.${row}.`].map((ch) => palette[ch] ?? null)), B.ink));
-    drawn.set(name, r);
-  }
-  return r;
-}
-
-type Stride = 'stand' | 'reach' | 'gather';
-/** Arawn on his horse, its hooves at `y`. */
-function arawn(ctx: Ctx, x: number, y: number, stride: Stride, wash?: string): void {
-  const name = `arawn.${stride}` as const;
-  const top = y - pixelMap(name).rows.length;
-  for (const pass of wash ? [null, wash] : [null]) for (const [rx, ry, w, h, c] of figure(name)) rect(ctx, pass ?? c, x + rx, top + ry, w, h);
-}
-const hound = (ctx: Ctx, x: number, y: number, t: number, moving: boolean, tints: BeastPose['tints'] = []): void => drawBeast(ctx, 'cwn', Math.round(x), y, 1, { t, moving, facing: 1, tints });
-
-const HEART = { x: 38, y: FLOOR } as const;
-function heart(ctx: Ctx, t: number, keys: boolean): void {
-  drawPixels(ctx, 'gem.heart', HEART.x - 4, HEART.y - 22, 1, t % 1.4 < 0.7 ? { variant: 'lit' } : {});
-  if (keys) {
-    rect(ctx, B.gate.bars, HEART.x + 1, HEART.y - 21, 3, 1);
-    rect(ctx, B.gate.bars, HEART.x + 4, HEART.y - 20, 1, 4);
-    rect(ctx, B.gold, HEART.x + 4, HEART.y - 16, 1, 4);
-    rect(ctx, B.gate.bars, HEART.x + 2, HEART.y - 15, 1, 3);
-  }
-}
-const glow = (t: number, still: boolean, strength = 1): Lamp => ({ x: HEART.x, y: HEART.y - 18, r: 62, color: B.light.heart, strength: strength * (still ? 1 : 0.92 + 0.08 * Math.sin(t * 4.5)) });
 
 // ---------- the five shots ----------
 
@@ -184,40 +76,6 @@ function theHunt(): Paint {
     run(161, ground, 0);
     breeze(ctx, t, 91, 1.5, 4, 46, O.hills[2] as string, O.grass);
     light(ctx, O.night, [{ x: 140, y: 26, r: 190, color: O.moon, strength: 0.75 }]);
-  };
-}
-
-/** Close to: everything is four times the size, the stone as well. */
-function theKeys(): Paint {
-  const BIG = 4;
-  const back = layer();
-  const small = layer();
-  for (let y = 0; y < 27; y++) for (let x = 0; x < 48; x++) rect(small, pick(B.stone.shades, x, y, 6), x, y);
-  bricks(small, 12, 19, 24, 8, 7, 4);
-  rect(small, B.stone.faceTop, 12, 19, 24, 1);
-  bricks(small, 6, 24, 36, 3, 7, 4);
-  rect(small, B.stone.faceTop, 6, 24, 36, 1);
-  back.imageSmoothingEnabled = false;
-  back.drawImage(small.canvas, 0, 0, SCENE_W * BIG, SCENE_H * BIG);
-  return (ctx, t, still) => {
-    ctx.drawImage(back.canvas, 0, 0);
-    drawPixels(ctx, 'gem.heart', 19 * BIG, 11 * BIG, BIG, !still && t % 1.4 < 0.7 ? { variant: 'lit' } : {});
-    // They have not quite stopped swinging.
-    const swing = still || t > 2.4 ? 0 : Math.round(Math.sin(t * 6) * (1 - t / 2.4));
-    const rows = pixelMap('scene.keys').rows;
-    const palette = paletteOf('scene.keys');
-    rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && rect(ctx, palette[ch] as string, (23 + x + (y > 8 ? swing : 0)) * BIG, (10 + y) * BIG, BIG, BIG)));
-    light(ctx, B.light.ambient, [
-      { x: 96, y: 62, r: 120, color: B.light.heart, strength: still ? 1 : 0.92 + 0.08 * Math.sin(t * 4.5) },
-      { x: 128, y: 60, r: 60, color: B.light.mortal, strength: 0.7 },
-    ]);
-    const shine = still ? 1.2 : t % 3.2;
-    if (shine > 1 && shine < 1.45) {
-      rect(ctx, B.glint, 29 * BIG, 17 * BIG, BIG, BIG);
-      rect(ctx, B.glint, 28 * BIG + 2, 17 * BIG + 1, BIG * 2, 2);
-      rect(ctx, B.glint, 29 * BIG + 1, 16 * BIG + 2, 2, BIG * 2);
-    }
-    if (!still) embers(ctx, 96, 70, t, 12, 90);
   };
 }
 
@@ -293,4 +151,4 @@ function theStair(): Paint {
 }
 
 /** Paints its background when it is asked for, in the colours of the day. */
-export const OPENING_PAINTERS = { hall: inTheHall, hunt: theHunt, keys: theKeys, quiet: theQuiet, stair: theStair } as const satisfies Record<string, () => Paint>;
+export const OPENING_PAINTERS = { hall: inTheHall, hunt: theHunt, keys: closeTo, quiet: theQuiet, stair: theStair } as const satisfies Record<string, () => Paint>;

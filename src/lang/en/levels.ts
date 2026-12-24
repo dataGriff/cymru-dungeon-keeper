@@ -76,7 +76,7 @@ export const levels = {
       },
       lost: {
         title: 'He came home to this.',
-        text: 'The horns were already on the road when the Heart went out. Arawn stood at the Gate for a while, and then took the hounds round by another hill.',
+        text: 'The horns were already on the road when the Heart went out. He has lit it again, and he has not asked for the keys. The mortals will be back, and so, he supposes, will you.',
       },
     },
   },

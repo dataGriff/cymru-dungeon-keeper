@@ -99,3 +99,30 @@ export async function stage(page: Page, who: [Ent['kind'], number, number, Parti
   await page.keyboard.press('Space');
   await expect(button(page, 'Resume, key Space')).toBeVisible();
 }
+
+/** How many times in two and a half seconds the picture of a scene goes from lighter to darker, or back, by enough to be a flash. */
+export async function turns(page: Page): Promise<number> {
+  return page.locator('.scene-picture').evaluate(async (c: HTMLCanvasElement) => {
+    const ctx = c.getContext('2d')!;
+    const light: number[] = [];
+    for (const end = performance.now() + 2500; performance.now() < end; ) {
+      await new Promise(requestAnimationFrame);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let p = 0; p < d.length; p += 4) sum += 0.2126 * d[p]! + 0.7152 * d[p + 1]! + 0.0722 * d[p + 2]!;
+      light.push(sum / (d.length / 4) / 255);
+    }
+    // Turns, from lighter to darker and back, of a twentieth of the whole range or more.
+    let turns = 0;
+    let from = light[0]!;
+    let way = 0;
+    for (const l of light) {
+      if (Math.abs(l - from) >= 0.05 && Math.sign(l - from) !== way) {
+        way = Math.sign(l - from);
+        turns++;
+      }
+      if (Math.sign(l - from) === way) from = l;
+    }
+    return turns;
+  });
+}

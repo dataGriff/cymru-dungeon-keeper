@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLAME, NOTICED, PLAIN, VERDICTS } from '../data/endings';
 import { CAMPAIGN, type Level, THE_CAIRN, THE_HUNT_RETURNS, THE_SEAM } from '../data/levels';
-import { blameFor, inWords, reportOn } from './book';
+import { blameFor, homecomingOf, inWords, readHomecoming, reportOn, verdictOn } from './book';
 import { callPay, callWave } from './calling';
 import { type GameState, createGame, depositGold, heroFlees, offendEmissary, paintRoom, slay, spawn, strikeHeart } from './game';
 import { Tile, setTile } from './grid';
@@ -141,6 +141,37 @@ describe('the end', () => {
     const s = hall();
     run(s, 300);
     expect([s.status, blameFor(s).key]).toEqual(['lost', 'nobody']);
+  });
+
+  it('what there is to tell of his coming home is who came down, who fell, and what he sees', () => {
+    const s = createGame(1, undefined, THE_HUNT_RETURNS, [
+      { kind: 'cwn', name: 'Mellt', xp: 80 },
+      { kind: 'gwyllgi', name: 'Cadno', xp: 160 },
+    ]);
+    expect(homecomingOf(s)).toBeNull();
+    slay(s, Object.assign(spawn(s, 'cwn', { x: 2, y: 7 }), { name: 'Taran' }));
+    spawn(s, 'cwn', { x: 2, y: 7 }).name = 'Newydd'; // only just come
+    s.book.stolen = 30;
+    s.heartHp = 40;
+    s.status = 'won';
+    const h = homecomingOf(s)!;
+    expect(h).toEqual({
+      verdict: verdictOn(s)!.key,
+      marked: true,
+      stolen: 30,
+      came: [{ kind: 'gwyllgi', name: 'Cadno' }, { kind: 'cwn', name: 'Mellt' }],
+      fell: [{ kind: 'cwn', name: 'Taran' }],
+    });
+    expect(readHomecoming(JSON.parse(JSON.stringify(h)))).toEqual(h);
+    s.status = 'lost';
+    expect(homecomingOf(s)).toBeNull();
+  });
+
+  it('a homecoming that has been written by something else is read for what can be used of it', () => {
+    for (const raw of [null, 3, 'x', [], {}, { verdict: 'king' }]) expect(readHomecoming(raw)).toBeNull();
+    expect(readHomecoming({ verdict: 'fair', stolen: 'much', came: [null, { kind: 'dragon', name: 'Y Ddraig' }, { kind: 'cwn', name: '' }, { kind: 'cwn', name: 'Mellt' }], fell: 7 })).toEqual({
+      verdict: 'fair', marked: false, stolen: 0, came: [{ kind: 'cwn', name: 'Mellt' }], fell: [],
+    });
   });
 
   it("Arawn's verdict is only for when he comes home, and depends on how the hall was kept", () => {

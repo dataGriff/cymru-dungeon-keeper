@@ -49,7 +49,7 @@ export const levels: Part<'levels'> = {
     lesson: 'Daliwch hyd nes y daw’r cyrn.',
     ending: {
       won: { title: 'Mae Arawn gartref.', text: 'Mae’r cyrn yn peidio. Mae’r olaf o’r meidrolion yn rhywle i fyny’r grisiau a’r cŵn ar ei ôl, ac mae Arawn, arglwydd Annwn, yn dod i lawr â’r barrug yn dal arno ac yn edrych o gwmpas ei neuadd.' },
-      lost: { title: 'Daeth adref i hyn.', text: 'Roedd y cyrn eisoes ar y ffordd pan ddiffoddodd y Galon. Safodd Arawn wrth y Porth am dipyn, ac yna aeth â’r cŵn heibio dros fryn arall.' },
+      lost: { title: 'Daeth adref i hyn.', text: 'Roedd y cyrn eisoes ar y ffordd pan ddiffoddodd y Galon. Mae wedi ei hailgynnau, ac nid yw wedi gofyn am yr allweddi. Fe ddaw’r meidrolion yn ôl, a chithau hefyd, mae’n debyg.' },
     },
   },
   sandbox: {
