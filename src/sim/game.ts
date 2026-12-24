@@ -109,7 +109,8 @@ export function mergePages(a: Pages, b: Pages): Pages {
 export type SimEvent =
   | { kind: 'dig'; x: number; y: number; gold: boolean }
   | { kind: 'heart' }
-  | { kind: 'hit'; x: number; y: number }
+  /** `by` is whoever struck, or null for an engine. */
+  | { kind: 'hit'; x: number; y: number; id: number; on: BeastKind; hero: boolean; amount: number; by: { id: number; kind: BeastKind; x: number; y: number } | null }
   | { kind: 'death'; x: number; y: number; hero: boolean }
   | { kind: 'bay'; x: number; y: number; id: number }
   | { kind: 'arrive'; beast: BeastKind }
@@ -581,7 +582,7 @@ export function damage(s: GameState, target: Entity, amount: number, by: Entity 
   if (target.kind === 'pwca' && s.time - target.shutAt >= PWCA.again) target.shutAt = s.time;
   // A blow breaks the harper's hold, and it is wide awake after.
   if (target.task === 'lulled') Object.assign(target, { task: 'idle', timer: 0, sleep: 0 } satisfies Partial<Entity>);
-  emit(s, { kind: 'hit', x: target.x, y: target.y });
+  emit(s, { kind: 'hit', x: target.x, y: target.y, id: target.id, on: target.kind, hero: isHero(target), amount, by: by && { id: by.id, kind: by.kind, x: by.x, y: by.y } });
   if (isFair(target)) {
     offendEmissary(s, target, 'struck');
     return;

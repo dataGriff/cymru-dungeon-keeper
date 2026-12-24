@@ -47,6 +47,9 @@ per frame. That took the tile phase from about 0.5 ms to about 0.1 ms here.
 wash sampled from the same lights (`lightAt`), so a white hound stays white by
 a torch instead of being multiplied orange. Each costs one `drawImage`, plus a
 masked wash on a scratch canvas when it stands in the dark or has just been hit.
+The lunges, the shake and the numbers (`src/render/blows.ts`) are offsets and small
+maps in the same pass: 49 figures all fighting at once, with numbers on, take about
+0.5 ms here.
 
 **Particles** (`src/render/particles.ts`) are render-side only, fed from sim
 events and the lights, capped at 420, and drawn as pixel squares.

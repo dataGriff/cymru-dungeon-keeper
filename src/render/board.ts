@@ -15,8 +15,9 @@ import { type Light, type LightingOptions, collectLights, createLightMap, drawLi
 import { alpha } from '../design/color';
 import { B, look } from './colors';
 import { Particles } from './particles';
-import { drawPixels, mapSize } from './pixels';
+import { type PixelName, drawPixels, mapSize } from './pixels';
 import { type BeastTint, drawBeast, drawDoor, drawEngine } from './sprites';
+import { type BlowNumber, Blows } from './blows';
 import { TileLayer, createTileLayer, syncTileLayer } from './tilelayer';
 import { PX, TILE, drawAnimatedTile, drawBars, drawBroth, drawEmissiveTile, drawRubble, isAnimated } from './tiles';
 
@@ -27,6 +28,7 @@ export interface BoardView {
   lighting: LightingOptions;
   tiles: TileLayer;
   particles: Particles;
+  blows: Blows;
   /** Colour-blind safe bars: blue for the hall, orange for mortals, with a stripe for the damaged part. */
   safeColours: boolean;
   /** Milliseconds spent this frame on tiles, entities and lighting, for the profiler. */
@@ -49,6 +51,7 @@ export function createBoardView(canvas: HTMLCanvasElement, w: number, h: number)
     lighting: { reducedMotion: reduced },
     tiles: createTileLayer(),
     particles: new Particles(),
+    blows: new Blows(),
     safeColours: false,
     timings: { tiles: 0, entities: 0, lighting: 0 },
     lastT: -1,
@@ -57,6 +60,7 @@ export function createBoardView(canvas: HTMLCanvasElement, w: number, h: number)
 
 /** Feed this frame's sim events to the particles. */
 export function boardReact(view: BoardView, s: GameState, events: readonly SimEvent[]): void {
+  view.blows.react(events, s.entities, s);
   view.particles.react(events, { heart: heartOf(s), portal: portalOf(s) });
 }
 
@@ -66,12 +70,15 @@ interface Placed {
   e: Entity;
   cx: number;
   baseY: number;
+  /** How white it is from a blow, 0..1. */
+  flash: number;
 }
 
-function place(e: Entity, alpha: number): Placed {
+function place(e: Entity, alpha: number, blows: Blows): Placed {
   const ix = e.px + (e.x - e.px) * alpha;
   const iy = e.py + (e.y - e.py) * alpha;
-  return { e, cx: (ix + 0.5) * TILE, baseY: (iy + 1) * TILE - 2 };
+  const by = blows.offset(e.id);
+  return { e, cx: (ix + 0.5) * TILE + by.x * PX, baseY: (iy + 1) * TILE - 2 + by.y * PX, flash: blows.flashOf(e.id) };
 }
 
 function actionOf(e: Entity): 'sleep' | 'eat' | 'attack' | 'walk' | 'idle' | 'dead' {
@@ -101,7 +108,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
     if (look.figureWash > 0) tints.push({ color: B.huntWash, alpha: look.figureWash });
   }
   if (e.silent) tints.push({ color: B.cauldron.broth[1], alpha: 0.35 });
-  if (e.flash > 0) tints.push({ color: B.hitFlash, alpha: Math.min(1, e.flash * 4) * 0.75 });
+  if (p.flash > 0) tints.push({ color: B.hitFlash, alpha: p.flash * 0.75 });
   // While Gwydion is hidden, he and his images are all beasts with a gold shine on them.
   const masked = glamour && e.kind === 'gwydion';
   if (masked) tints.push({ color: B.gold, alpha: 0.35 });
@@ -173,6 +180,18 @@ function drawFigure(ctx: CanvasRenderingContext2D, p: Placed, t: number, lights:
       ctx.fillRect(x, y, Math.round(w * frac), 1);
     }
   }
+}
+
+/** A number over whoever was struck or mended, rising and fading. With reduced motion it stands still until it goes. */
+function drawNumber(ctx: CanvasRenderingContext2D, n: BlowNumber, reduced: boolean): void {
+  const color = n.kind === 'heal' ? B.hp.good : n.kind === 'harm' ? B.bone : B.refuse;
+  const x = Math.round((n.x + 0.5) * TILE - (n.text.length * 4 - 1) * (PX / 2));
+  const y = Math.round((n.y + 0.5) * TILE) - 12 * PX - (reduced ? 0 : Math.round(n.age * 8) * PX);
+  ctx.globalAlpha = reduced ? 1 : Math.min(1, 2 - n.age * 2);
+  ctx.fillStyle = B.ink;
+  ctx.fillRect(x - PX, y - PX, (n.text.length * 4 + 1) * PX, 7 * PX);
+  [...n.text].forEach((c, i) => drawPixels(ctx, `digit.${c}` as PixelName, x + i * 4 * PX, y, PX, { color }));
+  ctx.globalAlpha = 1;
 }
 
 /** Rank, as a row of pips at the feet: one for Blooded, four for an Old Hand. Counted, not coloured. */
@@ -280,9 +299,18 @@ export function drawBoard(
   const { ctx } = view;
   const g = s.grid;
   const reduced = view.lighting.reducedMotion;
-  const dt = view.lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - view.lastT));
+  const dt = view.blows.tick(view.lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - view.lastT)));
   view.lastT = t;
   const t0 = performance.now();
+
+  // A blow on the Heart shakes everything, by whole pixels. What that uncovers at the edge is dark.
+  const { x: sx, y: sy } = view.blows.shake();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (sx || sy) {
+    ctx.fillStyle = B.ink;
+    ctx.fillRect(0, 0, view.canvas.width, view.canvas.height);
+    ctx.translate(sx * PX, sy * PX);
+  }
 
   syncTileLayer(view.tiles, g);
   ctx.drawImage(view.tiles.canvas, 0, 0);
@@ -347,7 +375,7 @@ export function drawBoard(
     ctx.fillStyle = B.mark;
     ctx.fillRect(x, y, Math.round(16 * (1 - held.left / secondsFor(s, c, held.plan))), 3);
   }
-  const placed = [...s.entities].sort((a, b) => a.y - b.y).map((e) => place(e, alpha));
+  const placed = [...s.entities].sort((a, b) => a.y - b.y).map((e) => place(e, alpha, view.blows));
   for (const p of placed) drawGround(ctx, p);
 
   const t2 = performance.now();
@@ -383,6 +411,14 @@ export function drawBoard(
   if (lights && !reduced) view.particles.ambient(lights, dt);
   view.particles.update(dt, t);
   view.particles.draw(ctx);
+  for (const n of view.blows.shown()) drawNumber(ctx, n, view.blows.still);
+  const red = view.blows.heartFlash();
+  if (red > 0) {
+    ctx.globalAlpha = red * 0.22;
+    ctx.fillStyle = B.refuse;
+    ctx.fillRect(-4 * PX, -4 * PX, view.canvas.width + 8 * PX, view.canvas.height + 8 * PX);
+    ctx.globalAlpha = 1;
+  }
   view.timings.entities = performance.now() - t3 + (t2 - t1);
 
   // The steward's marks stay legible in the dark: brackets and a pick-cross, gently pulsing.

@@ -15,6 +15,8 @@ export interface Settings {
   scale: 0 | 1 | 2 | 3 | 4;
   /** Colour-blind safe health bars (blue for the hall, orange for mortals, patterned). */
   safeColours: boolean;
+  /** Numbers over whoever is struck or mended. */
+  numbers: boolean;
   /** The look (see src/design/themes.ts). The Hunt's is earned, by tasks. */
   theme: 'hall' | 'contrast' | 'hunt';
 }
@@ -27,6 +29,7 @@ export const DEFAULTS: Settings = {
   textScale: 100,
   scale: 0,
   safeColours: false,
+  numbers: false,
   theme: 'hall',
 };
 
