@@ -95,17 +95,19 @@ test('nor in the editor', async ({ page }) => {
 });
 
 for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 900 }, phone: { width: 360, height: 800 }, 'phone-landscape': { width: 800, height: 360 } })) {
-  test(`the longest words fit, ${name}`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(name === 'desktop' ? {} : { hasTouch: true, isMobile: true }) });
-    const page = await context.newPage();
-    await installed(page);
-    await page.goto('/?start=hunt-returns&still=50&lang=long');
-    await page.locator('canvas.board').waitFor();
-    await page.evaluate(() => document.fonts.ready);
-    await frames(page);
-    expect(await cutOff(page)).toEqual([]);
-    await context.close();
-  });
+  for (const lang of ['long', 'cy']) {
+    test(`the words fit, ${lang}, ${name}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, reducedMotion: 'reduce', ...(name === 'desktop' ? {} : { hasTouch: true, isMobile: true }) });
+      const page = await context.newPage();
+      await installed(page);
+      await page.goto(`/?start=hunt-returns&still=50&lang=${lang}`);
+      await page.locator('canvas.board').waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await frames(page);
+      expect(await cutOff(page)).toEqual([]);
+      await context.close();
+    });
+  }
 }
 
 test('the language is changed in Settings, there and then, and is remembered', async ({ page }) => {
