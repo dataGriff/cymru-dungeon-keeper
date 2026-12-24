@@ -2,7 +2,8 @@
  * The title screen: the box front, "Press any key", an optional fake DOS
  * install on first run (skippable, can be turned off), and the credits.
  */
-import { el } from './dom';
+import { line, onLang, say, sayAs, worded } from '../lang/say';
+import { el, tell } from './dom';
 import { dayOfSeed, seedOfDay } from '../data/endless';
 import { YEARS, type YearKey } from '../data/years';
 import type { Slot } from './saves';
@@ -10,29 +11,8 @@ import type { Slot } from './saves';
 const INSTALLED_KEY = 'annwn.installed.v1';
 const NO_INSTALL_KEY = 'annwn.noinstall';
 
-const INSTALL_LINES = [
-  'STEWARD OF ANNWN  Setup v1.0',
-  'Copyright (C) Hungovercoders. All rights reserved, some regretted.',
-  '',
-  'Checking memory ....................... 4096 KB OK',
-  'Checking VGA .......................... 256 colours, dubious',
-  'Copying ANNWN.EXE ..................... ',
-  'Copying BESTIARY.DAT .................. ',
-  'Copying HOUNDS.SND .................... ',
-  'Copying MANUAL.TXT .................... (read it)',
-  'Writing ANNWN.CFG ..................... ',
-  '',
-  'Installation complete. Press any key to descend.',
-];
-
-export const CREDITS = [
-  'Steward of Annwn was kept by the Hungovercoders, who are not responsible for what comes through the portal.',
-  'Design, code, and the voice of the manual: the steward on duty.',
-  'The Cŵn Annwn, the Pwca, the Afanc, the Gwyllgi, the Ceffyl Dŵr, the Tylwyth Teg and the Coblynau are older than any of us and have appeared by their own consent, which may be withdrawn.',
-  'Faces: Metamorphous, IM Fell English and VT323, with thanks to their makers.',
-  'Arawn, lord of Annwn, was away for the whole of development and has not been told.',
-  'No knight was harmed that did not have it coming.',
-];
+/** Lines of text, in whatever language it is. */
+const PAGES: { creditLines: string[]; install: string[] } = worded('title', {});
 
 export type TitleChoice =
   /** `teach`: the first hall, with its lesson, whether or not it has been taken. */
@@ -46,17 +26,19 @@ export interface TitleMenu {
   progress: number;
   levels: { name: string; lesson: string; kept: YearKey[]; tasks: boolean[] }[];
   /** What the steward has come to be called, for tasks done. */
-  rank: string | null;
+  rank: (() => string) | null;
   /** The best games of a seed, in words, or nothing if it has not been played. */
   best(seed: number): string;
   /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
   taught: boolean;
+  /** The other language, and how to change to it, if there is one to be had. */
+  language: { name(): string; change(): void } | null;
   /** The sound switch has been pressed here: the theme cannot be heard without it. */
   onSound(): void;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
-  autosave: string | null;
+  autosave: (() => string) | null;
   /** The slots with a hall in them. */
-  saves: { slot: Slot; text: string }[];
+  saves: { slot: Slot; text: () => string }[];
 }
 
 export interface TitleScreen {
@@ -85,30 +67,39 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   let choice: TitleChoice = menu.autosave ? { mode: 'load', slot: 'auto' } : { mode: 'campaign', index: menu.progress };
   const art = el('img', { className: 'title-art' });
   art.src = artUrl;
-  art.alt = 'Steward of Annwn. A white hound with red ears faces a small knight beneath a cairn.';
-  const press = el('p', { className: 'title-press', text: menu.autosave ? `Press any key · continue ${menu.autosave}` : menu.progress > 0 ? `Press any key · continue at level ${menu.progress + 1}` : 'Press any key' });
-  const creditsBtn = el('button', { className: 'btn btn--ghost btn--small', text: 'Credits' });
-  const soundBtn = el('button', { className: 'btn btn--ghost btn--small', text: 'Sound: off' });
+  const { autosave } = menu;
+  const describeArt = (): void => void (art.alt = say('title.art'));
+  describeArt();
+  onLang(describeArt);
+  const press = el('p', { className: 'title-press', text: () => (autosave ? say('title.pressHall', { hall: autosave() }) : menu.progress > 0 ? say('title.pressLevel', { n: menu.progress + 1 }) : say('title.press')) });
+  const creditsBtn = el('button', { className: 'btn btn--ghost btn--small', text: () => say('title.credits') });
+  const soundBtn = el('button', { className: 'btn btn--ghost btn--small', text: () => say('title.sound.off') });
   soundBtn.dataset['titleSound'] = '';
   soundBtn.addEventListener('click', () => {
     menu.onSound();
     soundBtn.blur(); // as below
   });
+  const { language } = menu;
+  const languageBtn = language && el('button', { className: 'btn btn--ghost btn--small', text: () => language.name() });
+  languageBtn?.addEventListener('click', () => {
+    language?.change();
+    languageBtn.blur();
+  });
   // The menu: pick a level, a sandbox seed, the editor, or the saved game.
   const levelButtons = menu.levels.map((l, i) => {
     const locked = i > menu.progress;
-    const b = el('button', { className: 'btn btn--level', text: `${i + 1}. ${l.name}`, title: locked ? 'Not yet reached' : l.lesson });
+    const b = el('button', { className: 'btn btn--level', title: () => (locked ? say('title.locked') : l.lesson) }, [() => say('title.level', { n: i + 1, name: l.name })]);
     b.disabled = locked;
     if (l.kept.length > 0) {
-      const inWords = YEARS.filter((y) => l.kept.includes(y.key)).map((y) => y.name.toLowerCase());
-      const pips = el('span', { className: 'kept', title: `Kept in ${inWords.join(', ')}` }, YEARS.map((y) => el('span', { className: `kept-pip${l.kept.includes(y.key) ? ' is-kept' : ''}` })));
-      b.append(pips, el('span', { className: 'sr-only', text: `. Kept in ${inWords.join(', ')}` }));
+      const kept = (): string => say('title.kept', { years: YEARS.filter((y) => l.kept.includes(y.key)).map((y) => sayAs(line(`years.${y.key}.name`), 'within')).join(', ') });
+      const pips = el('span', { className: 'kept', title: kept }, YEARS.map((y) => el('span', { className: `kept-pip${l.kept.includes(y.key) ? ' is-kept' : ''}` })));
+      b.append(pips, el('span', { className: 'sr-only', text: () => `. ${kept()}` }));
     }
     const done = l.tasks.filter(Boolean).length;
     if (done > 0) {
-      const said = `${done} of ${l.tasks.length} tasks done`;
+      const said = (): string => say('title.tasks', { n: done, of: l.tasks.length });
       const marks = el('span', { className: 'kept kept--tasks', title: said }, l.tasks.map((d) => el('span', { className: `kept-pip${d ? ' is-kept' : ''}` })));
-      b.append(marks, el('span', { className: 'sr-only', text: `. ${said}` }));
+      b.append(marks, el('span', { className: 'sr-only', text: () => `. ${said()}` }));
     }
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -118,7 +109,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     return b;
   });
   if (menu.taught) {
-    const again = el('button', { className: 'btn btn--level', text: 'Teach me again', title: 'The first hall, one thing at a time' });
+    const again = el('button', { className: 'btn btn--level', text: () => say('title.teach'), title: () => say('title.teachTip') });
     again.addEventListener('click', (ev) => {
       ev.stopPropagation();
       choice = { mode: 'campaign', index: 0, teach: true };
@@ -126,11 +117,10 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     });
     levelButtons.push(again);
   }
-  const seedInput = el('input');
+  const seedInput = el('input', { label: () => say('title.seedLabel') });
   seedInput.type = 'number';
   seedInput.value = String(Math.floor(Math.random() * 100000));
-  seedInput.setAttribute('aria-label', 'Sandbox seed');
-  const sandboxBtn = el('button', { className: 'btn btn--level', text: 'Sandbox' });
+  const sandboxBtn = el('button', { className: 'btn btn--level', text: () => say('title.sandbox') });
   sandboxBtn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     choice = { mode: 'sandbox', seed: seedOf() };
@@ -144,21 +134,21 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   };
   showBest();
   seedInput.addEventListener('input', showBest);
+  onLang(showBest);
   const today = seedOfDay(new Date());
-  const todaysBest = menu.best(today);
-  const dayBtn = el('button', { className: 'btn btn--level', text: 'Hall of the day', title: `${dayOfSeed(today) ?? ''}. The same hall and the same waves for everybody.${todaysBest ? ` ${todaysBest}` : ''}` });
+  const dayBtn = el('button', { className: 'btn btn--level', text: () => say('title.today'), title: () => [say('title.todayTip', { day: dayOfSeed(today) ?? '' }), menu.best(today)].filter(Boolean).join(' ') });
   dayBtn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     choice = { mode: 'sandbox', seed: seedOfDay(new Date()) };
     pick();
   });
-  const editorBtn = el('button', { className: 'btn btn--level', text: 'Editor' });
+  const editorBtn = el('button', { className: 'btn btn--level', text: () => say('title.editor') });
   editorBtn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     choice = { mode: 'editor' };
     pick();
   });
-  const loadButton = (label: string, slot: Slot): HTMLButtonElement => {
+  const loadButton = (label: () => string, slot: Slot): HTMLButtonElement => {
     const b = el('button', { className: 'btn btn--level', text: label });
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -167,29 +157,28 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     });
     return b;
   };
-  const saveButtons = menu.saves.map(({ slot, text }) => loadButton(`${slot}. ${text}`, slot));
-  if (menu.autosave) saveButtons.unshift(loadButton(`Continue ${menu.autosave}`, 'auto'));
+  const saveButtons = menu.saves.map(({ slot, text }) => loadButton(() => say('title.save', { n: slot, what: text() }), slot));
+  if (autosave) saveButtons.unshift(loadButton(() => say('title.continue', { hall: autosave() }), 'auto'));
   const menuEl = el('div', { className: 'title-menu' }, [
-    el('div', { className: 'title-menu-group', text: 'Campaign' }, levelButtons),
-    el('div', { className: 'title-menu-group', text: 'Free play' }, [el('span', { className: 'title-seed' }, ['Seed ', seedInput]), sandboxBtn, best, dayBtn, editorBtn]),
-    ...(saveButtons.length > 0 ? [el('div', { className: 'title-menu-group title-menu-wide', text: 'Saved halls' }, saveButtons)] : []),
+    el('div', { className: 'title-menu-group', text: () => say('title.campaign') }, levelButtons),
+    el('div', { className: 'title-menu-group', text: () => say('title.free') }, [el('span', { className: 'title-seed' }, [() => say('title.seed'), seedInput]), sandboxBtn, best, dayBtn, editorBtn]),
+    ...(saveButtons.length > 0 ? [el('div', { className: 'title-menu-group title-menu-wide', text: () => say('title.saves') }, saveButtons)] : []),
   ]);
   let pick: () => void = () => {};
   const noInstall = el('input');
   noInstall.type = 'checkbox';
   noInstall.checked = read(NO_INSTALL_KEY) === '1';
   noInstall.addEventListener('change', () => write(NO_INSTALL_KEY, noInstall.checked ? '1' : '0'));
-  const options = el('label', { className: 'title-option' }, [noInstall, ' Skip the install screen']);
+  const options = el('label', { className: 'title-option' }, [noInstall, () => say('title.skipInstall')]);
   const credits = el('div', { className: 'title-credits hidden' }, [
-    el('h2', { text: 'Credits' }),
-    ...CREDITS.map((c) => el('p', { text: c })),
-    el('p', { className: 'title-credits-foot', text: 'Press any key to close.' }),
+    el('h2', { text: () => say('title.credits') }),
+    ...PAGES.creditLines.map((_, i) => el('p', { text: () => PAGES.creditLines[i] ?? '' })),
+    el('p', { className: 'title-credits-foot', text: () => say('title.closeCredits') }),
   ]);
   const install = el('pre', { className: 'title-install hidden' });
-  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, soundBtn, options]), credits, install]);
-  const root = el('div', { className: 'title' }, [card]);
+  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, soundBtn, ...(languageBtn ? [languageBtn] : []), options]), credits, install]);
+  const root = el('div', { className: 'title', label: () => say('title.label') }, [card]);
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Title screen');
 
   let showingCredits = false;
   creditsBtn.addEventListener('click', (ev) => {
@@ -243,8 +232,8 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
         resolve();
       };
       const timer = window.setInterval(() => {
-        if (i < INSTALL_LINES.length) {
-          install.textContent += `${INSTALL_LINES[i]}\n`;
+        if (i < PAGES.install.length) {
+          install.textContent += `${PAGES.install[i]}\n`;
           i += 1;
           return;
         }
@@ -254,7 +243,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
         lines[lines.length - 2] = `[${'█'.repeat(blocks)}${'░'.repeat(20 - blocks)}] ${blocks * 5}%`;
         install.textContent = lines.join('\n');
         if (bar >= 20) finish();
-      }, 3000 / (INSTALL_LINES.length + 20));
+      }, 3000 / (PAGES.install.length + 20));
       window.addEventListener('keydown', finish);
       root.addEventListener('pointerdown', finish);
     });
@@ -262,7 +251,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   return {
     root,
     setSound(on) {
-      soundBtn.textContent = `Sound: ${on ? 'on' : 'off'}`;
+      tell(soundBtn, 'text', () => say(on ? 'title.sound.on' : 'title.sound.off'));
     },
     async wait() {
       const firstRun = read(INSTALLED_KEY) !== '1' && read(NO_INSTALL_KEY) !== '1';

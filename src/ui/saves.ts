@@ -3,6 +3,7 @@
  * autosave, written after each wave and whenever the page is hidden, and
  * three slots the player fills by hand.
  */
+import { lang, say } from '../lang/say';
 import { CAMPAIGN } from '../data/levels';
 import { type Task, taskKey } from '../data/tasks';
 import { YEARS, type YearKey, isYear } from '../data/years';
@@ -63,18 +64,18 @@ export function clearSlot(slot: Slot): void {
 /** Forget the autosave if it is of this hall: its story is over. Another hall's autosave is left alone. */
 export function clearAutosaveOf(s: GameState): void {
   const info = slotInfo('auto');
-  if (typeof info === 'object' && info.seed === s.seed && info.level === s.level.name) clearSlot('auto');
+  if (typeof info === 'object' && info.seed === s.seed && info.id === s.level.id) clearSlot('auto');
 }
 
 /** 95 seconds as "1:35". */
 export const playTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 /** How far along a saved hall is. */
-export const waveText = (info: SaveSummary): string => `wave ${info.wave}${info.waves === null ? '' : ` of ${info.waves}`}`;
+export const waveText = (info: SaveSummary): string => (info.waves === null ? say('saves.wave', { n: info.wave }) : say('saves.waveOf', { n: info.wave, of: info.waves }));
 
 /** "The Cairn · wave 2 of 3 · 1:35 · 23 Dec, 14:05" */
 export function slotText(info: SaveSummary): string {
-  const when = new Date(info.savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const when = new Date(info.savedAt).toLocaleString(lang() === 'cy' ? 'cy' : undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return `${info.level} · ${waveText(info)} · ${playTime(info.time)} · ${when}`;
 }
 

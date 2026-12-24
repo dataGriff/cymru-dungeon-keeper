@@ -2,27 +2,29 @@
  * The level editor: a palette of tiles painted onto a grid, a few fields,
  * and Play / Export / Import. Output is a Level the loader accepts.
  */
+import { say } from '../lang/say';
 import { ALL_DENIZENS, type Level, validateLevel } from '../data/levels';
 import { MOST_TASKS, TASK_CHOICES, type Task, taskKey, taskText } from '../data/tasks';
 import { type Grid, Tile, createGrid, gridFromRows, setTile } from '../sim/grid';
 import { mulberry32 } from '../sim/rng';
-import { levelFromGrid, parseLevel } from '../sim/sandbox';
+import { Unsound, levelFromGrid, parseLevel } from '../sim/sandbox';
 import { el } from './dom';
 import { createWavesEditor } from './waves';
 
-export const PALETTE: { tile: Tile; label: string; key: string }[] = [
-  { tile: Tile.Rock, label: 'Rock', key: '1' },
-  { tile: Tile.Gold, label: 'Gold seam', key: '2' },
-  { tile: Tile.Floor, label: 'Floor', key: '3' },
-  { tile: Tile.Heart, label: 'Heart', key: '4' },
-  { tile: Tile.Portal, label: 'Portal', key: '5' },
-  { tile: Tile.Gate, label: 'Gate', key: '6' },
-  { tile: Tile.Lair, label: 'Lair', key: '7' },
-  { tile: Tile.Hatchery, label: 'Hatchery', key: '8' },
-  { tile: Tile.Treasury, label: 'Treasury', key: '9' },
-  { tile: Tile.Pool, label: 'Pool', key: '0' },
-  { tile: Tile.Sparring, label: 'Sparring Floor', key: '-' },
-  { tile: Tile.Cells, label: 'Cells', key: '=' },
+const tileName = (key: 'lair' | 'hatchery' | 'treasury' | 'pool' | 'sparring' | 'cells' | 'rock' | 'gold' | 'floor' | 'portal') => (): string => say(`tile.names.${key}`);
+export const PALETTE: { tile: Tile; label: () => string; key: string }[] = [
+  { tile: Tile.Rock, label: tileName('rock'), key: '1' },
+  { tile: Tile.Gold, label: tileName('gold'), key: '2' },
+  { tile: Tile.Floor, label: tileName('floor'), key: '3' },
+  { tile: Tile.Heart, label: () => say('editor.heart'), key: '4' },
+  { tile: Tile.Portal, label: tileName('portal'), key: '5' },
+  { tile: Tile.Gate, label: () => say('editor.gate'), key: '6' },
+  { tile: Tile.Lair, label: tileName('lair'), key: '7' },
+  { tile: Tile.Hatchery, label: tileName('hatchery'), key: '8' },
+  { tile: Tile.Treasury, label: tileName('treasury'), key: '9' },
+  { tile: Tile.Pool, label: tileName('pool'), key: '0' },
+  { tile: Tile.Sparring, label: tileName('sparring'), key: '-' },
+  { tile: Tile.Cells, label: tileName('cells'), key: '=' },
 ];
 
 export interface Editor {
@@ -40,29 +42,27 @@ export interface Editor {
 export function createEditor(handlers: { onPlay(level: Level): void; onGridChange(): void }): Editor {
   const grid = createGrid(32, 20);
   const name = el('input');
-  name.value = 'My hall';
-  name.placeholder = 'Name';
+  name.value = say('editor.mine');
+  name.placeholder = say('editor.namePlaceholder');
   const gold = el('input');
   gold.type = 'number';
   gold.value = '150';
   gold.min = '0';
   const briefing = el('textarea');
-  briefing.value = 'A hall of my own drawing. The stair is where I put it, which is the trouble.';
+  briefing.value = say('editor.myBriefing');
   briefing.rows = 2;
   // Up to three tasks. One from a file that is not among the choices is kept, as a choice of its own.
   const choices: Task[] = [...TASK_CHOICES];
   const asked = Array.from({ length: MOST_TASKS }, (_, i) => {
-    const sel = el('select');
-    sel.setAttribute('aria-label', `Task ${i + 1}`);
-    return sel;
+    return el('select', { label: () => say('editor.task', { n: i + 1 }) });
   });
   const showTasks = (tasks: readonly Task[]): void => {
     for (const t of tasks) if (!choices.some((c) => taskKey(c) === taskKey(t))) choices.push(t);
     asked.forEach((sel, i) => {
-      const none = el('option', { text: 'No task' });
+      const none = el('option', { text: () => say('editor.noTask') });
       none.value = '';
       sel.replaceChildren(none, ...choices.map((t) => {
-        const o = el('option', { text: taskText(t) });
+        const o = el('option', { text: () => taskText(t) });
         o.value = taskKey(t);
         return o;
       }));
@@ -97,13 +97,13 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
       handlers.onGridChange();
     },
     build() {
-      const id = name.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hall';
+      const id = name.value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'hall';
       try {
         const level = levelFromGrid(editor.grid, {
           id,
-          name: name.value.trim() || 'My hall',
-          briefing: briefing.value.trim() || 'A hall of my own drawing.',
-          lesson: 'Your own.',
+          name: name.value.trim() || say('editor.mine'),
+          briefing: briefing.value.trim() || say('editor.noBriefing'),
+          lesson: say('editor.lesson'),
           startGold: Math.max(0, Number(gold.value) || 0),
           allowed: ALL_DENIZENS,
           schedule: waves.schedule(),
@@ -111,8 +111,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
         });
         return { level };
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        return { errors: msg.replace('level is not sound: ', '').split('; ') };
+        return { errors: e instanceof Unsound ? e.faults : [String(e)] };
       }
     },
     load(level, keepText = true) {
@@ -132,27 +131,27 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
     },
   };
   for (const { tile, label, key } of PALETTE) {
-    const b = el('button', { className: 'btn btn--small', text: label, title: `Paint ${label} (${key})` });
+    const b = el('button', { className: 'btn btn--small', text: label, title: () => say('editor.paint', { tile: label(), key }) });
     b.addEventListener('click', () => editor.setBrush(tile));
     brushes.set(tile, b);
     palette.append(b);
   }
   editor.setBrush(Tile.Floor);
-  const play = el('button', { className: 'btn btn--small', text: 'Validate & play' });
+  const play = el('button', { className: 'btn btn--small', text: () => say('editor.play') });
   play.addEventListener('click', () => {
     const r = editor.build();
     if ('errors' in r) {
-      status.textContent = `Not yet: ${r.errors.join('; ')}`;
+      status.textContent = say('editor.notYet', { why: r.errors.join('; ') });
       return;
     }
     status.textContent = '';
     handlers.onPlay(r.level);
   });
-  const exportBtn = el('button', { className: 'btn btn--small', text: 'Export level' });
+  const exportBtn = el('button', { className: 'btn btn--small', text: () => say('editor.export') });
   exportBtn.addEventListener('click', () => {
     const r = editor.build();
     if ('errors' in r) {
-      status.textContent = `Not yet: ${r.errors.join('; ')}`;
+      status.textContent = say('editor.notYet', { why: r.errors.join('; ') });
       return;
     }
     const blob = new Blob([JSON.stringify(r.level, null, 2)], { type: 'application/json' });
@@ -160,9 +159,9 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
     a.href = URL.createObjectURL(blob);
     a.download = `${r.level.id}.level.json`;
     a.click();
-    status.textContent = `Exported ${a.download}.`;
+    status.textContent = say('editor.exported', { file: a.download });
   });
-  const importBtn = el('button', { className: 'btn btn--small', text: 'Import level' });
+  const importBtn = el('button', { className: 'btn btn--small', text: () => say('editor.import') });
   importBtn.addEventListener('click', () => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -173,7 +172,7 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
       void f.text().then((text) => {
         try {
           editor.load(parseLevel(text));
-          status.textContent = 'Loaded.';
+          status.textContent = say('editor.loaded');
         } catch (e) {
           status.textContent = e instanceof Error ? e.message : String(e);
         }
@@ -181,14 +180,14 @@ export function createEditor(handlers: { onPlay(level: Level): void; onGridChang
     });
     input.click();
   });
-  const clear = el('button', { className: 'btn btn--small', text: 'Fill with rock' });
+  const clear = el('button', { className: 'btn btn--small', text: () => say('editor.clear') });
   clear.addEventListener('click', () => {
     editor.grid.tiles.fill(Tile.Rock);
     handlers.onGridChange();
   });
   editor.root = el('div', { className: 'editor' }, [
-    el('div', { className: 'editor-row' }, [el('label', { text: 'Name ' }, [name]), el('label', { text: 'Start gold ' }, [gold])]),
-    el('label', { className: 'editor-brief', text: 'Briefing ' }, [briefing]),
+    el('div', { className: 'editor-row' }, [el('label', { text: () => say('editor.name') }, [name]), el('label', { text: () => say('editor.gold') }, [gold])]),
+    el('label', { className: 'editor-brief', text: () => say('editor.briefing') }, [briefing]),
     el('div', { className: 'editor-row editor-tasks' }, asked),
     waves.root,
     palette,

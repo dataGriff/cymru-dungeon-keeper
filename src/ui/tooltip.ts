@@ -1,14 +1,14 @@
+import { type Key, type Values, say } from '../lang/say';
 import { DOORS, isDoor } from '../data/doors';
 import { ENGINES } from '../data/engines';
 import { Tile, type Vec, isMarked, isRoom, regionSizeAt, tileAt } from '../sim/grid';
 import { type GameState, doorAt, trapAt } from '../sim/game';
-import { type Entity, fullName, isCreature, isReal, rankOf, unseen } from '../sim/entities';
+import { type Entity, fullName, isCreature, isReal, kindOf, rankOf, unseen, whoIs } from '../sim/entities';
 import { hidden } from '../sim/ai';
 import { eggsAt, larder } from '../sim/hatchery';
 import { EGGS } from '../data/rooms';
 import { BESTIARY } from '../data/bestiary';
 import { CAULDRON } from '../data/cauldron';
-import type { Plan } from '../data/cells';
 import { cauldronBlock } from '../sim/cauldron';
 import { guarded, prisonerAt } from '../sim/cells';
 import { portalSays } from '../sim/arrivals';
@@ -19,27 +19,24 @@ import { doorBlock } from '../sim/doors';
 import { type DropBlock, dropBlock, groundBlock } from '../sim/hand';
 import { defiesHorn } from '../sim/horn';
 import { el } from './dom';
-import { DOOR_SAYS, DROP_SAYS, HORN_SAYS, NOBODY_SAYS, WORD_SAYS } from './refusals';
+import { CAULDRON_SAYS, DOOR_SAYS, DROP_SAYS, HORN_SAYS, NOBODY_SAYS, WORD_SAYS } from './refusals';
 import { TOOL_ROOM, type Tool } from './toolbar';
 
-const TILE_NAME: Record<Tile, string> = {
-  [Tile.Rock]: 'Rock',
-  [Tile.Gold]: 'Gold seam',
-  [Tile.Floor]: 'Floor',
-  [Tile.Lair]: 'Lair',
-  [Tile.Hatchery]: 'Hatchery',
-  [Tile.Treasury]: 'Treasury',
-  [Tile.Portal]: 'Portal',
-  [Tile.Heart]: 'The Heart',
-  [Tile.Gate]: 'The Gate',
-  [Tile.Pool]: 'Pool',
-  [Tile.Sparring]: 'Sparring Floor',
-  [Tile.Cells]: 'Cells',
-  [Tile.Cauldron]: 'The Cauldron',
-};
-
-const CAULDRON_SAYS = { one: 'there is one Cauldron, and you have it', space: 'it needs two tiles by two of clear floor, from here right and down' } as const;
-const PLAN_SAYS: Record<Plan, string> = { ransom: 'ransomed', question: 'talking', persuade: 'one of yours' };
+const TILE_KEY = {
+  [Tile.Rock]: 'rock',
+  [Tile.Gold]: 'gold',
+  [Tile.Floor]: 'floor',
+  [Tile.Lair]: 'lair',
+  [Tile.Hatchery]: 'hatchery',
+  [Tile.Treasury]: 'treasury',
+  [Tile.Portal]: 'portal',
+  [Tile.Heart]: 'heart',
+  [Tile.Gate]: 'gate',
+  [Tile.Pool]: 'pool',
+  [Tile.Sparring]: 'sparring',
+  [Tile.Cells]: 'cells',
+  [Tile.Cauldron]: 'cauldron',
+} as const satisfies Record<Tile, string>;
 
 /** Why the active tool would do nothing on a tile, or '' if it would work or does not aim. */
 export function refusal(s: GameState, tile: Vec, tool: Tool): string {
@@ -65,53 +62,76 @@ export function refusal(s: GameState, tile: Vec, tool: Tool): string {
   return why === null ? '' : why === 'nobody' ? NOBODY_SAYS[tool] : WORD_SAYS[why];
 }
 
-/** What is on a tile, in one line: the creature if there is one, else the ground and what lies on it. */
-export function describe(s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string {
-  if (entity) {
-    if (entity.kind === 'gwydion' && hidden(s)) return `A beast bridled in gold${isReal(entity) ? ' · leaves footprints' : ' · leaves no footprints'}`;
-    if (entity.task === 'felled') return `${fullName(entity)} · down. Keep everyone off him for ${Math.ceil(entity.timer)}s`;
-    if (entity.task === 'downed') return `${fullName(entity)} · beaten. ${Math.ceil(entity.timer)}s for a Coblyn to carry him to a cell`;
-    const rank = isCreature(entity) ? ` · ${RANKS[rankOf(entity)]?.name ?? ''}` : '';
-    return `${fullName(entity)}${rank} · ${Math.ceil(entity.hp)}/${entity.maxHp}` + (entity.mood !== 'content' ? ` · ${entity.mood}` : '') + (entity.carrying > 0 ? ` · carrying ${entity.carrying}g` : '') + (entity.turned ? ' · serves the hall' : '') + (unseen(s, entity) ? ' · its eyes are shut, and no mortal can see it' : '') + (entity.silent ? ' · given back, and says nothing' : '') + (entity.captive ? ` · has ${fullName(entity.captive)}` : '') + (entity.dazed > 0 ? ' · dazed' : '') + (entity.held > 0 ? ' · held fast' : entity.slow > 0 ? ' · slowed' : '') + (defiesHorn(s, entity) ? ' · ignoring the horn' : '');
-  }
+const isFact = (f: string | false | undefined): f is string => typeof f === 'string' && f !== '';
+
+/** Somebody: who it is, and everything there is to be seen about it. */
+function aboutEntity(s: GameState, e: Entity): string[] {
+  if (e.kind === 'gwydion' && hidden(s)) return [say('tile.bridled'), say(isReal(e) ? 'tile.prints' : 'tile.noPrints')];
+  const n = Math.ceil(e.timer);
+  if (e.task === 'felled') return [fullName(e), say('tile.felled', { n })];
+  if (e.task === 'downed') return [fullName(e), say('tile.beaten', { n })];
+  return [
+    fullName(e),
+    isCreature(e) && RANKS[rankOf(e)]?.name,
+    `${Math.ceil(e.hp)}/${e.maxHp}`,
+    e.mood !== 'content' && say(`tile.moods.${e.mood}`),
+    e.carrying > 0 && say('tile.carrying', { gold: e.carrying }),
+    e.turned && say('tile.turned'),
+    unseen(s, e) && say('tile.unseen'),
+    e.silent && say('tile.silent'),
+    !!e.captive && say('tile.has', { who: whoIs(e.captive) }),
+    e.dazed > 0 && say('tile.dazed'),
+    e.held > 0 ? say('tile.held') : e.slow > 0 && say('tile.slowed'),
+    defiesHorn(s, e) && say('tile.defies'),
+  ].filter(isFact);
+}
+
+/** The ground, and what is on it. */
+function aboutTile(s: GameState, tile: Vec, tool: Tool): string[] {
   const t = tileAt(s.grid, tile.x, tile.y);
-  let text = TILE_NAME[t];
-  if (isRoom(t) && t !== Tile.Cauldron) text += ` · region of ${regionSizeAt(s.grid, tile.x, tile.y, t)}`;
-  if (t === Tile.Hatchery) {
-    const { eggs, most } = larder(s);
-    text += ` · ${eggsAt(s, tile)} of ${EGGS.tile} eggs here, ${eggs} of ${most} in the hall`;
-  }
+  const facts = [say(`tile.names.${TILE_KEY[t]}`)];
+  const add = (key: Key, v?: Values): void => void facts.push(say(key, v));
+  if (isRoom(t) && t !== Tile.Cauldron) add('tile.region', { n: regionSizeAt(s.grid, tile.x, tile.y, t) });
+  if (t === Tile.Hatchery) add('tile.eggs', { here: eggsAt(s, tile), of: EGGS.tile, ...larder(s) });
   if (t === Tile.Cauldron) {
     const [brew, ...more] = s.brews;
-    text += !brew ? ` · cold, ${CAULDRON.awen} awen for each` : ` · ${fullName(brew.who)}${brew.lit ? `, back in ${Math.ceil(brew.left)}s` : `, waiting for ${CAULDRON.awen} awen`}${more.length > 0 ? ` · ${more.length} more to come` : ''}`;
+    const { awen } = CAULDRON;
+    if (!brew) add('tile.potCold', { awen });
+    else if (brew.lit) add('tile.potLit', { who: whoIs(brew.who), n: Math.ceil(brew.left) });
+    else add('tile.potWaits', { who: whoIs(brew.who), awen });
+    if (more.length > 0) add('tile.potMore', { n: more.length });
   }
   const body = s.fallen.find((f) => f.x === tile.x && f.y === tile.y);
-  if (body) text += ` · ${fullName(body.who)}, dead. ${Math.ceil(body.left)}s to get it to the Cauldron`;
+  if (body) add('tile.body', { who: whoIs(body.who), n: Math.ceil(body.left) });
   const held = prisonerAt(s, tile);
   if (held) {
-    text += ` · ${BESTIARY[held.who.kind].name}`;
-    if (held.plan) text += `, ${PLAN_SAYS[held.plan]} in ${Math.ceil(held.left)}s`;
-    if (!guarded(s, tile)) text += ' · nobody is guarding him';
+    if (held.plan) add(`tile.plans.${held.plan}`, { who: kindOf(held.who), n: Math.ceil(held.left) });
+    else facts.push(BESTIARY[held.who.kind].name);
+    if (!guarded(s, tile)) add('tile.unguarded');
   }
-  if (t === Tile.Portal) text += ` · ${portalSays(s)}`;
-  if (isMarked(s.grid, tile.x, tile.y)) text += ' · marked';
+  if (t === Tile.Portal) facts.push(portalSays(s));
+  if (isMarked(s.grid, tile.x, tile.y)) add('tile.marked');
   const trap = trapAt(s, tile.x, tile.y);
   if (trap) {
-    text += ` · ${ENGINES[trap.kind].name}, ${trap.built ? 'armed' : trap.spent ? `spent; ${ENGINES[trap.kind].stats.reset}g to set again` : 'planned'}`;
-    if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
+    const { name, stats } = ENGINES[trap.kind];
+    add(trap.built ? 'tile.engine.armed' : trap.spent ? 'tile.engine.spent' : 'tile.engine.planned', { name, gold: stats.reset });
+    if (tool in TOOL_ROOM) add('tile.noRoom');
   }
   const door = doorAt(s, tile.x, tile.y);
   if (door) {
-    const { cost, hp } = DOORS[door.kind].stats;
-    text += ` · ${DOORS[door.kind].name}, ${door.built ? `${Math.ceil(door.hp)}/${hp}${door.locked ? ', locked' : ''}` : 'planned'}`;
-    if (isDoor(tool)) text += door.built ? ` · click to ${door.locked ? 'unlock' : 'lock'}, right-click to sell` : ` · click to cancel for ${cost}g`;
-    else if (tool in TOOL_ROOM) text += ' · a room cannot go over it';
+    const { name, stats } = DOORS[door.kind];
+    add(!door.built ? 'tile.door.planned' : door.locked ? 'tile.door.locked' : 'tile.door.hung', { name, hp: Math.ceil(door.hp), of: stats.hp });
+    if (isDoor(tool)) add(!door.built ? 'tile.toCancel' : door.locked ? 'tile.toUnlock' : 'tile.toLock', { gold: stats.cost });
+    else if (tool in TOOL_ROOM) add('tile.noRoom');
   }
-  if (s.horn?.x === tile.x && s.horn.y === tile.y) text += ' · The Horn';
+  if (s.horn?.x === tile.x && s.horn.y === tile.y) add('tile.horn');
   const drop = s.drops.find((d) => d.x === tile.x && d.y === tile.y);
-  if (drop) text += ` · ${drop.gold} gold on the floor`;
-  return text;
+  if (drop) add('tile.loose', { gold: drop.gold });
+  return facts;
 }
+
+/** What is on a tile, in one line: the creature if there is one, else the ground and what lies on it. */
+export const describe = (s: GameState, tile: Vec, entity: Entity | null, tool: Tool): string => (entity ? aboutEntity(s, entity) : aboutTile(s, tile, tool)).join(' · ');
 
 export interface Tooltip {
   root: HTMLElement;

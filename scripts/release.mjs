@@ -45,6 +45,8 @@ const wanted = [
   ['docs/box/box-3d.png', 'box-3d.png'],
   ['dist/manual.pdf', 'manual.pdf'],
   ['dist/reference-card.pdf', 'reference-card.pdf'],
+  ['dist/manual.cy.pdf', 'manual.cy.pdf'],
+  ['dist/reference-card.cy.pdf', 'reference-card.cy.pdf'],
 ];
 const gathered = [];
 for (const [src, name] of wanted) {

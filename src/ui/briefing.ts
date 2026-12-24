@@ -1,4 +1,5 @@
 /** The page before a level: name, lesson, briefing, and a button to descend. */
+import { say } from '../lang/say';
 import { CAMPAIGN, type Level } from '../data/levels';
 import { MEANS } from '../data/steward';
 import { BESTIARY } from '../data/bestiary';
@@ -7,6 +8,7 @@ import { FOLLOWERS, RANKS, rankAt } from '../data/veterans';
 import { taskText } from '../data/tasks';
 import { YEARS, type YearKey, yearText } from '../data/years';
 import { wordsOf } from '../sim/awen';
+import { whoIs } from '../sim/entities';
 import type { Veteran } from '../sim/veterans';
 import { el } from './dom';
 import { TOOL_KEYS } from './toolbar';
@@ -20,19 +22,19 @@ export interface Going {
 /** Resolves when the steward goes down. Only a campaign hall is asked what sort of year it is; any other is a common one. */
 export function showBriefing(parent: HTMLElement, level: Level, index: number | null, veterans: readonly Veteran[] = [], year: YearKey = 'common', doneBefore: readonly boolean[] = []): Promise<Going> {
   return new Promise((resolve) => {
-    const go = el('button', { className: 'btn btn--primary', text: 'Descend' });
+    const go = el('button', { className: 'btn btn--primary', text: say('briefing.go') });
     // The words this level adds to what the last one allowed.
     const before = index === null || index === 0 ? [] : wordsOf(CAMPAIGN[index - 1] as Level);
     const taught = (index === null ? [] : wordsOf(level).filter((w) => !before.includes(w))).map((w) =>
       el('p', { className: 'overlay-body briefing-word' }, [
         el('strong', { text: MEANS[w].name }),
-        `, a word of power. ${MEANS[w].short} Key ${TOOL_KEYS[w].toUpperCase()}, paid for in awen.`,
+        say('briefing.word', { short: MEANS[w].short, key: TOOL_KEYS[w].toUpperCase() }),
       ]),
     );
     // Mortals who have business the campaign has not shown before.
     const met = new Set(CAMPAIGN.slice(0, index ?? 0).flatMap((l) => l.schedule.waves.flatMap((w) => w.heroes)));
     const strangers = (index ? [...new Set(level.schedule.waves.flatMap((w) => w.heroes))] : []).filter((k) => !met.has(k));
-    const comers = strangers.map((k) => el('p', { className: 'overlay-body briefing-word briefing-comer' }, [el('strong', { text: BESTIARY[k].name }), `, new on the stair. ${HERO_ROLES[k]}`]));
+    const comers = strangers.map((k) => el('p', { className: 'overlay-body briefing-word briefing-comer' }, [el('strong', { text: BESTIARY[k].name }), say('briefing.comer', { role: HERO_ROLES[k] })]));
     const picks = veterans.map((who, i) => {
       const box = el('input');
       box.type = 'checkbox';
@@ -48,8 +50,8 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
     };
     limit();
     const roster = el('fieldset', { className: 'briefing-veterans' }, [
-      el('legend', { text: `Bring up to ${FOLLOWERS} with you` }),
-      el('div', { className: 'briefing-roster' }, picks.map(({ who, box }) => el('label', {}, [box, `${who.name} the ${BESTIARY[who.kind].name}, ${RANKS[rankAt(who.xp)]?.name ?? ''}`]))),
+      el('legend', { text: say('briefing.bring', { n: FOLLOWERS }) }),
+      el('div', { className: 'briefing-roster' }, picks.map(({ who, box }) => el('label', {}, [box, say('briefing.veteran', { who: whoIs(who), rank: RANKS[rankAt(who.xp)]?.name ?? '' })]))),
     ]);
     let chosen: YearKey = index === null ? 'common' : year;
     const exactly = el('p', { className: 'briefing-year-text' });
@@ -60,7 +62,7 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
     };
     choose(chosen);
     const years = el('fieldset', { className: 'briefing-veterans briefing-years' }, [
-      el('legend', { text: 'What sort of year is it?' }),
+      el('legend', { text: say('briefing.year') }),
       el('div', { className: 'briefing-roster' }, YEARS.map((y) => {
         const radio = el('input');
         radio.type = 'radio';
@@ -71,10 +73,10 @@ export function showBriefing(parent: HTMLElement, level: Level, index: number | 
       })),
       exactly,
     ]);
-    const asked = (level.tasks ?? []).map((t, i) => el('li', { className: `task${doneBefore[i] ? ' task--done' : ''}` }, [el('span', { text: taskText(t) }), ...(doneBefore[i] ? [el('span', { className: 'task-now', text: 'Done before' })] : [])]));
-    const tasks = el('section', { className: 'briefing-veterans' }, [el('h3', { className: 'briefing-asked', text: 'If you can manage it besides' }), el('ul', { className: 'tasks' }, asked)]);
+    const asked = (level.tasks ?? []).map((t, i) => el('li', { className: `task${doneBefore[i] ? ' task--done' : ''}` }, [el('span', { text: taskText(t) }), ...(doneBefore[i] ? [el('span', { className: 'task-now', text: say('briefing.before') })] : [])]));
+    const tasks = el('section', { className: 'briefing-veterans' }, [el('h3', { className: 'briefing-asked', text: say('briefing.tasks') }), el('ul', { className: 'tasks' }, asked)]);
     const card = el('div', { className: 'overlay-card briefing-card' }, [
-      el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : `Level ${index + 1} of 5 · ${level.lesson}` }),
+      el('div', { className: 'briefing-kicker', text: index === null ? level.lesson : say('briefing.level', { n: index + 1, of: CAMPAIGN.length, lesson: level.lesson }) }),
       el('h2', { className: 'overlay-title', text: level.name }),
       el('p', { className: 'overlay-body briefing-body', text: level.briefing }),
       ...comers,

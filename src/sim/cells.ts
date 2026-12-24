@@ -1,6 +1,6 @@
 /** The Cells: mortals taken alive, what is done with them, and who comes to let them out. */
 import { type HeroKind, isNamed } from '../data/bestiary';
-import { type Line, line } from '../lang/say';
+import { type Line, line, say } from '../lang/say';
 import { CELLS, PLANS, type Plan, RANSOM, RECRUITS, STUBBORN } from '../data/cells';
 import { putDown } from './cauldron';
 import { type Entity, distBetween, isCreature, isHero, isThreat, kindOf, whoIs } from './entities';
@@ -79,9 +79,9 @@ export const secondsFor = (s: GameState, p: Vec, plan: Plan): number => PLANS[pl
 
 /** Why a plan is no use with this one, or ''. */
 export function refusesTo(s: GameState, p: Prisoner, plan: Plan): string {
-  if (plan === 'persuade' && STUBBORN.includes(p.who.kind as HeroKind)) return 'He will not hear of it.';
-  if (plan === 'question' && p.asked) return 'He has told you what he knows.';
-  if (plan === 'question' && s.wave + 1 >= s.schedule.waves.length) return 'There is nobody left to come.';
+  if (plan === 'persuade' && STUBBORN.includes(p.who.kind as HeroKind)) return say('refusals.plan.persuade');
+  if (plan === 'question' && p.asked) return say('refusals.plan.asked');
+  if (plan === 'question' && s.wave + 1 >= s.schedule.waves.length) return say('refusals.plan.nobody');
   return '';
 }
 

@@ -3,6 +3,7 @@
  * document with a version field; `migrate` upgrades older documents. The
  * RNG's internal state is saved so a resumed game continues exactly.
  */
+import { say } from '../lang/say';
 import { CAMPAIGN, type Level, levelById } from '../data/levels';
 import { isYear } from '../data/years';
 import { type Entity, spawnEntity } from './entities';
@@ -51,14 +52,14 @@ export function migrate(data: SaveData): SaveData {
     case SAVE_VERSION:
       return out;
     default:
-      throw new Error(`save version ${String(out.version)} is not supported`);
+      throw new Error(say('faults.version', { n: String(out.version) }));
   }
 }
 
 export function deserialize(raw: SaveData): GameState {
   const data = migrate(raw);
   const level = typeof data.level === 'string' ? levelById(data.level) : sandboxWords(data.level);
-  if (!level) throw new Error(`unknown level ${String(data.level)}`);
+  if (!level) throw new Error(say('faults.level', { what: String(data.level) }));
   const { rngState, grid: g, ...rest } = data.state;
   const year = isYear(rest.year) ? rest.year : 'common';
   const base = createGame(rest.seed, rest.pages as Pages, level, [], year);
@@ -104,8 +105,10 @@ export const fromJSON = (json: string): GameState => deserialize(JSON.parse(json
 
 /** What a save slot shows before it is opened. */
 export interface SaveSummary {
+  /** The hall's name, and what it is known by. */
   level: string;
-  /** With `level`, says which hall this is: a restart or another level has another seed. */
+  id: string;
+  /** With `id`, says which hall this is: a restart or another level has another seed. */
   seed: number;
   wave: number;
   /** Null if there is no end to them. */
@@ -120,6 +123,6 @@ export interface SaveSummary {
 export function describeSave(json: string): SaveSummary {
   const data = migrate(JSON.parse(json) as SaveData);
   const level = typeof data.level === 'string' ? levelById(data.level) : sandboxWords(data.level);
-  if (!level) throw new Error(`unknown level ${String(data.level)}`);
-  return { level: level.name, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.endless === undefined ? level.schedule.waves.length : null, time: data.state.time, savedAt: data.savedAt };
+  if (!level) throw new Error(say('faults.level', { what: String(data.level) }));
+  return { level: level.name, id: level.id, seed: data.state.seed, wave: data.state.wave, waves: level.schedule.endless === undefined ? level.schedule.waves.length : null, time: data.state.time, savedAt: data.savedAt };
 }

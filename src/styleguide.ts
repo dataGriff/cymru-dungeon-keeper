@@ -7,7 +7,7 @@
  * are done.
  */
 import { BESTIARY, BESTIARY_ORDER, type BeastKind } from './data/bestiary';
-import { line } from './lang/say';
+import { line, say } from './lang/say';
 import { DOORS, DOOR_ORDER } from './data/doors';
 import { ENGINES, type EngineKind } from './data/engines';
 import { type Level, THE_CAIRN } from './data/levels';
@@ -343,7 +343,7 @@ function render(app: HTMLElement, theme: string): void {
   const themePicker = el('select', { className: 'sg-theme' });
   themePicker.setAttribute('aria-label', 'Theme');
   for (const name of THEME_NAMES) {
-    const o = el('option', { text: `${(THEMES as Record<string, { label: string }>)[name]?.label ?? name}${PICKABLE.includes(name as never) ? '' : ' (automatic)'}` });
+    const o = el('option', { text: `${say(`settings.themes.${name as keyof typeof THEMES}`)}${PICKABLE.includes(name as never) ? '' : ' (automatic)'}` });
     o.value = name;
     o.selected = name === theme;
     themePicker.append(o);

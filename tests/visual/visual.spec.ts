@@ -4,6 +4,7 @@
  * the style guide renders once on a fixed clock.
  */
 import { type Page, expect, test } from '@playwright/test';
+import { REVIEWED_BY } from '../../src/lang/cy';
 
 /** A fresh profile: the installer has run, nothing else remembered. */
 test.beforeEach(async ({ context }) => {
@@ -23,6 +24,13 @@ async function openGame(page: Page, query: string): Promise<void> {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 }
 
+const small = {
+  phone: { width: 360, height: 800 },
+  'phone-landscape': { width: 800, height: 360 },
+  tablet: { width: 820, height: 1180 },
+  'tablet-landscape': { width: 1180, height: 820 },
+};
+
 test.describe('the game', () => {
   test('the whole page at the start of the Cairn', async ({ page }) => {
     await openGame(page, 'start=cairn&still=0');
@@ -37,12 +45,6 @@ test.describe('the game', () => {
     });
   }
 
-  const small = {
-    phone: { width: 360, height: 800 },
-    'phone-landscape': { width: 800, height: 360 },
-    tablet: { width: 820, height: 1180 },
-    'tablet-landscape': { width: 1180, height: 820 },
-  };
   for (const [name, viewport] of Object.entries(small)) {
     test(`a ${name}, at 2x`, async ({ browser }) => {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
@@ -63,6 +65,23 @@ test.describe('the game', () => {
     await expect(page).toHaveScreenshot('manual-phone.png');
     await context.close();
   });
+});
+
+/** English again, a quarter longer and with every hat on; and Welsh itself, once there is some to show. */
+test.describe('in another language', () => {
+  for (const lang of ['long', ...(REVIEWED_BY ? ['cy'] : [])]) {
+    test(`the title, the hall and a phone, ${lang}`, async ({ page }) => {
+      await page.goto(`/?lang=${lang}`);
+      await page.locator('.title input[type=number]').fill('1'); // otherwise it is any number
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.title').first()).toHaveScreenshot(`title-${lang}.png`);
+      await openGame(page, `start=cairn&still=50&lang=${lang}`);
+      await expect(page).toHaveScreenshot(`game-${lang}.png`, { fullPage: true });
+      await page.setViewportSize(small.phone);
+      await openGame(page, `start=cairn&still=50&lang=${lang}`);
+      await expect(page).toHaveScreenshot(`game-phone-${lang}.png`);
+    });
+  }
 });
 
 test.describe('the style guide', () => {

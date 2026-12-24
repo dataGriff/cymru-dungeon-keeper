@@ -1,4 +1,4 @@
-import { BESTIARY, type BeastKind } from './data/bestiary';
+import type { BeastKind } from './data/bestiary';
 import { isDoor } from './data/doors';
 import { CAMPAIGN, type Level, campaignIndexOf } from './data/levels';
 import type { YearKey } from './data/years';
@@ -23,13 +23,14 @@ import { planDoor, sellDoor } from './sim/doors';
 import { planTrap } from './sim/engines';
 import { decide } from './sim/cells';
 import { type GameState, type Pages, createGame, doorAt, emissary, freshPages, heartOf, markDig, mergePages, paintRoom, takeEvents, trade, trapAt } from './sim/game';
-import { type Entity, entityOnTile, fullName, isHero, nextEntity, tileOf } from './sim/entities';
+import { type Entity, entityOnTile, fullName, isHero, kindOf, nextEntity, tileOf, whoIs } from './sim/entities';
 import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
 import { TICK, advance } from './sim/index';
 import { createCaveAudio } from './ui/audio';
 import { SILENCE, TITLE, layersFor } from './ui/score';
-import { el } from './ui/dom';
+import { LANG_NAMES, type Lang, lang, onLang, say } from './lang/say';
+import { type Words, el, tell } from './ui/dom';
 import { createHud } from './ui/hud';
 import type { LessonKey } from './data/lessons';
 import { type LessonView, beginLesson, endLesson, lessonFor } from './sim/lesson';
@@ -46,7 +47,7 @@ import { createHallMenu } from './ui/hallmenu';
 import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
-import { type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
+import { LANGUAGES, type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
 import { createTasksMenu } from './ui/tasks';
 import { createTitleScreen } from './ui/title';
 import { fromJSON, toJSON } from './sim/save';
@@ -93,11 +94,10 @@ const LESSON_TOOL: Partial<Record<LessonKey, Tool>> = { dig: 'dig', lair: 'lair'
 function whereabouts(l: LessonView): string {
   const tool = LESSON_TOOL[l.key];
   const p = l.at.at(-1);
-  const column = p ? `column ${p.x + 1}, row ${p.y + 1}` : '';
-  if (l.key === 'mortal') return '';
-  if (l.key === 'hand') return `Key ${TOOL_KEYS.hand.toUpperCase()}. C finds a creature, and Enter lifts it and sets it down.`;
-  const place = l.key === 'dig' ? ` The nearest gold is at ${column}.` : ` There is room at ${column}.`;
-  return tool ? `Key ${TOOL_KEYS[tool].toUpperCase()}.${column ? place : ''}` : '';
+  if (l.key === 'mortal' || !tool) return '';
+  const key = TOOL_KEYS[tool].toUpperCase();
+  if (l.key === 'hand') return say('board.keyHand', { key });
+  return p ? say(l.key === 'dig' ? 'board.keyGold' : 'board.keyRoom', { key, x: p.x + 1, y: p.y + 1 }) : say('board.key', { key });
 }
 
 /** How long a place in the log is pointed out for. */
@@ -109,6 +109,15 @@ function main(): void {
   const app = document.querySelector<HTMLDivElement>('#app');
   if (!app) throw new Error('#app missing');
 
+  // First, so that everything is made in the language it will be in.
+  const settings: Settings = loadSettings();
+  // ?still=<seconds> is for visual tests: seed 1, the sim run that far at once, then held on a
+  // fixed clock with no motion, so every screenshot of the page is the same.
+  const stillParam = new URLSearchParams(location.search).get('still');
+  const still = stillParam === null ? null : Math.max(0, Number(stillParam) || 0);
+  if (still !== null) settings.reducedMotion = true;
+  applySettings(settings);
+
   let state: GameState = createGame(undefined, loadPages());
   let pagesKey = JSON.stringify(state.pages);
   const clock = { acc: 0 };
@@ -117,9 +126,8 @@ function main(): void {
   /** Editor mode: the board shows the editor's grid and the tools paint tiles. */
   let editing = false;
 
-  const canvas = el('canvas', { className: 'board' });
+  const canvas = el('canvas', { className: 'board', label: () => say('board.label') });
   canvas.setAttribute('role', 'application'); // so a screen reader passes the arrow keys through
-  canvas.setAttribute('aria-label', 'The hall. Arrow keys move the cursor, Enter uses the tool, Backspace undoes. C goes to the next creature, M to the next mortal.');
   let view: BoardView = createBoardView(canvas, state.grid.w, state.grid.h);
   /**
    * Size the board so every art pixel is a whole number of device pixels:
@@ -175,7 +183,7 @@ function main(): void {
         log.setOpen(false);
         camera.see(at);
       }
-      boardVoice.textContent = `${text} Column ${at.x + 1}, row ${at.y + 1}.`;
+      boardVoice.textContent = say('board.place', { text, x: at.x + 1, y: at.y + 1 });
     },
   });
   const manual = createManual({
@@ -210,18 +218,11 @@ function main(): void {
     card.open(e);
     manual.open(e.kind);
   };
-  const manualButton = el('button', { className: 'btn btn--menu manual-button', text: 'Manual' });
+  const manualButton = el('button', { className: 'btn btn--menu manual-button', text: () => say('menus.manual') });
   manualButton.addEventListener('click', () => showManual(!reading));
   manual.setPages(state.pages);
   const tooltip = createTooltip();
   const audio = createCaveAudio();
-  const settings: Settings = loadSettings();
-  // ?still=<seconds> is for visual tests: seed 1, the sim run that far at once, then held on a
-  // fixed clock with no motion, so every screenshot of the page is the same.
-  const stillParam = new URLSearchParams(location.search).get('still');
-  const still = stillParam === null ? null : Math.max(0, Number(stillParam) || 0);
-  if (still !== null) settings.reducedMotion = true;
-  applySettings(settings);
   const profiler = createProfiler();
   const applyToView = (): void => {
     view.lighting.reducedMotion = settings.reducedMotion || settings.noFlicker;
@@ -270,7 +271,7 @@ function main(): void {
   /** The first hall is to be taught, until the lesson is over. */
   let teaching = false;
   /** The step last pointed out, and where, in words. */
-  let pointedOut: { key: string; where: string } | null = null;
+  let pointedOut: { key: string; where: string; lang: Lang } | null = null;
   const lessonOver = (): void => {
     teaching = false;
     endLesson(state);
@@ -417,7 +418,7 @@ function main(): void {
         if (!text) return;
         try {
           adoptState(fromJSON(text));
-          hallMenu.say(`Loaded ${state.level.name}.`);
+          hallMenu.say(say('saves.loaded', { hall: state.level.name }));
         } catch (e) {
           hallMenu.say(e instanceof Error ? e.message : String(e));
         }
@@ -427,7 +428,7 @@ function main(): void {
   const loadSlot = (slot: Slot): void => {
     const loaded = loadFromSlot(slot);
     if (loaded) adoptState(loaded);
-    hallMenu.say(loaded ? `Loaded ${loaded.level.name}.` : 'That save cannot be read.');
+    hallMenu.say(loaded ? say('saves.loaded', { hall: loaded.level.name }) : say('saves.cannotRead'));
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') autosave();
@@ -446,37 +447,37 @@ function main(): void {
   editorPanel.root.classList.add('hidden');
 
   const title = el('header', { className: 'masthead' }, [
-    el('h1', {}, [iconCanvas('heart', 3), el('span', { text: 'Steward of Annwn' })]),
-    el('p', { className: 'strap', text: 'Arawn rides with the Hunt. Keep his hall until he returns.' }),
+    el('h1', {}, [iconCanvas('heart', 3), el('span', { text: () => say('title.game') })]),
+    el('p', { className: 'strap', text: () => say('title.strap') }),
   ]);
   const adviceBar = createNotice(() => {
     lessonOver();
     canvas.focus();
   });
-  const wholeButton = el('button', { className: 'btn btn--small board-zoom', text: 'Whole hall' });
+  const wholeButton = el('button', { className: 'btn btn--small board-zoom', text: () => say('board.whole') });
   wholeButton.addEventListener('click', () => camera.toggle());
   const boardWrap = el('div', { className: 'board-wrap' }, [canvas, tooltip.root, wholeButton, card.root, overlay.root]);
   const camera = createCamera(canvas, boardWrap, () => {
-    wholeButton.textContent = camera.whole ? 'Closer' : 'Whole hall';
+    tell(wholeButton, 'text', () => say(camera.whole ? 'board.closer' : 'board.whole'));
   });
   // Mixer: four sliders behind a disclosure.
-  const slider = (label: string, key: keyof typeof audio.mixer): HTMLElement => {
-    const input = el('input');
+  const slider = (key: keyof typeof audio.mixer): HTMLElement => {
+    const label = (): string => say(`menus.volumes.${key}`);
+    const input = el('input', { label: () => say('menus.volume', { what: label() }) });
     input.type = 'range';
     input.min = '0';
     input.max = '1';
     input.step = '0.05';
     input.value = String(audio.mixer[key]);
-    input.setAttribute('aria-label', `${label} volume`);
     input.addEventListener('input', () => audio.setMixer({ [key]: Number(input.value) }));
     return el('label', { className: 'mixer-row' }, [el('span', { text: label }), input]);
   };
   const mixer = el('details', { className: 'desk-menu mixer' }, [
-    el('summary', { className: 'btn btn--menu', text: 'Mixer' }),
-    el('div', { className: 'desk-panel desk-column' }, [slider('Master', 'master'), slider('Ambient', 'ambient'), slider('Music', 'music'), slider('Effects', 'sfx')]),
+    el('summary', { className: 'btn btn--menu', text: () => say('menus.mixer') }),
+    el('div', { className: 'desk-panel desk-column' }, [slider('master'), slider('ambient'), slider('music'), slider('sfx')]),
   ]);
   // Settings: motion, flicker, text size, scale, safe colours.
-  const check = (label: string, key: 'reducedMotion' | 'noFlicker' | 'safeColours' | 'numbers'): HTMLElement => {
+  const check = (label: () => string, key: 'reducedMotion' | 'noFlicker' | 'safeColours' | 'numbers'): HTMLElement => {
     const input = el('input');
     input.type = 'checkbox';
     input.checked = settings[key];
@@ -486,17 +487,16 @@ function main(): void {
       applySettings(settings);
       applyToView();
     });
-    return el('label', { className: 'mixer-row' }, [input, ` ${label}`]);
+    return el('label', { className: 'mixer-row' }, [input, ' ', label]);
   };
-  const select = <K extends 'textScale' | 'scale'>(label: string, key: K, options: [Settings[K], string][]): HTMLElement => {
-    const sel = el('select');
+  const select = <K extends 'textScale' | 'scale'>(label: () => string, key: K, options: [Settings[K], Words][]): HTMLElement => {
+    const sel = el('select', { label });
     for (const [v, text] of options) {
       const o = el('option', { text });
       o.value = String(v);
       o.selected = settings[key] === v;
       sel.append(o);
     }
-    sel.setAttribute('aria-label', label);
     sel.addEventListener('change', () => {
       settings[key] = Number(sel.value) as Settings[K];
       saveSettings(settings);
@@ -508,9 +508,10 @@ function main(): void {
   /** Puts the Hunt's light among the themes once enough tasks are done. */
   let offerHuntLight = (): void => {};
   const themeSelect = (): HTMLElement => {
-    const sel = el('select');
+    const label = (): string => say('settings.theme');
+    const sel = el('select', { label });
     const offer = (name: Settings['theme']): void => {
-      const o = el('option', { text: THEMES[name].label });
+      const o = el('option', { text: () => say(`settings.themes.${name}`) });
       o.value = name;
       o.selected = settings.theme === name;
       sel.append(o);
@@ -520,39 +521,59 @@ function main(): void {
       if (huntLightFor(allTasksDone()) && sel.options.length === PICKABLE.length) offer('hunt');
     };
     offerHuntLight();
-    sel.setAttribute('aria-label', 'Theme');
     sel.addEventListener('change', () => {
       settings.theme = sel.value as Settings['theme'];
       saveSettings(settings);
       applySettings(settings);
       applyTheme();
     });
-    return el('label', { className: 'mixer-row' }, [el('span', { text: 'Theme' }), sel]);
+    return el('label', { className: 'mixer-row' }, [el('span', { text: label }), sel]);
+  };
+  /** The language, for whoever has one to choose. Each is called what it calls itself. */
+  const setLanguage = (to: Lang): void => {
+    settings.language = to;
+    saveSettings(settings);
+    applySettings(settings);
+  };
+  const languageSelect = (): HTMLElement[] => {
+    if (LANGUAGES.length < 2) return [];
+    const label = (): string => say('settings.language');
+    const sel = el('select', { label }, LANGUAGES.map((l) => {
+      const o = el('option', { text: LANG_NAMES[l] });
+      o.value = o.lang = l;
+      return o;
+    }));
+    const show = (): void => void (sel.value = settings.language);
+    show();
+    onLang(show);
+    sel.addEventListener('change', () => setLanguage(sel.value as Lang));
+    return [el('label', { className: 'mixer-row' }, [el('span', { text: label }), sel])];
   };
   const settingsPanel = el('details', { className: 'desk-menu mixer settings' }, [
-    el('summary', { className: 'btn btn--menu', text: 'Settings' }),
+    el('summary', { className: 'btn btn--menu', text: () => say('menus.settings') }),
     el('div', { className: 'desk-panel desk-column' }, [
-    check('Reduce motion', 'reducedMotion'),
-    check('Steady torches (no flicker)', 'noFlicker'),
-    check('Colour-blind safe bars', 'safeColours'),
-    check('Numbers on blows and mending', 'numbers'),
+    ...languageSelect(),
+    check(() => say('settings.motion'), 'reducedMotion'),
+    check(() => say('settings.flicker'), 'noFlicker'),
+    check(() => say('settings.bars'), 'safeColours'),
+    check(() => say('settings.numbers'), 'numbers'),
     themeSelect(),
-    select('Text size', 'textScale', [
+    select(() => say('settings.text'), 'textScale', [
       [100, '100%'],
       [125, '125%'],
       [150, '150%'],
     ]),
-    select('Board scale', 'scale', [
-      [0, 'Fit'],
+    select(() => say('settings.scale'), 'scale', [
+      [0, () => say('settings.fit')],
       [1, '1×'],
       [2, '2×'],
       [3, '3×'],
       [4, '4×'],
     ]),
-    el('p', { className: 'settings-hint', text: 'F11 fullscreen · F3 frame timings · arrow keys move the cursor on the board, Enter uses the tool, Backspace is the right-click · C and M find the next creature and mortal, Shift goes back.' }),
+    el('p', { className: 'settings-hint', text: () => say('settings.hint') }),
     ]),
   ]);
-  const hall = el('details', { className: 'desk-menu' }, [el('summary', { className: 'btn btn--menu', text: 'Hall' }), hallMenu.panel]);
+  const hall = el('details', { className: 'desk-menu' }, [el('summary', { className: 'btn btn--menu', text: () => say('menus.hall') }), hallMenu.panel]);
   hall.addEventListener('toggle', hallMenu.refresh);
   // Only one desk menu open at a time.
   const tasksMenu = createTasksMenu();
@@ -626,7 +647,7 @@ function main(): void {
   const tipAt = (text: string, p: Vec): void =>
     tooltip.show(text, canvas.offsetLeft + (p.x + 0.5) * (canvas.clientWidth / state.grid.w), canvas.offsetTop + (p.y + 0.5) * (canvas.clientHeight / state.grid.h));
   /** Say how an action went. A refusal is also shown on the board, where the steward is looking. */
-  const say = (text: string, refusedAt: Vec | null = null): void => {
+  const speakUp = (text: string, refusedAt: Vec | null = null): void => {
     boardVoice.textContent = text;
     notice = refusedAt ? { text, until: performance.now() + NOTICE_MS } : null;
     if (refusedAt) tipAt(text, refusedAt);
@@ -639,29 +660,29 @@ function main(): void {
       if (!why || state.hand.length === 0) manual.open(e.kind);
       if (!why) {
         lift(state, e);
-        say(`${fullName(e)} in hand.`);
+        speakUp(say('board.lifted', { who: whoIs(e) }));
         return;
       }
       if (state.hand.length === 0) {
         card.open(e);
-        say(isHero(e) ? `The manual is open at the ${BESTIARY[e.kind].name}.` : LIFT_SAYS[why], isHero(e) ? null : p);
+        speakUp(isHero(e) ? say('board.openAt', { who: kindOf(e) }) : LIFT_SAYS[why], isHero(e) ? null : p);
         return;
       }
     }
     const going = all ? state.hand : state.hand.slice(-1);
     const names = going.map(fullName).join(', ');
     const why = setDown(state, p, all);
-    if (why) say(DROP_SAYS[why], why === 'empty' ? null : p);
-    else say(`${names} set down.`);
+    if (why) speakUp(DROP_SAYS[why], why === 'empty' ? null : p);
+    else speakUp(say('board.setDown', { who: names }));
   };
   /** Speak a word at a tile, then go back to the tool in use before it. */
   const sayWord = (word: WordKind, p: Vec): void => {
     const why = speak(state, word, p);
     if (why) {
-      say(why === 'nobody' ? NOBODY_SAYS[word] : WORD_SAYS[why], p);
+      speakUp(why === 'nobody' ? NOBODY_SAYS[word] : WORD_SAYS[why], p);
       return;
     }
-    say(`${MEANS[word].name}. ${MEANS[word].label} spoken.`);
+    speakUp(say('board.spoken', { name: MEANS[word].name, label: MEANS[word].label }));
     if (toolbar.active === word) toolbar.setActive(toolBefore);
   };
   /** Apply the active tool. `secondary` is the right-click action: unmark or sell. */
@@ -680,7 +701,7 @@ function main(): void {
     if (tool === 'horn') {
       if (!firstClick || (secondary && !state.horn)) return;
       const how = plantHorn(state, secondary && state.horn ? state.horn : p); // a right-click anywhere takes it up
-      say(HORN_SAYS[how], how === 'planted' || how === 'moved' || how === 'lifted' ? null : p);
+      speakUp(HORN_SAYS[how], how === 'planted' || how === 'moved' || how === 'lifted' ? null : p);
       return;
     }
     if (isWord(tool)) {
@@ -704,13 +725,13 @@ function main(): void {
       if (!firstClick) return;
       if (secondary) {
         const gold = sellDoor(state, p.x, p.y);
-        if (gold !== null) say(`The door is taken down for ${gold} gold.`);
+        if (gold !== null) speakUp(say('board.doorSold', { gold }));
         return;
       }
       const was = doorAt(state, p.x, p.y)?.kind ?? tool;
       const how = planDoor(state, p.x, p.y, tool);
       if (how === 'planned' || how === 'cancelled') stroke?.steps.push({ ...p, did: 'door', door: was, how });
-      say(DOOR_SAYS[how], how === 'poor' || how === 'blocked' || how === 'gap' ? p : null);
+      speakUp(DOOR_SAYS[how], how === 'poor' || how === 'blocked' || how === 'gap' ? p : null);
       return;
     }
     const room = TOOL_ROOM[tool];
@@ -726,7 +747,7 @@ function main(): void {
   const showWays = (on: boolean): void => {
     waysOn = on;
     toolbar.setWays(on);
-    say(on ? "The mortals' way in. A cross is rock they would dig through." : 'The way in is put away.');
+    speakUp(say(on ? 'board.waysOn' : 'board.waysOff'));
   };
   const waysNow = (now: number): Vec[][] | undefined => {
     if (!waysOn && !isTrapTool(toolbar.active) && !isDoor(toolbar.active)) return undefined;
@@ -742,7 +763,7 @@ function main(): void {
     if (!started || editing || overlay.mode === 'confirm') return;
     const n = undo(state, stroke);
     stroke = null;
-    say(n > 0 ? `Taken back: ${n} ${n === 1 ? 'tile' : 'tiles'}.` : 'There is nothing to take back.');
+    speakUp(n > 0 ? say('board.undone', { n }) : say('board.nothingToUndo'));
   };
   const beginPaint = (p: Vec, secondary: boolean): void => {
     painting = true;
@@ -925,7 +946,7 @@ function main(): void {
     if (aloud && compact()) camera.see(cursor);
     const text = tipText(cursor, cursorCreature());
     tipAt(notice?.text ?? text, cursor);
-    if (aloud) boardVoice.textContent = `${text}. Column ${cursor.x + 1}, row ${cursor.y + 1}.`;
+    if (aloud) boardVoice.textContent = say('board.tile', { text, x: cursor.x + 1, y: cursor.y + 1 });
   };
   /** Enter and Backspace on the board: what a click and a right-click would do. */
   const useCursor = (secondary: boolean): void => {
@@ -935,7 +956,7 @@ function main(): void {
     if (!editing && tool === 'dig' && found && !isRock(tileAt(state.grid, cursor.x, cursor.y))) {
       pick(found);
       followId = null;
-      boardVoice.textContent = `The manual is open at the ${BESTIARY[found.kind].name}.`;
+      boardVoice.textContent = say('board.openAt', { who: kindOf(found) });
       return;
     }
     if (!editing && tool === 'hand') {
@@ -959,7 +980,7 @@ function main(): void {
     canvas.focus();
     byKeys = true;
     if (!next) {
-      boardVoice.textContent = side === 'hall' ? 'No creatures in the hall.' : 'No mortals in the hall.';
+      boardVoice.textContent = say(side === 'hall' ? 'board.noCreatures' : 'board.noMortals');
       return;
     }
     followId = next.id;
@@ -1063,19 +1084,26 @@ function main(): void {
   });
 
   // ---------- title ----------
-  const bestLines = (seed: number): string[] => bestOf(seed).map((b) => `${inFigures(b.score)} points, ${b.waves} waves, ${inWords(b.time)}`);
+  const bestLines = (seed: number): string[] => bestOf(seed).map((b) => say('title.aGame', { points: inFigures(b.score), waves: b.waves, time: inWords(b.time) }));
   const auto = slotInfo('auto');
+  const otherLanguage = (): Lang => LANGUAGES.find((l) => l !== lang()) ?? 'en';
   const titleScreen = createTitleScreen(`${import.meta.env.BASE_URL}box-front.png`, {
     progress: Math.min(CAMPAIGN.length - 1, campaignProgress()),
-    levels: CAMPAIGN.map((l, i) => ({ name: l.name, lesson: l.lesson, kept: keptIn(i), tasks: tasksDone(i) })),
-    rank: titleFor(allTasksDone()),
-    best: (seed) => bestLines(seed).slice(0, 1).map((b) => `Best so far: ${b}.`).join(''),
+    levels: CAMPAIGN.map((l, i) => ({
+      get name() { return l.name; },
+      get lesson() { return l.lesson; },
+      kept: keptIn(i),
+      tasks: tasksDone(i),
+    })),
+    rank: titleFor(allTasksDone()) === null ? null : () => titleFor(allTasksDone()) ?? '',
+    best: (seed) => bestLines(seed).slice(0, 1).map((b) => say('title.best', { what: b })).join(''),
     taught: taught(),
     onSound: () => void audio.toggle().then(showSound),
-    autosave: typeof auto === 'object' ? `${auto.level}, ${waveText(auto)}` : null,
+    language: LANGUAGES.length < 2 ? null : { name: () => LANG_NAMES[otherLanguage()], change: () => setLanguage(otherLanguage()) },
+    autosave: typeof auto === 'object' ? () => say('title.hall', { hall: auto.level, wave: waveText(auto) }) : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
       const info = slotInfo(slot);
-      return typeof info === 'object' ? [{ slot, text: slotText(info) }] : [];
+      return typeof info === 'object' ? [{ slot, text: () => slotText(info) }] : [];
     }),
   });
   app.append(titleScreen.root);
@@ -1110,14 +1138,15 @@ function main(): void {
     last = performance.now();
   });
 
-  /** What an endless hall comes to, now that it has ended. Only a sandbox is put among the best: an editor's hall can be redrawn. */
-  const endless = (): Omit<EndExtras, 'honours'> => {
-    const score = scoreOf(state);
-    const seed = state.schedule.endless;
-    if (!score || seed === undefined) return {};
-    const sandbox = state.level.id === `sandbox-${seed}`;
-    const place = sandbox ? addBest(seed, { score: score.total, waves: weathered(state), time: Math.floor(state.time), at: Date.now() }) : null;
-    return { score: { ...score, best: sandbox ? bestLines(seed).map((text, i) => ({ text, now: i === place })) : [], share: shareText(state) } };
+  /** What an endless hall comes to, now that it has ended. Only a sandbox is put among the best, and only once: an editor's hall can be redrawn. */
+  const endless = (): (() => Omit<EndExtras, 'honours'>) => {
+    const over = state;
+    const score = scoreOf(over);
+    const seed = over.schedule.endless;
+    if (!score || seed === undefined) return () => ({});
+    const sandbox = over.level.id === `sandbox-${seed}`;
+    const place = sandbox ? addBest(seed, { score: score.total, waves: weathered(over), time: Math.floor(over.time), at: Date.now() }) : null;
+    return () => ({ score: { ...scoreOf(over)!, best: sandbox ? bestLines(seed).map((text, i) => ({ text, now: i === place })) : [], share: shareText(over) } });
   };
 
   // ---------- loop ----------
@@ -1178,17 +1207,17 @@ function main(): void {
     const waiting = emissary(state) !== undefined || state.prisoners.some((p) => !p.plan);
     if (manualButton.classList.contains('is-wanted') !== waiting) {
       manualButton.classList.toggle('is-wanted', waiting);
-      manualButton.textContent = waiting ? 'Manual!' : 'Manual';
-      if (waiting) manualButton.setAttribute('aria-label', 'Manual: somebody is waiting for your word');
-      else manualButton.removeAttribute('aria-label');
+      tell(manualButton, 'text', () => say(waiting ? 'menus.manualWanted' : 'menus.manual'));
+      if (waiting) tell(manualButton, 'label', () => say('menus.manualWantedLabel'));
+      else tell(manualButton, 'label', () => say('menus.manual'));
     }
     log.update(state);
     card.update(state);
     tasksMenu.update(state);
     const advice = started ? adviceFor(state) : null;
     if (lesson && advice?.key !== 'novault') {
-      if (pointedOut?.key !== lesson.key) {
-        pointedOut = { key: lesson.key, where: whereabouts(lesson) };
+      if (pointedOut?.key !== lesson.key || pointedOut.lang !== lang()) {
+        pointedOut = { key: lesson.key, where: whereabouts(lesson), lang: lang() };
         const at = lesson.at.at(-1);
         if (at && compact()) camera.see(at);
       }
@@ -1217,40 +1246,47 @@ function main(): void {
       // The last kill of a level is worth a moment, and then the account of it.
       const over = state;
       const slow = state.status === 'won' && !settings.reducedMotion && events.some((ev) => ev.kind === 'death' && ev.hero);
-      const account = (...say: Parameters<typeof overlay.show>): void => {
+      const account = (...said: Parameters<typeof overlay.show>): void => {
         if (!slow) {
-          overlay.show(...say);
+          overlay.show(...said);
           return;
         }
         view.blows.slow(LAST_KILL_MS / 1000);
         window.setTimeout(() => {
-          if (state === over && !editing) overlay.show(...say);
+          if (state === over && !editing) overlay.show(...said);
         }, LAST_KILL_MS);
       };
       const campaignIndex = campaignIndexOf(state.level);
-      let honours: string[] = [];
+      let earned: typeof HONOURS = [];
+      const honours = (): string[] => earned.map((h) => h.text);
       if (state.status === 'won' && campaignIndex !== null) {
         setKept(campaignIndex, state.year);
         const before = allTasksDone();
         setTasksDone(campaignIndex, (state.level.tasks ?? []).filter((k) => taskDone(state, k)));
-        honours = HONOURS.filter((h) => h.from > before && h.from <= allTasksDone()).map((h) => h.text);
+        earned = HONOURS.filter((h) => h.from > before && h.from <= allTasksDone());
         offerHuntLight();
       }
       if (state.status === 'won' && campaignIndex !== null && campaignIndex + 1 < CAMPAIGN.length) {
         const nextIndex = campaignIndex + 1;
         setCampaignProgress(nextIndex);
         setVeteransFor(nextIndex, veteransOf(state));
-        account('won', reportOn(state)!, { honours }, {
-          label: `Next: ${CAMPAIGN[nextIndex]?.name ?? ''}`,
-          onNext: () => {
-            overlay.hide();
-            void descend(nextIndex);
+        account('won', () => ({
+          report: reportOn(over)!,
+          extra: { honours: honours() },
+          next: {
+            label: say('over.next', { hall: CAMPAIGN[nextIndex]?.name ?? '' }),
+            onNext: () => {
+              overlay.hide();
+              void descend(nextIndex);
+            },
           },
-        });
+        }));
       } else {
         if (state.status === 'won' && campaignIndex !== null) setCampaignProgress(campaignIndex);
-        const report = reportOn(state);
-        if (state.status !== 'playing' && report) account(state.status, report, { honours, ...endless() });
+        if (state.status !== 'playing' && reportOn(state)) {
+          const score = endless();
+          account(state.status, () => ({ report: reportOn(over)!, extra: { honours: honours(), ...score() } }));
+        }
       }
     }
     requestAnimationFrame(frame);

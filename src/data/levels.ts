@@ -9,7 +9,7 @@
 import { type Ending, PLAIN } from './endings.ts';
 import { type Task, taskErrors } from './tasks.ts';
 import type { RoomKey } from './rooms';
-import { worded } from '../lang/say.ts';
+import { say, worded } from '../lang/say.ts';
 import type { BeastKind, HeroKind } from './bestiary';
 import { WORD_ORDER, type WordKind, isWord } from './steward';
 import { CAIRN, HERO_ROLES, SIEGE, type WaveSchedule } from './waves';
@@ -82,39 +82,39 @@ function cairnRows(w: number, h: number): string[] {
 /** Errors in a level definition, empty if it is sound. Run at build time by the tests. */
 export function validateLevel(level: Level): string[] {
   const errors: string[] = [];
-  if (!level.id || !/^[a-z0-9-]+$/.test(level.id)) errors.push('id must be kebab-case');
-  if (level.rows.length !== level.height) errors.push(`height ${level.height} but ${level.rows.length} rows`);
+  if (!level.id || !/^[a-z0-9-]+$/.test(level.id)) errors.push(say('faults.id'));
+  if (level.rows.length !== level.height) errors.push(say('faults.height', { n: level.height, rows: level.rows.length }));
   let hearts = 0;
   let portals = 0;
   let gates = 0;
   level.rows.forEach((row, y) => {
-    if (row.length !== level.width) errors.push(`row ${y} has ${row.length} chars, width is ${level.width}`);
+    if (row.length !== level.width) errors.push(say('faults.width', { y, n: row.length, width: level.width }));
     for (const ch of row) {
-      if (!(ch in LEGEND)) errors.push(`row ${y}: unknown tile '${ch}'`);
+      if (!(ch in LEGEND)) errors.push(say('faults.tile', { y, what: ch }));
       if (ch === 'H') hearts++;
       if (ch === 'P') portals++;
       if (ch === 'G') gates++;
     }
   });
-  if (hearts !== 1) errors.push(`exactly one Heart required, found ${hearts}`);
-  if (portals < 1) errors.push('a Portal is required');
-  if (gates < 1) errors.push('at least one Gate is required');
-  if (level.startGold < 0) errors.push('startGold must not be negative');
-  if (level.goldFraction < 0 || level.goldFraction > 1) errors.push('goldFraction must be 0..1');
+  if (hearts !== 1) errors.push(say('faults.heart', { n: hearts }));
+  if (portals < 1) errors.push(say('faults.portal'));
+  if (gates < 1) errors.push(say('faults.gate'));
+  if (level.startGold < 0) errors.push(say('faults.gold'));
+  if (level.goldFraction < 0 || level.goldFraction > 1) errors.push(say('faults.fraction'));
   const { endless } = level.schedule;
-  if (endless !== undefined && !(Number.isSafeInteger(endless) && endless >= 0)) errors.push('the seed of an endless schedule must be a whole number');
-  if (level.schedule.waves.length === 0 && endless === undefined && level.win.kind === 'waves') errors.push('a waves win needs at least one wave');
+  if (endless !== undefined && !(Number.isSafeInteger(endless) && endless >= 0)) errors.push(say('faults.seed'));
+  if (level.schedule.waves.length === 0 && endless === undefined && level.win.kind === 'waves') errors.push(say('faults.noWaves'));
   level.schedule.waves.forEach((w, i) => {
-    if (w.heroes.length === 0) errors.push(`wave ${i + 1} has nobody in it`);
-    for (const k of w.heroes) if (!(k in HERO_ROLES)) errors.push(`wave ${i + 1}: unknown mortal '${String(k)}'`);
-    if (!(w.at > 0)) errors.push(`wave ${i + 1} needs a time`);
-    if (w.gate >= gates) errors.push(`wave ${i + 1} uses gate ${w.gate} but there are ${gates}`);
-    if (i > 0 && w.at <= (level.schedule.waves[i - 1]?.at ?? 0)) errors.push(`wave ${i + 1} is not after wave ${i}`);
+    if (w.heroes.length === 0) errors.push(say('faults.waveEmpty', { n: i + 1 }));
+    for (const k of w.heroes) if (!(k in HERO_ROLES)) errors.push(say('faults.waveWho', { n: i + 1, what: String(k) }));
+    if (!(w.at > 0)) errors.push(say('faults.waveTime', { n: i + 1 }));
+    if (w.gate >= gates) errors.push(say('faults.waveGate', { n: i + 1, gate: w.gate, gates }));
+    if (i > 0 && w.at <= (level.schedule.waves[i - 1]?.at ?? 0)) errors.push(say('faults.waveOrder', { n: i + 1, before: i }));
   });
-  if (level.win.kind === 'hunt' && level.win.at <= 0) errors.push('hunt time must be positive');
-  for (const w of level.words ?? []) if (!isWord(w)) errors.push(`unknown word '${String(w)}'`);
+  if (level.win.kind === 'hunt' && level.win.at <= 0) errors.push(say('faults.hunt'));
+  for (const w of level.words ?? []) if (!isWord(w)) errors.push(say('faults.word', { what: String(w) }));
   errors.push(...taskErrors(level.tasks));
-  if (!level.briefing) errors.push('briefing is required');
+  if (!level.briefing) errors.push(say('faults.briefing'));
   return errors;
 }
 

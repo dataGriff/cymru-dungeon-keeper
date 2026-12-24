@@ -81,8 +81,13 @@ tasks:
     desc: Build dist/manual.pdf and dist/reference-card.pdf from the game data
     cmds:
       - npm run manual
-    sources: [src/data/*.ts, art/figures.json, scripts/build-manual.mjs]
+    sources: [src/data/*.ts, src/lang/**/*.ts, art/figures.json, scripts/build-manual.mjs]
     generates: [dist/manual.pdf, dist/reference-card.pdf]
+
+  welsh:
+    desc: What has not been written in Welsh yet, with the English for it (see docs/welsh.md)
+    cmds:
+      - npm run -s welsh -- {{.CLI_ARGS}}
 
   desktop:
     desc: Build desktop bundles for the current platform with Tauri (see docs/desktop.md)
