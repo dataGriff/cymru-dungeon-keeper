@@ -110,6 +110,22 @@ for (const [name, viewport] of Object.entries({ desktop: { width: 1280, height: 
   }
 }
 
+test('the Welsh fits on the title, in the briefing and in the editor', async ({ page }) => {
+  await installed(page);
+  await page.goto('/?lang=cy');
+  await page.locator('.title').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await cutOff(page)).toEqual([]);
+  await page.locator('.title-menu .btn--level').nth(0).click();
+  await page.locator('.briefing-card').waitFor();
+  expect(await cutOff(page)).toEqual([]);
+  await page.goto('/?lang=cy');
+  await page.locator('.title-menu .btn--level').last().click();
+  await page.locator('.editor').waitFor();
+  await frames(page);
+  expect(await cutOff(page)).toEqual([]);
+});
+
 test('the language is changed in Settings, there and then, and is remembered', async ({ page }) => {
   await installed(page);
   await page.goto('/?start=cairn&lang=long');
