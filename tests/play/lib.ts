@@ -83,6 +83,7 @@ export async function stage(page: Page, who: [Ent['kind'], number, number, Parti
   await page.evaluate(([k, v]) => {
     localStorage.setItem(k as string, v as string);
     localStorage.setItem('annwn.installed.v1', '1'); // three seconds of a progress bar, on a first visit
+    localStorage.setItem('annwn.opening.v1', '1');
     const set = Storage.prototype.setItem;
     // The page writes the old hall over it on the way out; not this once.
     Storage.prototype.setItem = function (key: string, value: string) {

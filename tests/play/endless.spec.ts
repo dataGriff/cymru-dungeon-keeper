@@ -4,7 +4,10 @@ import { AUTO, PHONE, button, hall, open } from './lib';
 
 /** M13: a sandbox where the waves do not stop, a hall of the day, and a score. */
 async function title(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
   await page.goto('/');
 }
 

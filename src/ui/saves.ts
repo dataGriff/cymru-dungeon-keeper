@@ -226,6 +226,23 @@ export function setTaught(): void {
   }
 }
 
+const OPENING_KEY = 'annwn.opening.v1';
+/** Whether the opening has been seen or skipped, or the player was here before there was one. */
+export function openingSeen(): boolean {
+  try {
+    return localStorage.getItem(OPENING_KEY) === '1' || campaignProgress() > 0;
+  } catch {
+    return true; // as above
+  }
+}
+export function setOpeningSeen(): void {
+  try {
+    localStorage.setItem(OPENING_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Who could follow the steward into a campaign level: the survivors of the last time the one before it was won. */
 export function veteransFor(index: number): Veteran[] {
   try {

@@ -15,6 +15,7 @@ async function lastOne(page: Page): Promise<void> {
   Object.assign(d.state, { nextId: 950, wave: 3, waveActive: true, pendingHeroes: [], arrivalTimer: 1e6 });
   await page.evaluate(([k, v]) => {
     localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
     localStorage.setItem('annwn.settings.v1', JSON.stringify({ numbers: true }));
     localStorage.setItem(k as string, v as string);
     const set = Storage.prototype.setItem;
@@ -70,6 +71,7 @@ test('what was chosen in the settings is on the board from the first hall, not o
   Object.assign(e as Ent, { hp: 5, maxHp: 10 });
   await page.evaluate(([k, v]) => {
     localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
     localStorage.setItem(k as string, v as string);
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {

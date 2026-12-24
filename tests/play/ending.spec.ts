@@ -9,6 +9,7 @@ async function end(page: Page, level: string, edit: (s: SaveData['state']) => vo
   edit(d.state);
   await page.evaluate(([k, v]) => {
     localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
     localStorage.setItem(k as string, v as string);
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key: string, value: string) {

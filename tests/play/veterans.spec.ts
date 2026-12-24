@@ -5,7 +5,10 @@ import { AUTO, hall, open, plant, stage, tilePoint } from './lib';
 const ROSTER = 'annwn.veterans.v1';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 test('a creature is shown by name and rank, in the tooltip and on its page', async ({ page }) => {

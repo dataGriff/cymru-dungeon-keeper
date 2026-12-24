@@ -11,6 +11,7 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
     localStorage.clear();
     localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
   });
 });
 
@@ -48,7 +49,10 @@ test.describe('the game', () => {
   for (const [name, viewport] of Object.entries(small)) {
     test(`a ${name}, at 2x`, async ({ browser }) => {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-      await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+      await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
       const page = await context.newPage();
       await openGame(page, 'start=hunt-returns&still=50');
       await expect(page).toHaveScreenshot(`game-${name}.png`);
@@ -58,13 +62,31 @@ test.describe('the game', () => {
 
   test('the manual laid over the hall, on a phone', async ({ browser }) => {
     const context = await browser.newContext({ viewport: small.phone, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
-    await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+    await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
     const page = await context.newPage();
     await openGame(page, 'start=cairn&still=0');
     await page.getByRole('button', { name: 'Manual', exact: true }).tap();
     await expect(page).toHaveScreenshot('manual-phone.png');
     await context.close();
   });
+});
+
+test('the opening, each picture held', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 720 }, reducedMotion: 'reduce' });
+  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'The opening' }).click();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => performance.getEntriesByName(new URL('sprites.png', location.href).href).length > 0);
+  for (const name of ['hall', 'hunt', 'keys', 'quiet', 'stair']) {
+    await expect(page.locator('.scene')).toHaveScreenshot(`opening-${name}.png`);
+    await page.getByRole('button', { name: /^(Next|Close)$/ }).click();
+  }
+  await context.close();
 });
 
 /** English again, a quarter longer and with every hat on; and Welsh itself, once there is some to show. */

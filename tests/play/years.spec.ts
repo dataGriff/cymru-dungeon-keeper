@@ -5,6 +5,7 @@ import { button, hall } from './lib';
 test('the sort of year is chosen at the briefing, says what it does, and is remembered by hall', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
     if (!localStorage.getItem('annwn.campaign.v1')) localStorage.setItem('annwn.campaign.v1', '2');
   });
   await page.goto('/');

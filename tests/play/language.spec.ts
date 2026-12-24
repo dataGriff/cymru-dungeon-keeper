@@ -44,7 +44,10 @@ const cutOff = (page: Page): Promise<string[]> =>
   });
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
-const installed = (page: Page): Promise<void> => page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+const installed = (page: Page): Promise<void> => page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 test('nothing on the title, the briefing, the hall or its menus is written anywhere else', async ({ page }) => {
   await installed(page);
   await page.goto('/?lang=long');
@@ -125,6 +128,30 @@ test('the Welsh fits on the title, in the briefing and in the editor', async ({ 
   await frames(page);
   expect(await cutOff(page)).toEqual([]);
 });
+
+for (const lang of ['long', 'cy']) {
+  test(`the opening is in the language files, and fits, ${lang}`, async ({ page }) => {
+    await installed(page);
+    for (const size of [{ width: 1280, height: 800 }, { width: 360, height: 640 }, { width: 640, height: 360 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`/?lang=${lang}`);
+      await page.locator('.title-row button').first().click();
+      await page.locator('.scene').waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      for (let i = 0; i < 5; i++) {
+        if (lang === 'long') expect(await english(page)).toEqual([]);
+        expect(await cutOff(page)).toEqual([]);
+        // All of it is on the screen at once: picture, words and buttons.
+        const [picture, row] = [await page.locator('.scene-picture').boundingBox(), await page.locator('.scene-row').boundingBox()];
+        expect(picture!.y).toBeGreaterThanOrEqual(0);
+        expect(picture!.x).toBeGreaterThanOrEqual(0);
+        expect(row!.y + row!.height).toBeLessThanOrEqual(size.height);
+        await page.keyboard.press('ArrowRight');
+      }
+      await expect(page.locator('.scene')).toHaveCount(0);
+    }
+  });
+}
 
 test('the language is changed in Settings, there and then, and is remembered', async ({ page }) => {
   await installed(page);

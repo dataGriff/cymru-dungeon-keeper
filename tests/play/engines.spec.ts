@@ -3,7 +3,10 @@ import { expect, test } from '@playwright/test';
 import { hall, open, stage, tilePoint } from './lib';
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 test('the bell and the false hoard are planned with K and O, and open their pages', async ({ page }) => {

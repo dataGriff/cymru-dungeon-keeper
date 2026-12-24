@@ -13,7 +13,10 @@ const PROGRESS = 'annwn.campaign.v1';
 const Tile = { Floor: 2 };
 
 test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
 });
 
 const wait = async (page: Page): Promise<number> => Number(/(\d+)s/.exec(await page.locator('.hud-status').innerText())?.[1]);
@@ -251,7 +254,10 @@ test('the mixer and the sound switch are remembered; sound waits for a click', a
 });
 
 test('the sound can be started from the title, where the theme is, and is still on in the hall', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));
+  await page.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.opening.v1', '1');
+  });
   await page.goto('/');
   const title = page.getByRole('dialog', { name: 'Title screen' });
   await title.getByRole('button', { name: 'Sound: off' }).click();
