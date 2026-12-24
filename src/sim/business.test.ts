@@ -7,7 +7,7 @@ import { HERO_AFTER } from '../data/waves';
 import { planDoor } from './doors';
 import { planTrap } from './engines';
 import { type Entity, spawnEntity } from './entities';
-import { type GameState, createGame, damage, dropGold, heartOf, looseGold, spawn, vaultGold } from './game';
+import { type GameState, createGame, damage, dropGold, heartOf, looseGold, spawn, vaultGold, textOf } from './game';
 import { Tile, setTile, tileAt } from './grid';
 import { pathCost } from './path';
 import { tick } from './index';
@@ -47,7 +47,7 @@ describe('the tomb-robber', () => {
     expect(s.fled).toBe(1);
     expect(vaultGold(s)).toBe(90 - ROBBER.sack);
     expect(s.heartHp).toBe(100);
-    expect(s.log.some((l) => l.text.includes(`with ${ROBBER.sack} of your gold`))).toBe(true);
+    expect(s.log.some((l) => textOf(l).includes(`with ${ROBBER.sack} of your gold`))).toBe(true);
   });
 
   it('takes what there is, and not the purse', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HUNGER_EAT, HUNGER_LEAVE } from './ai';
-import { countKind, createGame, spawn } from './game';
+import { countKind, createGame, spawn, textOf } from './game';
 import { Tile, setTile } from './grid';
 import { tick } from './index';
 
@@ -13,7 +13,7 @@ describe('hunger', () => {
     expect(countKind(s, 'cwn')).toBe(1);
     tick(s, 0.5);
     expect(countKind(s, 'cwn')).toBe(0);
-    expect(s.log.at(-1)?.text).toMatch(/left for the hunt/);
+    expect(textOf(s.log.at(-1))).toMatch(/left for the hunt/);
   });
 
   it('a hungry creature walks to a Hatchery, eats and resets', () => {

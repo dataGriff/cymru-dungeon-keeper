@@ -1,7 +1,8 @@
 /** Experience, names and the creatures that follow the steward from one hall to the next. */
 import { BESTIARY, type BeastKind } from '../data/bestiary';
-import { FOLLOWERS, NAMES, RANKS, type Rank, TRAIT_RANK, XP, rankAt, traitOf } from '../data/veterans';
-import { type Entity, fullName, isCreature, rankOf } from './entities';
+import { FOLLOWERS, NAMES, RANKS, type Rank, TRAIT_RANK, XP, rankAt, traitOf, TRAITS, type FighterKind, RANK_KEYS } from '../data/veterans';
+import { type Line, line } from '../lang/say';
+import { type Entity, isCreature, rankOf, whoIs } from './entities';
 import { type GameState, addLog, emit, spawn } from './game';
 import type { Vec } from './grid';
 
@@ -11,6 +12,8 @@ export interface Veteran {
   name: string;
   xp: number;
 }
+
+const rankLine = (rank: number): Line => line(`ranks.${RANK_KEYS[rank]!}.name`);
 
 /** Full vigour at its present rank. */
 const vigourOf = (e: Entity): number => Math.round(BESTIARY[e.kind].stats.hp * (RANKS[rankOf(e)] as Rank).vigour);
@@ -26,8 +29,10 @@ export function gainXp(s: GameState, e: Entity, xp: number): void {
   e.maxHp += more;
   e.hp += more;
   emit(s, { kind: 'rank', x: e.x, y: e.y });
-  const trait = before < TRAIT_RANK && after >= TRAIT_RANK ? ` ${traitOf(e.kind) ?? ''}` : '';
-  addLog(s, `${fullName(e)} is ${(RANKS[after] as Rank).name} now.${trait}`, { about: 'beasts', at: e });
+  const who = whoIs(e);
+  const rank = rankLine(after);
+  const learns = before < TRAIT_RANK && after >= TRAIT_RANK && Object.hasOwn(TRAITS, e.kind);
+  addLog(s, learns ? line('log.learned', { who, rank, trait: line(`traits.${e.kind as FighterKind}`) }) : line('log.ranked', { who, rank }), { about: 'beasts', at: e });
 }
 
 /** Blows teach by what they took off, not by what was swung. */
@@ -53,7 +58,7 @@ export function welcome(s: GameState, veterans: readonly Veteran[], spots: reado
     e.xp = v.xp;
     e.maxHp = e.hp = vigourOf(e);
     e.hunger = e.sleep = -FED; // time to dig them a Hatchery and a Lair
-    addLog(s, `${fullName(e)}, ${(RANKS[rankOf(e)] as Rank).name}, has followed you down.`, { about: 'beasts', at: e });
+    addLog(s, line('log.followed', { who: whoIs(e), rank: rankLine(rankOf(e)) }), { about: 'beasts', at: e });
   });
 }
 const FED = 30;

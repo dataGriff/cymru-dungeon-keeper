@@ -1,5 +1,5 @@
 /** What the hall has said: the last lines of it, or all of it to look back through. */
-import { type GameState, type LogLine, type LogTopic, MAX_LOG } from '../sim/game';
+import { type GameState, type LogLine, type LogTopic, MAX_LOG, textOf } from '../sim/game';
 import type { Vec } from '../sim/grid';
 import { el } from './dom';
 
@@ -31,14 +31,14 @@ const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(
 /** A few lines, newest at the bottom, in the HUD face; and the rest of them behind a button. */
 export function createLog(lines = 3, h: LogHandlers = { onPlace: () => undefined }): EventLog {
   const lineOf = (line: LogLine, timed: boolean): HTMLElement => {
-    const inside: (HTMLElement | string)[] = [line.text];
+    const inside: (HTMLElement | string)[] = [textOf(line)];
     if (line.urgent) inside.unshift(el('span', { className: 'sr-only', text: 'Urgent: ' }));
     if (timed) inside.unshift(el('span', { className: 'log-time', text: clock(line.t) }));
     const className = `log-line${line.urgent ? ' log-line--urgent' : ''}`;
     const at = line.at;
     if (!at) return el('div', { className }, inside);
     const b = el('button', { className: `${className} log-line--place`, title: 'Show where' }, inside);
-    b.addEventListener('click', () => h.onPlace(at, line.text));
+    b.addEventListener('click', () => h.onPlace(at, textOf(line)));
     return b;
   };
 
@@ -113,7 +113,7 @@ export function createLog(lines = 3, h: LogHandlers = { onPlace: () => undefined
       const tail = s.log.slice(-lines);
       recent.replaceChildren(...Array.from({ length: lines - tail.length }, () => el('div', { className: 'log-line log-line--none' })), ...tail.map((l) => lineOf(l, false)));
       recent.lastElementChild?.classList.add('log-latest');
-      const urgent = fresh.filter((l) => l.urgent).map((l) => l.text);
+      const urgent = fresh.filter((l) => l.urgent).map(textOf);
       if (urgent.length > 0) aloud.textContent = urgent.join(' ');
       if (!open) return;
       if (another) {

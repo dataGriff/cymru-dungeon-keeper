@@ -1,8 +1,9 @@
 /** The hall's book: what is written down as it happens, and what it says at the end. */
-import { BESTIARY, type BeastKind, type HeroKind } from '../data/bestiary';
+import type { BeastKind, HeroKind } from '../data/bestiary';
+import { say } from '../lang/say';
 import { BLAME, type BlameKey, type Ending, NOTICED, type NoticeKey, PLAIN, VERDICTS } from '../data/endings';
 import { taskText } from '../data/tasks';
-import { type Entity, isCreature } from './entities';
+import { type Entity, isCreature, whoIs } from './entities';
 import type { GameState } from './game';
 import { taskDone } from './tasks';
 
@@ -98,10 +99,8 @@ export function blameFor(s: GameState): { key: BlameKey; n: number } {
 
 export const inWords = (seconds: number): string => {
   const [m, sec] = [Math.floor(seconds / 60), Math.floor(seconds % 60)];
-  return m === 0 ? `${sec} seconds` : `${m} min ${String(sec).padStart(2, '0')} s`;
+  return m === 0 ? say('lasted.seconds', { n: sec }) : say('lasted.minutes', { m, s: String(sec).padStart(2, '0') });
 };
-
-const FATE: Record<Fate, string> = { slain: 'slain', unpaid: 'left unpaid', unfed: 'left hungry', homeless: 'left for want of a bed', taken: 'carried off' };
 
 export interface Report {
   title: string;
@@ -146,15 +145,15 @@ export function reportOn(s: GameState): Report | null {
     blame: blame && { why: BLAME[blame.key].why(blame.n), try: BLAME[blame.key].try },
     verdict: verdictOn(s),
     lines: [
-      { what: 'The hall was kept for', is: inWords(s.time) },
-      { what: 'Mortals slain', is: String(s.slain) },
-      { what: 'Mortals who fled', is: String(s.fled) },
-      { what: 'Mortals taken alive', is: String(s.taken) },
-      { what: 'Gold earned', is: String(book.earned) },
-      { what: 'Gold stolen', is: String(book.stolen) },
-      { what: 'Creatures lost', is: `${book.gone.length}${book.coblynau > 0 ? `, and ${book.coblynau} Coblyn${book.coblynau === 1 ? '' : 'au'}` : ''}` },
+      { what: say('account.kept'), is: inWords(s.time) },
+      { what: say('account.slain'), is: String(s.slain) },
+      { what: say('account.fled'), is: String(s.fled) },
+      { what: say('account.taken'), is: String(s.taken) },
+      { what: say('account.earned'), is: String(book.earned) },
+      { what: say('account.stolen'), is: String(book.stolen) },
+      { what: say('account.lost'), is: book.coblynau > 0 ? say('account.lostCoblynau', { n: book.gone.length, coblynau: book.coblynau }) : String(book.gone.length) },
     ],
-    gone: book.gone.map((g) => `${g.name ? `${g.name} the ${BESTIARY[g.kind].name}` : BESTIARY[g.kind].name}, ${FATE[g.how]}`),
+    gone: book.gone.map((g) => say(`fates.${g.how}`, { who: whoIs(g) })),
     tasks: (s.level.tasks ?? []).map((t) => ({ text: taskText(t), done: taskDone(s, t) })),
   };
 }

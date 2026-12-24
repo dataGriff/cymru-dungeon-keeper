@@ -1,7 +1,8 @@
 /** Eggs: laid by the tile, eaten by the room, and sometimes gone. */
 import { MEAL } from '../data/bestiary';
+import { line } from '../lang/say';
 import { EGGS } from '../data/rooms';
-import { type Entity, appetiteOf, distBetween, fullName, isCreature } from './entities';
+import { type Entity, appetiteOf, distBetween, isCreature, whoIs } from './entities';
 import { type GameState, addLog } from './game';
 import { Tile, type Vec, regionsOf, tileAt, tilesOf } from './grid';
 
@@ -43,7 +44,7 @@ export function eatAt(s: GameState, e: Entity, at: Vec): number {
     else s.nests.push({ x: p.x, y: p.y, eggs: EGGS.tile - take });
     got += take;
   }
-  if (got > 0 && !e.silent && larder(s).eggs === 0) addLog(s, `${fullName(e)} has had the last egg in the hall.`, { about: 'beasts', urgent: true, at: e });
+  if (got > 0 && !e.silent && larder(s).eggs === 0) addLog(s, line('log.lastEgg', { who: whoIs(e) }), { about: 'beasts', urgent: true, at: e });
   return got / want;
 }
 
@@ -59,14 +60,13 @@ export function takeEgg(s: GameState): boolean {
 
 /** Seconds between one warning that the hall is hungry and the next. */
 const WARN_EVERY = 25;
-const BARE_SAYS = { bare: 'the Hatchery is bare', none: 'there is no Hatchery', shut: 'it cannot get to the Hatchery' } as const;
 
 /** Something is hungry and there is nothing for it, or no way to it. Say so while there is time to do something about it. */
 export function foundBare(s: GameState, e: Entity, seconds: number, why: 'bare' | 'none' | 'shut'): void {
   if (e.silent || s.time < s.bareAt + WARN_EVERY) return;
   s.bareAt = s.time;
   const others = s.entities.filter((o) => o !== e && isCreature(o) && o.mood === 'hungry').length;
-  addLog(s, `${fullName(e)}${others > 0 ? ` and ${others} more are` : ' is'} hungry, and ${BARE_SAYS[why]}. ${Math.max(1, Math.ceil(seconds))}s before it leaves.`, { about: 'beasts', urgent: true, at: e });
+  addLog(s, line(`log.hungry.${why}`, { who: whoIs(e), n: others, seconds: Math.max(1, Math.ceil(seconds)) }), { about: 'beasts', urgent: true, at: e });
 }
 
 export function tickHatchery(s: GameState, dt: number): void {

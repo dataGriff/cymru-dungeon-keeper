@@ -8,7 +8,7 @@ import { speak, wordBlock, wordWait, wordsOf } from './awen';
 import { DIG_SECONDS } from './economy';
 import { type Entity, distBetween, isHero } from './entities';
 import { planTrap } from './engines';
-import { type GameState, countKind, createGame, damage, markDig, paintRoom, payWages, spawn, trapAt } from './game';
+import { type GameState, countKind, createGame, damage, markDig, paintRoom, payWages, spawn, trapAt, textOf } from './game';
 import { Tile, isCorridor, setTile, tileAt } from './grid';
 import { dropBlock, lift, liftBlock, setDown } from './hand';
 import { defiesHorn, plantHorn } from './horn';
@@ -141,7 +141,7 @@ describe('the horn', () => {
     expect(s.horn).not.toBeNull();
     run(s, HORN.seconds);
     expect(s.horn).toBeNull();
-    expect(s.log.at(-1)?.text).toMatch(/horn stops/);
+    expect(textOf(s.log.at(-1))).toMatch(/horn stops/);
     expect(plantHorn(s, { x: 8, y: 8 })).toBe('poor');
   });
 

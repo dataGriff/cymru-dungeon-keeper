@@ -1,7 +1,7 @@
 /** M13: what a creature needs, the warnings that come before a loss, and the mortals' way in. */
 import { describe, expect, it } from 'vitest';
 import { HUNGER_EAT, SLEEP_AT } from './ai';
-import { type GameState, PAY_WARNING, createGame, heartOf, spawn } from './game';
+import { type GameState, PAY_WARNING, createGame, heartOf, spawn, textOf } from './game';
 import { Tile, isRock, setTile, tileAt } from './grid';
 import { tick } from './index';
 import { needsOf } from './needs';
@@ -18,7 +18,7 @@ const hall = (): GameState => {
   s.gold = s.purse = 500;
   return s;
 };
-const said = (s: GameState, part: string) => s.log.filter((l) => l.text.includes(part));
+const said = (s: GameState, part: string) => s.log.filter((l) => textOf(l).includes(part));
 
 describe('what a creature needs', () => {
   it('names the room that would feed it, and then the eggs', () => {

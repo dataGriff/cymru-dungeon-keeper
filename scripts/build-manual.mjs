@@ -15,16 +15,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { figureRuns, loadFigures } from './lib/figures.mjs';
 import { deflateSync } from 'node:zlib';
-import { BESTIARY, BESTIARY_ORDER, MANUAL_FOOTNOTE, TRADES } from '../src/data/bestiary.ts';
+import { BESTIARY, BESTIARY_ORDER, TRADES } from '../src/data/bestiary.ts';
 import { DOORS, DOOR_ORDER } from '../src/data/doors.ts';
 import { ENGINES, ENGINE_ORDER, EXPOSED } from '../src/data/engines.ts';
-import { BEDS_TEXT, CROWD_TEXT, GUESTS, TERMS } from '../src/data/arrivals.ts';
-import { CELLS_TEXT, PLANS, PLAN_ORDER, RANSOM } from '../src/data/cells.ts';
+import { GUESTS, TERMS } from '../src/data/arrivals.ts';
+import { PLANS, PLAN_ORDER, RANSOM } from '../src/data/cells.ts';
 import { ROOM_PAGES, isPagedRoom } from '../src/data/room-pages.ts';
 import { ROOMS } from '../src/data/rooms.ts';
 import { FOLLOWERS, RANKS, SPARRING, TRAITS, TRAIT_RANK, XP } from '../src/data/veterans.ts';
 import { AWEN, HORN, MEANS, MEANS_ORDER, WORD_STATS } from '../src/data/steward.ts';
 import { CAIRN, HERO_ROLES, SIEGE } from '../src/data/waves.ts';
+import { say } from '../src/lang/say.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -422,11 +423,11 @@ let contentsY;
   }
   y -= 4;
   y = sub(y, 'Beds');
-  y = body(y, BEDS_TEXT, { size: 10, leading: 12.5 }) - 4;
+  y = body(y, say('beds'), { size: 10, leading: 12.5 }) - 4;
   y = sub(y, 'Wages');
   body(
     y,
-    'Every creature with a wage draws it from the Treasury on payday, every sixty seconds from the ninetieth. One missed payday makes a creature angry; a second and it leaves to find a hall that keeps its word. ' + CROWD_TEXT,
+    'Every creature with a wage draws it from the Treasury on payday, every sixty seconds from the ninetieth. One missed payday makes a creature angry; a second and it leaves to find a hall that keeps its word. ' + say('crowd'),
     { size: 10.5 },
   );
 }
@@ -445,7 +446,7 @@ let contentsY;
   for (const room of ROOMS.filter((r) => !isPagedRoom(r.key))) {
     doc.text(M, y - 12, room.name, 'F3', 13, INK);
     doc.text(M + textWidth(room.name, 'F3', 13) + 8, y - 12, `${room.cost} gold a tile`, 'F5', 9.5, SOFT);
-    y = doc.paragraph(M, y - 24, `${room.text} ${room.large.text}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
+    y = doc.paragraph(M, y - 24, `${room.text} ${room.large}`, { size: 9.5, width: A5.w - 2 * M, leading: 11.5 }) + 1;
   }
   y -= 2;
   y = sub(y, 'The emissary’s terms');
@@ -461,8 +462,8 @@ let contentsY;
   let y = page('The Cells');
   sections.push({ title: 'The Cells', page: doc.pageNumber });
   y = heading(y, 'The Cells');
-  y = body(y, `${room.text} ${room.cost} gold a tile. ${room.large.text}`, { font: 'F2', size: 10 }) - 10;
-  y = body(y, CELLS_TEXT, { size: 10.5 }) - 10;
+  y = body(y, `${room.text} ${room.cost} gold a tile. ${room.large}`, { font: 'F2', size: 10 }) - 10;
+  y = body(y, ROOM_PAGES.cells.flavour, { size: 10.5 }) - 10;
   for (const k of PLAN_ORDER) {
     doc.text(M, y - 12, PLANS[k].label, 'F3', 13, INK);
     doc.text(M + textWidth(PLANS[k].label, 'F3', 13) + 8, y - 12, `${PLANS[k].seconds} seconds`, 'F5', 9.5, SOFT);
@@ -541,7 +542,7 @@ function beastPage(kind, sectionTitle) {
     y = sub(y - 2, 'The story');
     doc.paragraph(M, y - 10, e.source, { font: 'F2', size: 9, width: A5.w - 2 * M, leading: 11, color: SOFT });
   }
-  doc.paragraph(M, M + 18, MANUAL_FOOTNOTE, { font: 'F2', size: 7.5, width: A5.w - 2 * M, leading: 9, color: SOFT });
+  doc.paragraph(M, M + 18, say('footnote'), { font: 'F2', size: 7.5, width: A5.w - 2 * M, leading: 9, color: SOFT });
 }
 const denizens = BESTIARY_ORDER.filter((k) => BESTIARY[k].stats.allegiance !== 'mortal');
 const mortals = BESTIARY_ORDER.filter((k) => BESTIARY[k].stats.allegiance === 'mortal');
@@ -687,7 +688,7 @@ sections.push({ title: 'Waves', page: doc.pageNumber + 1 });
       size: 10,
     }) - 8;
   for (const sched of [CAIRN, SIEGE]) {
-    y = sub(y, sched.name);
+    y = sub(y, say(`schedules.${sched.name}`));
     doc.text(M, y - 9, 'WAVE', 'F4', 7, SOFT);
     doc.text(M + 40, y - 9, 'AT', 'F4', 7, SOFT);
     doc.text(M + 75, y - 9, 'GATE', 'F4', 7, SOFT);
@@ -865,7 +866,7 @@ card.newPage();
   card.text(cols[2], y, 'WAVES', 'F4', 7.5, SOFT);
   y -= 12;
   for (const sched of [CAIRN, SIEGE]) {
-    card.text(cols[2], y, sched.name, 'F3', 8, INK);
+    card.text(cols[2], y, say(`schedules.${sched.name}`), 'F3', 8, INK);
     y -= 9;
     for (const w of sched.waves) {
       y = card.paragraph(cols[2], y, `${w.at}s: ${composition(w, true)}`, { size: 6.8, width: colW - 12, leading: 8 }) - 1;

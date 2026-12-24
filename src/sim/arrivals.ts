@@ -1,16 +1,17 @@
 /** Who comes through the Portal, where they sleep, and what they cost by the head. */
 import { CROWD, GUESTS, type Guest, HALL, TERMS } from '../data/arrivals';
 import { BESTIARY, type BeastKind } from '../data/bestiary';
+import { type Line, line, sayLine } from '../lang/say';
 import { CELLS } from '../data/cells';
-import { ROOMS, type RoomKey } from '../data/rooms';
+import type { RoomKey } from '../data/rooms';
 import { ROOM_TILE } from './economy';
-import { type Entity, fullName, isCreature, isWorker } from './entities';
+import { type Entity, isCreature, isWorker, whoIs } from './entities';
 import { type GameState, TEG_VAULT_THRESHOLD, addLog, countKind, removeEntity, roomSize, vaultGold } from './game';
 import { Tile, type Vec, idx, regionsOf, tilesOf } from './grid';
 import { writeOff } from './book';
 import { hallReach } from './hand';
 
-const roomName = (key: RoomKey): string => ROOMS.find((r) => r.key === key)?.name ?? key;
+const roomLine = (key: RoomKey): Line => line(`rooms.${key}.name`);
 
 /** Creatures of the hall's own, in the hand, over a ploughman's shoulder or on the fire included. The dead waiting their turn have no bed. */
 const kept = (s: GameState): Entity[] => [...s.entities, ...s.hand, ...s.entities.flatMap((e) => (e.captive && !isWorker(e) ? [e.captive] : [])), ...s.brews.filter((b) => b.lit).map((b) => b.who)].filter(isCreature);
@@ -87,30 +88,33 @@ export function chooseArrival(s: GameState): BeastKind | null {
   return (who.at(-1) as { kind: BeastKind }).kind;
 }
 
-/** What stands between a kind and the Portal, or '' if nothing does. */
-export function lacking(s: GameState, kind: Guest): string {
+/** What stands between a kind and the Portal, or null if nothing does. */
+function lacking(s: GameState, kind: Guest): Line | null {
+  const who = line(`beasts.${kind}.name`);
   const t = TERMS[kind];
   const beds = bedsOf(s);
   const short = Object.entries(t.rooms).filter(([room, n]) => sizeOf(s, room as RoomKey) < n);
-  if (short.length > 0) return `wants a ${short.map(([room, n]) => `${roomName(room as RoomKey)} of ${n}`).join(' and a ')}`;
-  if (s.gold < (t.gold ?? 0)) return `wants ${t.gold} gold in hand`;
-  if (t.only && countKind(s, kind) > 0) return 'is here already, and there is only one';
-  if (placesFor(s, kind) <= countKind(s, kind)) return `wants a larger ${roomName(t.comesFor)}`;
+  const [one, two] = short.map(([room, n]) => ({ room: roomLine(room as RoomKey), n }));
+  if (one && two) return line('portal.rooms', { who, one: one.room, n: one.n, two: two.room, m: two.n });
+  if (one) return line('portal.room', { who, one: one.room, n: one.n });
+  if (s.gold < (t.gold ?? 0)) return line('portal.gold', { who, gold: t.gold ?? 0 });
+  if (t.only && countKind(s, kind) > 0) return line('portal.only', { who });
+  if (placesFor(s, kind) <= countKind(s, kind)) return line('portal.larger', { who, room: roomLine(t.comesFor) });
   const free = t.wet ? beds.freeWet : beds.freeDry;
-  if (free < t.beds) return t.beds === 1 ? 'wants a bed' : `wants ${t.beds} beds free`;
-  return '';
+  return free < t.beds ? line('portal.beds', { who, n: t.beds }) : null;
 }
 
 /** What the Portal has to say to a steward who looks at it: who may come next, or what they are waiting for. */
-export function portalSays(s: GameState): string {
-  if (countKind(s, 'coblyn') < COBLYNAU) return 'a Coblyn is on its way';
+export const portalSays = (s: GameState): string => sayLine(portalLine(s));
+export function portalLine(s: GameState): Line {
+  if (countKind(s, 'coblyn') < COBLYNAU) return line('portal.coblyn');
   const next = candidates(s).sort((a, b) => b.weight - a.weight);
-  if (next.length > 0) return `next: ${next.map((w) => BESTIARY[w.kind].name).join(' or ')}`;
+  if (next.length > 0) return line('portal.next', { who: next.map((w) => line(`beasts.${w.kind}.name`)).reduce((a, b) => line('lists.or', { a, b })) });
   const guests = GUESTS.filter((k) => s.level.allowed.includes(k));
   const beds = bedsOf(s);
-  if (beds.all > 0 && beds.freeDry < 1 && guests.some((k) => placesFor(s, k) > countKind(s, k))) return 'nobody will come without a bed. Lay more Lair';
-  const wants = guests.filter((k) => !(TERMS[k].only && countKind(s, k) > 0)).map((k) => `${BESTIARY[k].name} ${lacking(s, k)}`);
-  return wants[0] ?? 'nobody else is coming';
+  if (beds.all > 0 && beds.freeDry < 1 && guests.some((k) => placesFor(s, k) > countKind(s, k))) return line('portal.noBeds');
+  const wants = guests.filter((k) => !(TERMS[k].only && countKind(s, k) > 0)).map((k) => lacking(s, k));
+  return wants[0] ?? line('portal.nobody');
 }
 
 /** What a wage has come to in a hall of this size. */
@@ -127,7 +131,7 @@ export function tickBeds(s: GameState, dt: number): void {
     s.bedless = 0;
     return;
   }
-  if (s.bedless === 0) addLog(s, `${freeDry === -1 ? 'Somebody has' : `${-freeDry} have`} no bed. Lay more Lair, or they will find another hall.`, { about: 'beasts', urgent: true });
+  if (s.bedless === 0) addLog(s, line('log.noBed', { n: -freeDry }), { about: 'beasts', urgent: true });
   s.bedless += dt;
   if (s.bedless < HALL.patience) return;
   const newest = s.entities.filter(isCreature).reduce<Entity | null>((a, b) => (a && a.id > b.id ? a : b), null);
@@ -135,5 +139,5 @@ export function tickBeds(s: GameState, dt: number): void {
   if (!newest) return;
   removeEntity(s, newest);
   writeOff(s, newest, 'homeless');
-  addLog(s, `With nowhere to lie down, ${fullName(newest)} has gone.`, { about: 'beasts', urgent: true });
+  addLog(s, line('log.homeless', { who: whoIs(newest) }), { about: 'beasts', urgent: true });
 }

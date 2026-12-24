@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HERO_DROP } from '../data/bestiary';
 import { BREATH, CAIRN, SIEGE } from '../data/waves';
 import { AFANC_DREAD } from './ai';
-import { createGame, damage, finalWave, heroCount, nextWave, spawn } from './game';
+import { createGame, damage, finalWave, heroCount, nextWave, spawn, textOf } from './game';
 import { GATE_POS, Tile, setTile } from './grid';
 import { tick } from './index';
 
@@ -147,7 +147,7 @@ describe('morale', () => {
     run(s, 12);
     expect(heroCount(s)).toBe(0);
     expect(s.fled).toBe(1);
-    expect(s.log.some((l) => /with 25 of your gold/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /with 25 of your gold/.test(textOf(l)))).toBe(true);
   });
 
   it('a wave counts as cleared when the last mortal flees', () => {

@@ -1,4 +1,5 @@
 import { APPETITE_RATE, PWCA, type Appetite, BESTIARY, type BeastKind } from '../data/bestiary';
+import { type Line, line, sayLine } from '../lang/say';
 import type { DoorKind } from '../data/doors';
 import type { EngineKind } from '../data/engines';
 import { RANKS, type Rank, TRAIT, TRAIT_RANK, rankAt } from '../data/veterans';
@@ -218,7 +219,10 @@ export const hasTrait = (e: Entity): boolean => isCreature(e) && rankOf(e) >= TR
 export const speedOf = (e: Entity): number => BESTIARY[e.kind].stats.speed * (e.kind === 'cwn' && hasTrait(e) ? TRAIT.cwn : 1);
 export const attackOf = (e: Entity): number => BESTIARY[e.kind].stats.attack * (RANKS[rankOf(e)] as Rank).blow;
 /** "Drudwyn the Cŵn Annwn", or "Mortal Knight" for those without a name. */
-export const fullName = (e: Entity): string => (e.name ? `${e.name} the ${BESTIARY[e.kind].name}` : BESTIARY[e.kind].name);
+/** What it is, and who it is, for a message. */
+export const kindOf = (e: Pick<Entity, 'kind'>): Line => line(`beasts.${e.kind}.name`);
+export const whoIs = (e: Pick<Entity, 'kind' | 'name'>): Line => (e.name ? line('names.full', { name: e.name, kind: kindOf(e) }) : kindOf(e));
+export const fullName = (e: Entity): string => sayLine(whoIs(e));
 
 export function spawnEntity(id: number, kind: BeastKind, at: Vec): Entity {
   const { hp } = BESTIARY[kind].stats;

@@ -3,6 +3,7 @@
  * these; the sim reads nothing else to decide what comes down the stair.
  */
 import type { HeroKind } from './bestiary';
+import { worded } from '../lang/say.ts';
 
 export interface WaveSpec {
   /** Sim seconds at which the wave is announced. */
@@ -17,6 +18,7 @@ export interface WaveSpec {
 }
 
 export interface WaveSchedule {
+  /** For whoever is reading the file; the player is not shown it. */
   name: string;
   waves: WaveSpec[];
   /** The seed of waves that do not stop (see endless.ts). They follow any that are written out. */
@@ -51,7 +53,7 @@ export const waveTime = (n: number): number => FIRST_WAVE_AT + (n - 1) * WAVE_IN
  * reliquary bearer wait for the later halls.
  */
 export const CAIRN: WaveSchedule = {
-  name: 'The Cairn',
+  name: 'cairn',
   waves: [
     { at: waveTime(1), gate: 0, heroes: ['knight', 'levy', 'levy'] },
     { at: waveTime(2), gate: 0, heroes: ['knight', 'priest', 'levy'] },
@@ -64,7 +66,7 @@ export const CAIRN: WaveSchedule = {
  * last two waves, with his levies, through whichever Gate you forgot.
  */
 export const SIEGE: WaveSchedule = {
-  name: 'The Siege',
+  name: 'siege',
   waves: [
     { at: 40, gate: 0, heroes: ['knight', 'knight', 'levy', 'levy'] },
     { at: 95, gate: 1, heroes: ['knight', 'priest', 'knight', 'levy', 'levy', 'levy'] },
@@ -74,31 +76,19 @@ export const SIEGE: WaveSchedule = {
 };
 
 /** Every hero kind and the role it plays, for the manual and the wave designer. */
-export const HERO_ROLES: Record<HeroKind, string> = {
-  knight: 'The line: walks to the Heart and strikes it.',
-  priest: 'The medic: heals knights, fears the Afanc.',
-  lord: 'The duelist: hunts your strongest creature.',
-  levy: 'The crowd: many and weak; breaks when the first dies.',
-  relic: 'The hush: nothing near him will fight. Kill him first.',
-  robber: 'The thief: goes for the Treasury and runs with what he takes.',
-  sapper: 'The miner: straight through the rock, breaking doors and engines.',
-  harper: 'The song: steadies the others, and sends tired creatures to sleep.',
-  amaethon: 'The reiver: carries off one of your creatures, if he finds it alone.',
-  gwydion: 'The enchanter: hides among images of himself. Look for footprints.',
-  hafgan: 'The king: one blow fells him, and a second makes him whole.',
-};
+export const HERO_ROLES: Record<HeroKind, string> = worded('roles', {});
 
 /** What each is after, in the wave preview: a sign beside the figure and the words for it. */
 export const HERO_AFTER: Record<HeroKind, { sign: 'heart' | 'coin' | 'paw' | 'dig' | 'song'; text: string }> = {
-  knight: { sign: 'heart', text: 'the Heart' },
-  priest: { sign: 'heart', text: 'the Heart' },
-  lord: { sign: 'paw', text: 'your strongest creature' },
-  levy: { sign: 'heart', text: 'the Heart' },
-  relic: { sign: 'heart', text: 'the Heart' },
-  robber: { sign: 'coin', text: 'the Treasury' },
-  sapper: { sign: 'dig', text: 'your doors and engines, then the Heart' },
-  harper: { sign: 'song', text: 'your creatures\' sleep' },
-  amaethon: { sign: 'paw', text: 'one of your creatures' },
-  gwydion: { sign: 'heart', text: 'the Heart' },
-  hafgan: { sign: 'heart', text: 'the Heart' },
+  knight: worded('after.knight', { sign: 'heart' }),
+  priest: worded('after.priest', { sign: 'heart' }),
+  lord: worded('after.lord', { sign: 'paw' }),
+  levy: worded('after.levy', { sign: 'heart' }),
+  relic: worded('after.relic', { sign: 'heart' }),
+  robber: worded('after.robber', { sign: 'coin' }),
+  sapper: worded('after.sapper', { sign: 'dig' }),
+  harper: worded('after.harper', { sign: 'song' }),
+  amaethon: worded('after.amaethon', { sign: 'paw' }),
+  gwydion: worded('after.gwydion', { sign: 'heart' }),
+  hafgan: worded('after.hafgan', { sign: 'heart' }),
 };

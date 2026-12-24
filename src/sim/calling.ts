@@ -1,5 +1,6 @@
 /** Calling the next wave down before its time. Arawn pays for the time saved. */
 import { BREATH } from '../data/waves';
+import { line } from '../lang/say';
 import { type GameState, addLog, finalWave, heroCount, huntAt, refund } from './game';
 
 /** Why the next wave cannot be called now, or null. `soon` is one that is as good as here. */
@@ -26,6 +27,6 @@ export function callWave(s: GameState): CallBlock | null {
   s.book.called += 1;
   refund(s, gold); // in hand, whether or not there is a vault
   s.nextWaveAt = s.time;
-  addLog(s, `You call up the stair, and they come. Arawn pays ${gold} gold for the time saved.`, { about: 'mortals' });
+  addLog(s, line('log.called', { gold }), { about: 'mortals' });
   return null;
 }

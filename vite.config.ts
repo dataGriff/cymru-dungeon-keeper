@@ -12,7 +12,7 @@ export default defineConfig({
     rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), styleguide: resolve(import.meta.dirname, 'styleguide.html') } },
   },
   test: {
-    include: ['src/sim/**/*.test.ts', 'src/design/**/*.test.ts', 'src/render/*.test.ts', 'src/ui/*.test.ts'],
+    include: ['src/sim/**/*.test.ts', 'src/design/**/*.test.ts', 'src/render/*.test.ts', 'src/ui/*.test.ts', 'src/lang/*.test.ts'],
     environment: 'node',
     // Many tests play whole games, and a build machine can take several times as long over one. This is to catch a hang.
     testTimeout: 30_000,

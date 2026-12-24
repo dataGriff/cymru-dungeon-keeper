@@ -5,7 +5,7 @@ import { THE_CAIRN } from '../data/levels';
 import { EGGS } from '../data/rooms';
 import { HUNGER_EAT, HUNGER_LEAVE } from './ai';
 import type { Entity } from './entities';
-import { type GameState, createGame, paintRoom, spawn } from './game';
+import { type GameState, createGame, paintRoom, spawn, textOf } from './game';
 import { Tile, setTile } from './grid';
 import { eatAt, eggsAt, larder } from './hatchery';
 import { tick } from './index';
@@ -58,7 +58,7 @@ describe('a Hatchery', () => {
     run(s, 3, () => beast.hunger < 0);
     expect(larder(s).eggs).toBe(0);
     expect(beast.hunger).toBeLessThan(-50);
-    expect(s.log.at(-1)?.text).toContain('last egg');
+    expect(textOf(s.log.at(-1))).toContain('last egg');
   });
 
   it('a second one is left alone at that sitting', () => {
@@ -84,12 +84,12 @@ describe('a Hatchery', () => {
     for (let i = 0; s.entities.includes(dog) && i < 3000; i++) {
       empty(s, 1);
       tick(s, 1 / 30);
-      if (told < 0 && s.log.some((l) => l.text.includes('Hatchery is bare'))) told = s.time;
+      if (told < 0 && s.log.some((l) => textOf(l).includes('Hatchery is bare'))) told = s.time;
     }
     expect(told).toBeGreaterThanOrEqual(0);
     expect(s.time - told).toBeGreaterThan(15);
     expect(dog.temper).toBeGreaterThan(10);
-    expect(s.log.at(-1)?.text).toContain('left for the hunt');
+    expect(textOf(s.log.at(-1))).toContain('left for the hunt');
     expect(dog.hunger).toBeGreaterThan(HUNGER_LEAVE);
   });
 

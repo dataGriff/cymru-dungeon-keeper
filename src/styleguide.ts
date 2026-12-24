@@ -7,6 +7,7 @@
  * are done.
  */
 import { BESTIARY, BESTIARY_ORDER, type BeastKind } from './data/bestiary';
+import { line } from './lang/say';
 import { DOORS, DOOR_ORDER } from './data/doors';
 import { ENGINES, type EngineKind } from './data/engines';
 import { type Level, THE_CAIRN } from './data/levels';
@@ -196,9 +197,9 @@ function sceneState(): GameState {
   if (hurt) hurt.hp = Math.ceil(hurt.maxHp * 0.3);
   const knight = s.entities.find((e) => e.kind === 'knight');
   if (knight) knight.hp = Math.ceil(knight.maxHp * 0.7);
-  addLog(s, 'Baying, then silence. A Cŵn Annwn has slunk in from the portal.');
-  addLog(s, 'Boots on the stair. Wave 1: 2 mortals at the Gate.');
-  addLog(s, 'The Gwyllgi bares its teeth at the Mortal Knight.');
+  addLog(s, line('arrivals.cwn'));
+  addLog(s, line('log.wave', { wave: 1, n: 2, where: line('gates.only') }));
+  addLog(s, line('log.nearHeart', { who: line('beasts.knight.name'), n: 6 }));
   return s;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CROWD, GUESTS, HALL, TERMS } from '../data/arrivals';
 import { bedsOf, candidates, chooseArrival, portalSays, wageBill, wageOf } from './arrivals';
-import { ARRIVAL_INTERVAL, countKind, createGame, damage, payWages, removeEntity, spawn } from './game';
+import { ARRIVAL_INTERVAL, countKind, createGame, damage, payWages, removeEntity, spawn, textOf } from './game';
 import { ALL_DENIZENS, THE_CAIRN } from '../data/levels';
 import { PORTAL_POS, type RoomTile, Tile, setTile } from './grid';
 import { tick } from './index';
@@ -33,7 +33,7 @@ describe('arrival rules', () => {
     expect(countKind(s, 'coblyn')).toBe(3);
     const newest = s.entities.at(-1)!;
     expect({ x: newest.x, y: newest.y }).toEqual(PORTAL_POS);
-    expect(s.log.at(-1)?.text).toMatch(/Coblyn/);
+    expect(textOf(s.log.at(-1))).toMatch(/Coblyn/);
   });
 
   it('Cŵn Annwn needs Lair ≥ 4 and Hatchery ≥ 2, three to every two tiles of Hatchery', () => {
@@ -195,7 +195,7 @@ describe('a hall that grows', () => {
       }
     };
     wait(HALL.patience - 1);
-    expect(s.log.some((l) => l.text.includes('no bed'))).toBe(true);
+    expect(s.log.some((l) => textOf(l).includes('no bed'))).toBe(true);
     expect(countKind(s, 'cwn')).toBe(5);
     wait(3);
     expect(s.entities.includes(hounds[4]!)).toBe(false);

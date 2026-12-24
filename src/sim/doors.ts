@@ -5,6 +5,7 @@
  */
 import { SAPPER } from '../data/bestiary';
 import { DOOR, DOORS, type DoorKind } from '../data/doors';
+import { line } from '../lang/say';
 import { RESET_CLEAR } from '../data/engines';
 import { type Door, type Entity, attackOf, distBetween, isHero, isThreat } from './entities';
 import { type GameState, addLog, doorAt, emit, refund, spend, touchMap, trapAt } from './game';
@@ -106,22 +107,21 @@ export function workOnDoor(s: GameState, d: Door, dt: number): boolean {
   d.progress += dt / (build * (d.built ? Math.max(0.2, 1 - d.hp / hp) : 1));
   if (d.progress < 1) return false;
   d.progress = 0;
-  const name = DOORS[d.kind].name.toLowerCase();
   if (!d.built) {
     d.built = true;
     bar(s, d.x, d.y, d, true);
-    addLog(s, `The Coblynau have hung the ${name}. They went through it four times to be sure.`, { about: 'works', at: d });
+    addLog(s, line('log.doorHung', { it: line(`doors.${d.kind}.name`) }), { about: 'works', at: d });
   } else if (spend(s, mendCost(d))) {
     d.hp = hp;
     bar(s, d.x, d.y, d, false);
-    addLog(s, `The ${name} is mended.`, { about: 'works', at: d });
+    addLog(s, line('log.doorMended', { it: line(`doors.${d.kind}.name`) }), { about: 'works', at: d });
   }
   return true;
 }
 
 /** A mortal lays into a door in his way. */
 export function strikeDoor(s: GameState, d: Door, e: Entity): void {
-  if (d.hp === DOORS[d.kind].stats.hp) addLog(s, `Axes on the ${DOORS[d.kind].name.toLowerCase()}.`, { about: 'works', urgent: true, at: d });
+  if (d.hp === DOORS[d.kind].stats.hp) addLog(s, line('log.doorStruck', { it: line(`doors.${d.kind}.name`) }), { about: 'works', urgent: true, at: d });
   hurtDoor(s, d, e.kind === 'sapper' ? SAPPER.door : Math.max(DOOR.shove, attackOf(e)));
 }
 
@@ -132,7 +132,7 @@ export function hurtDoor(s: GameState, d: Door, amount: number): void {
   emit(s, { kind: 'door', what: gone ? 'break' : 'knock', door: d.kind, x: d.x, y: d.y });
   if (gone) {
     s.doors.splice(s.doors.indexOf(d), 1);
-    addLog(s, `The ${DOORS[d.kind].name.toLowerCase()} is down.`, { about: 'works', urgent: true, at: d });
+    addLog(s, line('log.doorDown', { it: line(`doors.${d.kind}.name`) }), { about: 'works', urgent: true, at: d });
   }
   bar(s, d.x, d.y, gone ? null : d, gone);
 }

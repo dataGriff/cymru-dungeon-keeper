@@ -4,6 +4,7 @@
  * sim, the manual and the printed book all read from here.
  */
 import type { BeastKind } from './bestiary';
+import { worded } from '../lang/say.ts';
 
 export interface Rank {
   name: string;
@@ -14,12 +15,13 @@ export interface Rank {
   blow: number;
 }
 
+export const RANK_KEYS = ['newcome', 'blooded', 'proven', 'veteran', 'oldHand'] as const;
 export const RANKS: readonly Rank[] = [
-  { name: 'Newcome', xp: 0, vigour: 1, blow: 1 },
-  { name: 'Blooded', xp: 25, vigour: 1.1, blow: 1.1 },
-  { name: 'Proven', xp: 70, vigour: 1.2, blow: 1.2 },
-  { name: 'Veteran', xp: 150, vigour: 1.3, blow: 1.3 },
-  { name: 'Old Hand', xp: 280, vigour: 1.4, blow: 1.4 },
+  worded('ranks.newcome', { xp: 0, vigour: 1, blow: 1 }),
+  worded('ranks.blooded', { xp: 25, vigour: 1.1, blow: 1.1 }),
+  worded('ranks.proven', { xp: 70, vigour: 1.2, blow: 1.2 }),
+  worded('ranks.veteran', { xp: 150, vigour: 1.3, blow: 1.3 }),
+  worded('ranks.oldHand', { xp: 280, vigour: 1.4, blow: 1.4 }),
 ];
 
 /** The rank, as an index into RANKS, for some experience. */
@@ -42,13 +44,7 @@ export const TRAIT_RANK = 3;
 /** The kinds that earn ranks: the hall's fighters. */
 export type FighterKind = 'cwn' | 'pwca' | 'gwyllgi' | 'ceffyl' | 'afanc';
 
-export const TRAITS: Record<FighterKind, string> = {
-  cwn: 'Runs a fifth faster than the pack.',
-  pwca: 'Leaves your gold alone. Do not ask what changed.',
-  gwyllgi: 'In a corridor, takes a quarter of a blow instead of half.',
-  ceffyl: 'Comes round for the next blow in half the time.',
-  afanc: 'Mortals have heard of it by name, and lose half as much nerve again.',
-};
+export const TRAITS: Record<FighterKind, string> = worded('traits', {});
 export const traitOf = (kind: BeastKind): string | null => (Object.hasOwn(TRAITS, kind) ? TRAITS[kind as FighterKind] : null);
 
 export const TRAIT = {

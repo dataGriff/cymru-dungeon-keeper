@@ -1,5 +1,6 @@
 /** Waves for as long as the hall stands, made from a seed. The same seed always sends the same mortals. */
 import type { HeroKind } from './bestiary';
+import { type Line, line, sayLine } from '../lang/say.ts';
 import { mulberry32, randInt } from '../sim/rng.ts';
 import { FIRST_WAVE_AT, WAVE_INTERVAL, type WaveSchedule, type WaveSpec } from './waves.ts';
 
@@ -81,10 +82,13 @@ export const SCORE = { wave: 100, second: 1, clean: 50, whole: 50 } as const;
 /** Today's hall, everywhere: the date in Greenwich, read as a number. */
 export const seedOfDay = (when: Date): number => when.getUTCFullYear() * 10000 + (when.getUTCMonth() + 1) * 100 + when.getUTCDate();
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** The day a seed is the hall of, or null for a seed that is only a number. */
-export function dayOfSeed(seed: number): string | null {
+export const dayOfSeed = (seed: number): string | null => {
+  const day = dayLine(seed);
+  return day && sayLine(day);
+};
+export function dayLine(seed: number): Line | null {
   const [y, m, d] = [Math.floor(seed / 10000), Math.floor(seed / 100) % 100, seed % 100];
   if (y < 2020 || y > 2199 || seedOfDay(new Date(Date.UTC(y, m - 1, d))) !== seed) return null;
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return line('date', { d, month: line(`months.${m as 1}`), y: String(y) });
 }

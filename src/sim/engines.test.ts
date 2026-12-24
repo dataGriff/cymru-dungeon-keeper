@@ -6,7 +6,7 @@ import { BELL, ENGINES, ENGINE_ORDER, EXPOSED, type EngineKind, HOARD, RESET_CLE
 import { THE_CAIRN } from '../data/levels';
 import { type Entity, type Trap, distBetween } from './entities';
 import { planTrap } from './engines';
-import { type GameState, createGame, damage, emissary, spawn, takeEvents, trapAt } from './game';
+import { type GameState, createGame, damage, emissary, spawn, takeEvents, trapAt, textOf } from './game';
 import { Tile, setTile } from './grid';
 import { tick } from './index';
 import { MIXED, OPENING, ROOMS_ONLY, playOut, priceOf } from './planner';
@@ -50,7 +50,7 @@ describe('building and setting again', () => {
     run(s, 10);
     expect(looks(trapAt(s, 2, 7)!)).toEqual([true, false]);
     expect(planTrap(s, 2, 7, 'snare')).toBe('blocked');
-    expect(s.log.some((l) => /finished the cold iron snare/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /finished the cold iron snare/.test(textOf(l)))).toBe(true);
     s.gold = s.purse = 5;
     expect(planTrap(s, 2, 8, 'bell')).toBe('poor');
   });
@@ -177,7 +177,7 @@ describe('pit, snare and boulder', () => {
       expect(Math.abs(m.x - 15)).toBeLessThan(0.7);
     }
     expect(looks(pit)).toEqual([false, true]);
-    expect(s.log.some((l) => /puts 2 mortals in the pit/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /puts 2 mortals in the pit/.test(textOf(l)))).toBe(true);
   });
 
   it('a pit that is only planned, or behind the mortal, catches nobody', () => {

@@ -6,7 +6,7 @@ import { CAMPAIGN, THE_CAIRN, THE_POOL } from '../data/levels';
 import { bedsOf, wageBill } from './arrivals';
 import { type Prisoner, decide, lockUp, prisonerAt, refusesTo } from './cells';
 import { type Entity, fullName, isCreature, isHero } from './entities';
-import { type GameState, createGame, damage, looseGold, nextWave, paintRoom, payWages, spawn } from './game';
+import { type GameState, createGame, damage, looseGold, nextWave, paintRoom, payWages, spawn, textOf } from './game';
 import { Tile, setTile } from './grid';
 import { larder } from './hatchery';
 import { tick } from './index';
@@ -33,7 +33,7 @@ const jail = (s: GameState, kind: BeastKind, x = 1): Prisoner => {
   lockUp(s, e, { x, y: 10 });
   return prisonerAt(s, { x, y: 10 })!;
 };
-const said = (s: GameState, text: string): boolean => s.log.some((l) => l.text.includes(text));
+const said = (s: GameState, text: string): boolean => s.log.some((l) => textOf(l).includes(text));
 
 describe('taking a mortal alive', () => {
   it('a beaten knight lies where he fell and a Coblyn carries him to a cell', () => {

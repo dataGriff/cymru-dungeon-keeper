@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, finalWave, heroCount, spawn } from './game';
+import { createGame, finalWave, heroCount, spawn, textOf } from './game';
 import { GATE_POS } from './grid';
 import { tick } from './index';
 import { FIRST_WAVE_AT, WAVE_INTERVAL, waveComposition, waveTime } from './waves';
@@ -22,7 +22,7 @@ describe('waves', () => {
     expect(s.nextWaveAt).toBe(FIRST_WAVE_AT + WAVE_INTERVAL);
     run(s, 3);
     expect(heroCount(s)).toBe(3);
-    expect(s.log.some((l) => /Wave 1/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /Wave 1/.test(textOf(l)))).toBe(true);
   });
 
   it('wave n brings 1+n heroes; from wave 2 every second one is a priest', () => {
@@ -46,7 +46,7 @@ describe('waves', () => {
     spawn(s, 'knight', GATE_POS);
     run(s, 70, 0.05);
     expect(s.heartHp).toBeLessThan(100);
-    expect(s.log.some((l) => /Steel on the Heart/.test(l.text))).toBe(true);
+    expect(s.log.some((l) => /Steel on the Heart/.test(textOf(l)))).toBe(true);
   });
 
   it('is won when wave 3 is cleared with no mortal left standing', () => {
