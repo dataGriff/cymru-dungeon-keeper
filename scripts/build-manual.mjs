@@ -333,6 +333,8 @@ function keep(y, draw, foot = M - 4) {
 }
 /** The largest size, up to the one asked for, at which a line fits. */
 const snug = (text, font, size, width) => Math.min(size, (size * width) / Math.max(1, textWidth(text, font, size)));
+/** A cell of a table, made smaller if it would run into the next. */
+const cell = (d, x, y, text, font, size, width, color) => d.text(x, y, text, font, snug(text, font, size, width), color);
 /** A list of notes, each with its point. */
 function notes(y, list, size, leading, gap) {
   for (const n of list) {
@@ -639,7 +641,7 @@ sections.push({ title: say('print.sections.veterans'), page: doc.pageNumber + 1 
       { font: 'F2', size: 10 },
     ) - 10;
   RANKS.forEach((r, i) => {
-    doc.text(M, y - 12, r.name, 'F3', 12, INK);
+    cell(doc, M, y - 12, r.name, 'F3', 12, 84, INK);
     doc.text(M + 90, y - 12, say('print.pips', { n: i }), 'F5', 9.5, SOFT);
     doc.text(M + 150, y - 12, i === 0 ? say('print.newcome') : say('print.rank', { vigour: Math.round((r.vigour - 1) * 100), blow: Math.round((r.blow - 1) * 100), xp: r.xp }), 'F1', 10, INK);
     y -= 18;
@@ -714,7 +716,7 @@ sections.push({ title: say('print.sections.waves'), page: doc.pageNumber + 1 });
       y = keep(y, (y) => {
         doc.text(M, y - 10, String(i + 1), 'F5', 9.5, INK);
         doc.text(M + 40, y - 10, say('units.seconds', { n: w.at }), 'F5', 9.5, INK);
-        doc.text(M + 75, y - 10, say(`print.gates.${w.gate}`), 'F5', 9.5, INK);
+        cell(doc, M + 75, y - 10, say(`print.gates.${w.gate}`), 'F5', 9.5, 32, INK);
         return doc.paragraph(M + 110, y - 10, composition(w), { size: 9.5, width: A5.w - 2 * M - 110, leading: 11.5 }) - 1;
       });
     });
@@ -847,7 +849,7 @@ card.newPage();
     card.text(x, y, say('print.card.means'), 'F4', 7.5, SOFT);
     y -= 12;
     for (const k of MEANS_ORDER) {
-      card.text(x, y, k === 'hand' ? say('print.card.free') : k === 'horn' ? say('units.gold', { n: HORN.cost }) : say('print.card.awen', { n: WORD_STATS[k].cost }), 'F5', 8, INK);
+      cell(card, x, y, k === 'hand' ? say('print.card.free') : k === 'horn' ? say('units.gold', { n: HORN.cost }) : say('print.card.awen', { n: WORD_STATS[k].cost }), 'F5', 8, 30, INK);
       card.text(x + 34, y, MEANS[k].label, 'F3', 8, INK);
       y = card.paragraph(x + 34, y - 9, MEANS[k].short, { size: 6.8, width: w - 44, leading: 8 }) - 2;
     }
@@ -858,7 +860,7 @@ card.newPage();
     card.text(x, y, say('print.card.roomsTitle'), 'F4', 7.5, SOFT);
     y -= 12;
     for (const r of ROOMS) {
-      card.text(x, y, say('units.gold', { n: r.cost }), 'F5', 8, INK);
+      cell(card, x, y, say('units.gold', { n: r.cost }), 'F5', 8, 30, INK);
       card.text(x + 34, y, r.name, 'F3', 8, INK);
       y -= 11;
     }
@@ -873,7 +875,7 @@ card.newPage();
     y -= 12;
     for (const k of ENGINE_ORDER) {
       const e = ENGINES[k];
-      card.text(x, y, say('units.gold', { n: e.stats.cost }), 'F5', 8, INK);
+      cell(card, x, y, say('units.gold', { n: e.stats.cost }), 'F5', 8, 30, INK);
       card.text(x + 34, y, e.name, 'F3', 8, INK);
       y -= 9;
       y = card.paragraph(x + 34, y, say('print.card.engine', { short: e.short, gold: e.stats.reset }), { size: 6.8, width: w - 44, leading: 8 }) - 2;
@@ -883,7 +885,7 @@ card.newPage();
     y -= 12;
     for (const k of DOOR_ORDER) {
       const d = DOORS[k];
-      card.text(x, y, say('units.gold', { n: d.stats.cost }), 'F5', 8, INK);
+      cell(card, x, y, say('units.gold', { n: d.stats.cost }), 'F5', 8, 30, INK);
       card.text(x + 34, y, d.name, 'F3', 8, INK);
       y = card.paragraph(x + 34, y - 9, d.short, { size: 6.8, width: w - 44, leading: 8 }) - 2;
     }
@@ -918,7 +920,7 @@ card.newPage();
     card.text(x, y, say('print.card.trades'), 'F4', 7.5, SOFT);
     y -= 12;
     for (const k of Object.keys(TRADES)) {
-      card.text(x, y, say('units.gold', { n: TRADES[k].cost }), 'F5', 8, INK);
+      cell(card, x, y, say('units.gold', { n: TRADES[k].cost }), 'F5', 8, 30, INK);
       y = card.paragraph(x + 34, y, say('print.card.trade', { what: TRADES[k].label, text: TRADES[k].text }), { size: 6.8, width: w - 44, leading: 8 }) - 2;
     }
     return y;

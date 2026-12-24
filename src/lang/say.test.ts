@@ -121,6 +121,14 @@ describe('the language files', () => {
     }
   });
 
+  it('say "’r" in Welsh after a vowel and "y" after anything else', () => {
+    const clashes = messages(cy).flatMap(([key, all]) => all.filter((text) => /[aeiouwyâêîôûŵŷ] \{\w+:the\}/i.test(text) || /(^|[^aeiouwyâêîôûŵŷ])\{\w+:r\}/i.test(text)).map((text) => `${key}: ${text}`));
+    expect(clashes).toEqual([]);
+    setLang('cy');
+    const dai = line('names.full', { name: 'Dai', kind: line('beasts.coblyn.name') });
+    expect([line('beasts.pwca.name'), line('beasts.cwn.name'), dai].map((who) => say('log.atGate', { who }))).toEqual(['Mae’r Pwca wrth y Porth.', 'Mae un o Gŵn Annwn wrth y Porth.', 'Mae Dai y Coblyn wrth y Porth.']);
+  });
+
   it('do not offer Welsh until all of it is there and somebody has put their name to it', () => {
     const missing = [...english.keys()].filter((k) => !new Map(messages(cy)).has(k));
     if (REVIEWED_BY) expect(missing).toEqual([]);
