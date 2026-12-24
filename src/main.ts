@@ -28,6 +28,7 @@ import { Tile, type Vec, inBounds, isMarked, isRock, tileAt } from './sim/grid';
 import { generateSandbox } from './sim/sandbox';
 import { TICK, advance } from './sim/index';
 import { createCaveAudio } from './ui/audio';
+import { SILENCE, TITLE, layersFor } from './ui/score';
 import { el } from './ui/dom';
 import { createHud } from './ui/hud';
 import type { LessonKey } from './data/lessons';
@@ -375,10 +376,14 @@ function main(): void {
     if (isTrapTool(tool) || isDoor(tool)) manual.openEngine(tool);
     else if (isPagedRoom(tool)) manual.openMeans(tool);
   };
+  const showSound = (on: boolean): void => {
+    toolbar.setSound(on);
+    titleScreen.setSound(on);
+  };
   const toolbar = createToolbar({
     onTool: pickTool,
     onSound: () => {
-      void audio.toggle().then((on) => toolbar.setSound(on));
+      void audio.toggle().then(showSound);
     },
     onPause: () => setPaused(!paused),
     onSpeed: setSpeed,
@@ -393,7 +398,7 @@ function main(): void {
       if (ev instanceof KeyboardEvent && ev.key === 'Escape') return; // browsers do not count it as a gesture
       if (ev.target instanceof Element && ev.target.closest('[data-sound]')) {
         if (ev.type !== 'click') return;
-      } else if (!audio.on) void audio.toggle().then((on) => toolbar.setSound(on));
+      } else if (!audio.on) void audio.toggle().then(showSound);
       window.removeEventListener('click', wake, true);
       window.removeEventListener('keydown', wake, true);
     };
@@ -454,8 +459,8 @@ function main(): void {
   const camera = createCamera(canvas, boardWrap, () => {
     wholeButton.textContent = camera.whole ? 'Closer' : 'Whole hall';
   });
-  // Mixer: three sliders behind a disclosure.
-  const slider = (label: string, key: 'master' | 'ambient' | 'sfx'): HTMLElement => {
+  // Mixer: four sliders behind a disclosure.
+  const slider = (label: string, key: keyof typeof audio.mixer): HTMLElement => {
     const input = el('input');
     input.type = 'range';
     input.min = '0';
@@ -468,7 +473,7 @@ function main(): void {
   };
   const mixer = el('details', { className: 'desk-menu mixer' }, [
     el('summary', { className: 'btn btn--menu', text: 'Mixer' }),
-    el('div', { className: 'desk-panel desk-column' }, [slider('Master', 'master'), slider('Ambient', 'ambient'), slider('Effects', 'sfx')]),
+    el('div', { className: 'desk-panel desk-column' }, [slider('Master', 'master'), slider('Ambient', 'ambient'), slider('Music', 'music'), slider('Effects', 'sfx')]),
   ]);
   // Settings: motion, flicker, text size, scale, safe colours.
   const check = (label: string, key: 'reducedMotion' | 'noFlicker' | 'safeColours' | 'numbers'): HTMLElement => {
@@ -1066,6 +1071,7 @@ function main(): void {
     rank: titleFor(allTasksDone()),
     best: (seed) => bestLines(seed).slice(0, 1).map((b) => `Best so far: ${b}.`).join(''),
     taught: taught(),
+    onSound: () => void audio.toggle().then(showSound),
     autosave: typeof auto === 'object' ? `${auto.level}, ${waveText(auto)}` : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
       const info = slotInfo(slot);
@@ -1118,12 +1124,15 @@ function main(): void {
   let last = performance.now();
   let lastStatus = state.status;
   let lastWaveActive = state.waveActive;
+  /** When anybody last struck anybody, by the page's clock. */
+  let lastBlow = -Infinity;
   const frame = (now: number): void => {
     const elapsed = (now - last) / 1000;
     last = now;
     const f0 = performance.now();
     applyTheme();
     if (editing) {
+      audio.score(SILENCE, false);
       fitBoardTo(editorPanel.grid.w, editorPanel.grid.h);
       const preview = { ...state, grid: editorPanel.grid, entities: [], hand: [], horn: null, darks: [], drops: [], traps: [], doors: [], boulders: [], rubble: [], corpses: [], hunt: false };
       drawBoard(view, preview, now / 1000, hover, 1, null, false);
@@ -1141,6 +1150,9 @@ function main(): void {
       for (const e of state.entities) if (isHero(e)) best = Math.min(best, Math.hypot(e.x - x, e.y - y));
       return best;
     }, state.grid.w);
+    if (events.some((ev) => ev.kind === 'hit')) lastBlow = now;
+    if (!started) audio.score(TITLE, false);
+    else audio.score(layersFor(state, (now - lastBlow) / 1000), holding);
     const t = still === null ? now / 1000 : 0;
     if (notice && now >= notice.until) {
       notice = null;
@@ -1201,6 +1213,7 @@ function main(): void {
     if (state.status !== lastStatus) {
       lastStatus = state.status;
       clearAutosaveOf(state);
+      if (state.status !== 'playing') audio.cue(state.status);
       // The last kill of a level is worth a moment, and then the account of it.
       const over = state;
       const slow = state.status === 'won' && !settings.reducedMotion && events.some((ev) => ev.kind === 'death' && ev.hero);

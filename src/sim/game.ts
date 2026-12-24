@@ -112,6 +112,8 @@ export type SimEvent =
   /** `by` is whoever struck, or null for an engine. */
   | { kind: 'hit'; x: number; y: number; id: number; on: BeastKind; hero: boolean; amount: number; by: { id: number; kind: BeastKind; x: number; y: number } | null }
   | { kind: 'death'; x: number; y: number; hero: boolean }
+  /** A raider with a name is at the Gate. */
+  | { kind: 'named'; who: BeastKind }
   | { kind: 'bay'; x: number; y: number; id: number }
   | { kind: 'arrive'; beast: BeastKind }
   | { kind: 'wave'; n: number }
@@ -927,6 +929,10 @@ function tickWaves(s: GameState, dt: number): void {
       const e = spawn(s, kind, gate);
       if (wave?.hardy) e.maxHp = e.hp = Math.round(e.maxHp * wave.hardy);
       e.facing = gate.x > s.grid.w / 2 ? -1 : 1;
+      if (isNamed(kind)) {
+        emit(s, { kind: 'named', who: kind });
+        addLog(s, `${BESTIARY[kind].name} is at the Gate.`, { about: 'mortals', urgent: true, at: gate });
+      }
     }
   }
 }

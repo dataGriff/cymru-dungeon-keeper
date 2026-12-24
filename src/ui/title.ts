@@ -51,6 +51,8 @@ export interface TitleMenu {
   best(seed: number): string;
   /** The lesson in the first hall has been taken, or passed by, and can be asked for again. */
   taught: boolean;
+  /** The sound switch has been pressed here: the theme cannot be heard without it. */
+  onSound(): void;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
   autosave: string | null;
   /** The slots with a hall in them. */
@@ -59,6 +61,7 @@ export interface TitleMenu {
 
 export interface TitleScreen {
   root: HTMLElement;
+  setSound(on: boolean): void;
   /** Resolves with the player's choice once any install is done. */
   wait(): Promise<TitleChoice>;
 }
@@ -85,6 +88,12 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   art.alt = 'Steward of Annwn. A white hound with red ears faces a small knight beneath a cairn.';
   const press = el('p', { className: 'title-press', text: menu.autosave ? `Press any key · continue ${menu.autosave}` : menu.progress > 0 ? `Press any key · continue at level ${menu.progress + 1}` : 'Press any key' });
   const creditsBtn = el('button', { className: 'btn btn--ghost btn--small', text: 'Credits' });
+  const soundBtn = el('button', { className: 'btn btn--ghost btn--small', text: 'Sound: off' });
+  soundBtn.dataset['titleSound'] = '';
+  soundBtn.addEventListener('click', () => {
+    menu.onSound();
+    soundBtn.blur(); // as below
+  });
   // The menu: pick a level, a sandbox seed, the editor, or the saved game.
   const levelButtons = menu.levels.map((l, i) => {
     const locked = i > menu.progress;
@@ -177,7 +186,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     el('p', { className: 'title-credits-foot', text: 'Press any key to close.' }),
   ]);
   const install = el('pre', { className: 'title-install hidden' });
-  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, options]), credits, install]);
+  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [creditsBtn, soundBtn, options]), credits, install]);
   const root = el('div', { className: 'title' }, [card]);
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', 'Title screen');
@@ -252,6 +261,9 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
 
   return {
     root,
+    setSound(on) {
+      soundBtn.textContent = `Sound: ${on ? 'on' : 'off'}`;
+    },
     async wait() {
       const firstRun = read(INSTALLED_KEY) !== '1' && read(NO_INSTALL_KEY) !== '1';
       if (firstRun) {

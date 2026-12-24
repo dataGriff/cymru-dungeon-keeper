@@ -331,7 +331,7 @@ const CONTROLS = [
   ['Pause', 'Space', 'The hall holds its breath. Marks and rooms may still be laid.'],
   ['Speed', '1 2 3', 'How fast the hall runs.'],
   ['Restart', 'R', 'Asks first.'],
-  ['Sound', '—', 'The Sound button; the Mixer beneath the toolbar has master, ambient and effects.'],
+  ['Sound', '—', 'The Sound button; the Mixer beneath the toolbar has master, ambient, music and effects.'],
 ];
 
 /** The card gives the rooms, the engines and the clock a line each; it lists the first two beside this. */

@@ -3,22 +3,25 @@
  * wobbling lowpass, plus random roof drips. Reactive: hound baying that gets
  * quieter as they close on a mortal (the manual says so, so it is true),
  * pick-on-stone when a dig lands, a bell when the Heart is struck, and
- * mortal footsteps that are louder in open halls than in corridors. All of
- * it is synthesised; nothing plays before the first click.
+ * mortal footsteps that are louder in open halls than in corridors. The music
+ * is src/ui/score.ts. All of it is synthesised; nothing plays before the first click.
  */
 import { bayLoudness } from './bay';
 import type { WordKind } from '../data/steward';
 import type { SimEvent } from '../sim/game';
+import { type Music, createMusic } from './music';
+import { type Cue, type Layer, cueFor } from './score';
 import { type Striker, type Struck, panOf, strikerOf, struckOf } from './strikes';
 
 export interface Mixer {
   master: number;
   ambient: number;
+  music: number;
   sfx: number;
 }
 
 const SOUND_KEY = 'annwn.sound.v1';
-const MIXER_DEFAULTS: Mixer = { master: 0.6, ambient: 0.8, sfx: 0.8 };
+const MIXER_DEFAULTS: Mixer = { master: 0.6, ambient: 0.8, music: 0.6, sfx: 0.8 };
 
 /** The mixer and whether the sound was on, from last time. */
 function loadSound(): { mixer: Mixer; on: boolean } {
@@ -44,6 +47,9 @@ export interface CaveAudio {
   setMixer(m: Partial<Mixer>): void;
   /** Feed the sim's events each frame; `heroDist` is the nearest mortal to each baying hound, `width` the board's in tiles. */
   react(events: readonly SimEvent[], heroDist: (id: number, x: number, y: number) => number, width: number): void;
+  /** Each frame: which layers of the music there should be, and whether it is held, as the hall is by a pause. */
+  score(layers: Record<Layer, number>, held: boolean): void;
+  cue(name: Cue): void;
 }
 
 export function createCaveAudio(): CaveAudio {
@@ -51,6 +57,7 @@ export function createCaveAudio(): CaveAudio {
   let master: GainNode | null = null;
   let ambientGain: GainNode | null = null;
   let sfxGain: GainNode | null = null;
+  let music: Music | null = null;
   let dripTimer: number | null = null;
   let on = false;
   const remembered = loadSound();
@@ -100,6 +107,7 @@ export function createCaveAudio(): CaveAudio {
     sfxGain = ctx.createGain();
     sfxGain.gain.value = mixer.sfx;
     sfxGain.connect(master);
+    music = createMusic(ctx, master, mixer.music);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -280,6 +288,15 @@ export function createCaveAudio(): CaveAudio {
       if (master && on) master.gain.setTargetAtTime(mixer.master, ctx.currentTime, 0.05);
       if (ambientGain) ambientGain.gain.setTargetAtTime(mixer.ambient, ctx.currentTime, 0.05);
       if (sfxGain) sfxGain.gain.setTargetAtTime(mixer.sfx, ctx.currentTime, 0.05);
+      music?.setLevel(mixer.music);
+    },
+    score(layers, held) {
+      if (!on || !music) return;
+      music.hold(held);
+      music.follow(layers);
+    },
+    cue(name) {
+      if (on) music?.cue(name);
     },
     react(events, heroDist, width) {
       if (!on || !ctx) return;
@@ -309,6 +326,11 @@ export function createCaveAudio(): CaveAudio {
           case 'arrive':
             tone('sine', 300, 600, 0.3, 0.06);
             break;
+          case 'named': {
+            const cue = cueFor(ev.who);
+            if (cue) music?.cue(cue);
+            break;
+          }
           case 'lift':
             tone('sine', 260, 520, 0.18, 0.12);
             break;
