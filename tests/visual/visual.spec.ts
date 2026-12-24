@@ -74,6 +74,24 @@ test.describe('the game', () => {
   });
 });
 
+test('Arawn comes home, each picture held', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 720 }, reducedMotion: 'reduce' });
+  await context.addInitScript(() => {
+    localStorage.setItem('annwn.installed.v1', '1');
+    localStorage.setItem('annwn.home.v1', JSON.stringify({ verdict: 'keeper', marked: true, stolen: 0, came: [{ kind: 'gwyllgi', name: 'Cadno' }, { kind: 'cwn', name: 'Mellt' }], fell: [{ kind: 'cwn', name: 'Taran' }, { kind: 'cwn', name: 'Aned' }] }));
+  });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Arawn comes home' }).click();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => performance.getEntriesByName(new URL('sprites.png', location.href).href).length > 0);
+  for (const name of ['horns', 'heart', 'names', 'verdict']) {
+    await expect(page.locator('.scene')).toHaveScreenshot(`home-${name}.png`);
+    await page.getByRole('button', { name: /^(Next|Close)$/ }).click();
+  }
+  await context.close();
+});
+
 test('the opening, each picture held', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1000, height: 720 }, reducedMotion: 'reduce' });
   await context.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1'));

@@ -1,7 +1,7 @@
 /** The hall's book: what is written down as it happens, and what it says at the end. */
-import type { BeastKind, HeroKind } from '../data/bestiary';
+import { BESTIARY, type BeastKind, type HeroKind } from '../data/bestiary';
 import { say } from '../lang/say';
-import { BLAME, type BlameKey, type Ending, NOTICED, type NoticeKey, PLAIN, VERDICTS } from '../data/endings';
+import { BLAME, type BlameKey, type Ending, NOTICED, type NoticeKey, PLAIN, VERDICTS, type VerdictKey } from '../data/endings';
 import { taskText } from '../data/tasks';
 import { type Entity, isCreature, whoIs } from './entities';
 import type { GameState } from './game';
@@ -116,21 +116,62 @@ export interface Report {
   tasks: { text: string; done: boolean }[];
 }
 
+/** The Heart is hardly marked at this much or more. */
+const UNMARKED = 70;
+
 /** What Arawn sees when he comes in. Null where he does not come home. */
-export function verdictOn(s: GameState): Report['verdict'] {
+export function verdictOn(s: GameState): (NonNullable<Report['verdict']> & { key: VerdictKey }) | null {
   if (s.level.win.kind !== 'hunt' || s.status !== 'won') return null;
   const lost = s.book.gone.length;
   const hafgan = s.schedule.waves.some((w) => w.heroes.includes('hafgan'));
   const seen: [NoticeKey, boolean, number][] = [
-    ['heart', s.heartHp >= 70, 0],
+    ['heart', s.heartHp >= UNMARKED, 0],
     ['hounds', lost <= 5, lost],
     ['gold', s.book.stolen === 0, s.book.stolen],
     ['court', s.book.offended === 0, 0],
     ...(hafgan ? ([['king', s.book.king, 0]] as [NoticeKey, boolean, number][]) : []),
   ];
   const well = seen.filter(([, good]) => good).length;
-  const { rank, text } = VERDICTS.filter((v) => well >= v.from).at(-1)!;
-  return { rank, text, noticed: seen.map(([k, good, n]) => (good ? NOTICED[k].well : NOTICED[k].ill(n))) };
+  const { key, rank, text } = VERDICTS.filter((v) => well >= v.from).at(-1)!;
+  return { key, rank, text, noticed: seen.map(([k, good, n]) => (good ? NOTICED[k].well : NOTICED[k].ill(n))) };
+}
+
+type Known = Pick<Entity, 'kind' | 'name'>;
+/** What there is to tell of Arawn's coming home: enough to tell it again, long after the hall itself is gone. */
+export interface Homecoming {
+  verdict: VerdictKey;
+  /** The Heart has marks on it. */
+  marked: boolean;
+  stolen: number;
+  /** Who came down with the steward from the hall above and is still here, the most experienced first; and who was slain. */
+  came: Known[];
+  fell: Known[];
+}
+/** Null where he does not come home. */
+export function homecomingOf(s: GameState): Homecoming | null {
+  const verdict = verdictOn(s)?.key;
+  if (!verdict) return null;
+  const known = ({ kind, name }: Known): Known => ({ kind, name });
+  return {
+    verdict,
+    marked: s.heartHp < UNMARKED,
+    stolen: s.book.stolen,
+    came: [...s.entities, ...s.hand]
+      .filter((e) => isCreature(e) && !e.turned && s.brought.some((v) => v.name === e.name && v.kind === e.kind))
+      .sort((a, b) => b.xp - a.xp || a.id - b.id)
+      .map(known),
+    fell: s.book.gone.filter((g) => g.how === 'slain' && g.name).map(known),
+  };
+}
+/** Read one back that may have been written by anything. */
+export function readHomecoming(raw: unknown): Homecoming | null {
+  const h = raw as Partial<Homecoming> | null;
+  if (!h || !VERDICTS.some((v) => v.key === h.verdict)) return null;
+  const known = (list: unknown): Known[] =>
+    Array.isArray(list)
+      ? list.flatMap((k: Partial<Known> | null) => (k && typeof k.name === 'string' && k.name && typeof k.kind === 'string' && Object.hasOwn(BESTIARY, k.kind) ? [{ kind: k.kind, name: k.name }] : []))
+      : [];
+  return { verdict: h.verdict!, marked: h.marked === true, stolen: Math.max(0, Math.floor(Number(h.stolen)) || 0), came: known(h.came), fell: known(h.fell) };
 }
 
 /** The card at the end. Null while the hall is still being played. */

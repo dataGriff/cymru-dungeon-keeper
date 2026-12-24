@@ -33,7 +33,8 @@ keep it that way. The [style guide](../styleguide.html) (`task dev`, then
 | Creatures (16x16) | `art/figures.json` |
 | Every other pixel map: icons, engines, the Heart gem, glyphs, room details | `art/pixels.json` |
 | Board colours as the renderer sees them, with the theme merged in | `src/render/colors.ts` (`B`, `look`) |
-| Scenes told in pictures: the player, and the opening's drawing | `src/ui/scene.ts`, `src/render/opening.ts` |
+| Scenes told in pictures: the player, and the drawing of the opening and the homecoming | `src/ui/scene.ts`, `src/render/opening.ts`, `src/render/home.ts` |
+| Arawn's hall from the side, and Arawn in it | `src/render/great-hall.ts` |
 | The map between the halls | `src/ui/map.ts`, `src/render/map.ts` |
 | What pictures drawn from the side share: stone, light, their size | `src/render/stage.ts` |
 | Pixel-perfect sizes | `src/render/scale.ts` |

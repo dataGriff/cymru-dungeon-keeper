@@ -1,5 +1,6 @@
 /** M14: the opening. Seen once, before the first hall, and whenever it is asked for. */
 import { type Page, expect, test } from '@playwright/test';
+import { turns } from './lib';
 
 test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('annwn.installed.v1', '1')));
 
@@ -90,30 +91,7 @@ test('nothing in it flashes: no picture is much lighter or darker than it was a 
   await page.goto('/');
   await page.getByRole('button', { name: 'The opening' }).click();
   for (let i = 0; i < 5; i++) {
-    const worst = await page.locator('.scene-picture').evaluate(async (c: HTMLCanvasElement) => {
-      const ctx = c.getContext('2d')!;
-      const light: number[] = [];
-      for (const end = performance.now() + 2500; performance.now() < end; ) {
-        await new Promise(requestAnimationFrame);
-        const d = ctx.getImageData(0, 0, c.width, c.height).data;
-        let sum = 0;
-        for (let p = 0; p < d.length; p += 4) sum += 0.2126 * d[p]! + 0.7152 * d[p + 1]! + 0.0722 * d[p + 2]!;
-        light.push(sum / (d.length / 4) / 255);
-      }
-      // Turns, from lighter to darker and back, of a twentieth of the whole range or more.
-      let turns = 0;
-      let from = light[0]!;
-      let way = 0;
-      for (const l of light) {
-        if (Math.abs(l - from) >= 0.05 && Math.sign(l - from) !== way) {
-          way = Math.sign(l - from);
-          turns++;
-        }
-        if (Math.sign(l - from) === way) from = l;
-      }
-      return turns;
-    });
-    expect(worst).toBeLessThanOrEqual(7);
+    expect(await turns(page)).toBeLessThanOrEqual(7);
     await page.keyboard.press('ArrowRight');
   }
 });

@@ -28,8 +28,9 @@ export const NOTICED = Object.fromEntries(
 ) as Record<NoticeKey, { readonly well: string; ill: (n: number) => string }>;
 
 /** His verdict, by how many of those were well done; the last that applies. */
-export const VERDICTS: readonly { from: number; text: string; rank: string }[] = [
-  worded('verdicts.still', { from: 0 }),
-  worded('verdicts.fair', { from: 2 }),
-  worded('verdicts.keeper', { from: 4 }),
+export type VerdictKey = 'still' | 'fair' | 'keeper';
+export const VERDICTS: readonly { key: VerdictKey; from: number; text: string; rank: string }[] = [
+  worded('verdicts.still', { key: 'still', from: 0 }),
+  worded('verdicts.fair', { key: 'fair', from: 2 }),
+  worded('verdicts.keeper', { key: 'keeper', from: 4 }),
 ];

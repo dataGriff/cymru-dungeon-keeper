@@ -9,7 +9,7 @@ import { loadSpriteSheet } from './render/sprites';
 import { TILE } from './render/tiles';
 import { speak, wordsOf } from './sim/awen';
 import { HONOURS, huntLightFor, titleFor } from './data/tasks';
-import { inWords, reportOn } from './sim/book';
+import { homecomingOf, inWords, reportOn } from './sim/book';
 import { type Stroke, canUndo, undo } from './sim/undo';
 import { waysIn } from './sim/ways';
 import { inFigures, scoreOf, shareText, weathered } from './sim/score';
@@ -44,9 +44,11 @@ import { SPEEDS, TOOL_KEYS, TOOL_ROOM, type Tool, createToolbar, isTrapTool } fr
 import { showBriefing } from './ui/briefing';
 import { PALETTE, createEditor } from './ui/editor';
 import { createHallMenu } from './ui/hallmenu';
+import { playDark, playHome } from './ui/home';
 import { playOpening } from './ui/opening';
+import type { Scene } from './ui/scene';
 import { showMap } from './ui/map';
-import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, keptIn, loadFromSlot, openingSeen, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setKept, setOpeningSeen, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
+import { MANUAL_SLOTS, type Slot, campaignProgress, addBest, allTasksDone, bestOf, chosenYear, clearAutosaveOf, download, homecoming, keptIn, loadFromSlot, openingSeen, pickFile, saveToSlot, setCampaignProgress, setChosenYear, setHomecoming, setKept, setOpeningSeen, setTasksDone, setTaught, setVeteransFor, slotInfo, slotText, tasksDone, taught, veteransFor, waveText } from './ui/saves';
 import { iconCanvas } from './ui/icons';
 import { createProfiler } from './ui/profiler';
 import { LANGUAGES, type Settings, applySettings, loadSettings, saveSettings } from './ui/settings';
@@ -309,6 +311,26 @@ function main(): void {
   };
   /** What is being told or shown over the hall, and its music. */
   let scene: { readonly music: Record<Layer, number> } | null = null;
+  const tellAll = async (told: Scene): Promise<void> => {
+    scene = told;
+    await told.over;
+    scene = null;
+  };
+  /** The last hall has been lost and the scene of it seen, this sitting: whoever tries again and again is not made to watch it. */
+  let darkSeen = false;
+  /** What there is to see between the last hall and the account of it. */
+  const ending = (s: GameState): (() => Scene) | null => {
+    if (campaignIndexOf(s.level) !== CAMPAIGN.length - 1) return null;
+    const last = (): string => say('scene.account');
+    const h = homecomingOf(s);
+    if (h) {
+      setHomecoming(h);
+      return () => playHome(app, h, settings.reducedMotion, last);
+    }
+    if (s.status !== 'lost' || darkSeen) return null;
+    darkSeen = true;
+    return () => playDark(app, settings.reducedMotion, last);
+  };
   /** Show the way to a campaign hall, make ready for it or for another, and go down. `arriving`: from the hall above, or the opening. */
   const descend = async (index: number, arriving = false): Promise<void> => {
     for (let at = index, first = arriving; ; first = false) {
@@ -1096,16 +1118,18 @@ function main(): void {
   });
 
   // ---------- title ----------
-  const opening = async (last: () => string): Promise<void> => {
+  const fromTitle = async (play: () => Scene): Promise<void> => {
     if (scene) return;
     const from = document.activeElement;
-    const told = playOpening(app, settings.reducedMotion, last);
-    scene = told;
-    setOpeningSeen();
-    await told.over;
-    scene = null;
+    await tellAll(play());
     if (from instanceof HTMLElement && from.isConnected) from.blur(); // so any key still leaves the title
   };
+  const opening = (last: () => string): Promise<void> =>
+    fromTitle(() => {
+      setOpeningSeen();
+      return playOpening(app, settings.reducedMotion, last);
+    });
+  const home = homecoming();
   const bestLines = (seed: number): string[] => bestOf(seed).map((b) => say('title.aGame', { points: inFigures(b.score), waves: b.waves, time: inWords(b.time) }));
   const auto = slotInfo('auto');
   const otherLanguage = (): Lang => LANGUAGES.find((l) => l !== lang()) ?? 'en';
@@ -1122,6 +1146,7 @@ function main(): void {
     taught: taught(),
     onSound: () => void audio.toggle().then(showSound),
     onOpening: () => void opening(() => say('scene.back')),
+    onHome: home && (() => void fromTitle(() => playHome(app, home, settings.reducedMotion, () => say('scene.back')))),
     language: LANGUAGES.length < 2 ? null : { name: () => LANG_NAMES[otherLanguage()], change: () => setLanguage(otherLanguage()) },
     autosave: typeof auto === 'object' ? () => say('title.hall', { hall: auto.level, wave: waveText(auto) }) : null,
     saves: MANUAL_SLOTS.flatMap((slot) => {
@@ -1273,15 +1298,18 @@ function main(): void {
       // The last kill of a level is worth a moment, and then the account of it.
       const over = state;
       const slow = state.status === 'won' && !settings.reducedMotion && events.some((ev) => ev.kind === 'death' && ev.hero);
+      const story = ending(over);
       const account = (...said: Parameters<typeof overlay.show>): void => {
+        const show = async (): Promise<void> => {
+          if (story && state === over && !editing) await tellAll(story());
+          if (state === over && !editing) overlay.show(...said);
+        };
         if (!slow) {
-          overlay.show(...said);
+          void show();
           return;
         }
         view.blows.slow(LAST_KILL_MS / 1000);
-        window.setTimeout(() => {
-          if (state === over && !editing) overlay.show(...said);
-        }, LAST_KILL_MS);
+        window.setTimeout(() => void show(), LAST_KILL_MS);
       };
       const campaignIndex = campaignIndexOf(state.level);
       let earned: typeof HONOURS = [];

@@ -1040,7 +1040,7 @@
    ]
   },
   "arawn.stand": {
-   "note": "Arawn in grey-brown on his dapple-grey horse, the horn at his neck, as the First Branch has him. Drawn with an outline by src/render/opening.ts.",
+   "note": "Arawn in grey-brown on his dapple-grey horse, the horn at his neck, as the First Branch has him. Drawn with an outline by src/render/great-hall.ts.",
    "palette": {"y": "#e3b341", "h": "#3a2c24", "f": "#e6be8e", "o": "#0b0a12", "c": "#54463a", "C": "#7e6c58", "w": "#e8dcc0", "m": "#dfe3ea", "g": "#7c8290", "G": "#aab0bc", "d": "#5e6472", "n": "#3a3e4a", "b": "#2e2420"},
    "rows": [
     ".............y.y.y...........",

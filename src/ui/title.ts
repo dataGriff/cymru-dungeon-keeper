@@ -37,6 +37,8 @@ export interface TitleMenu {
   onSound(): void;
   /** The opening has been asked for. */
   onOpening(): void;
+  /** Arawn's coming home has been asked for. Null until there has been one. */
+  onHome: (() => void) | null;
   /** The hall that was last being played, if it is not over: any key goes back to it. */
   autosave: (() => string) | null;
   /** The slots with a hall in them. */
@@ -83,6 +85,9 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
   });
   const openingBtn = el('button', { className: 'btn btn--ghost btn--small', text: () => say('opening.label') });
   openingBtn.addEventListener('click', () => menu.onOpening());
+  const { onHome } = menu;
+  const homeBtn = onHome && el('button', { className: 'btn btn--ghost btn--small', text: () => say('home.label') });
+  homeBtn?.addEventListener('click', () => onHome?.());
   const { language } = menu;
   const languageBtn = language && el('button', { className: 'btn btn--ghost btn--small', text: () => language.name() });
   languageBtn?.addEventListener('click', () => {
@@ -180,7 +185,7 @@ export function createTitleScreen(artUrl: string, menu: TitleMenu): TitleScreen 
     el('p', { className: 'title-credits-foot', text: () => say('title.closeCredits') }),
   ]);
   const install = el('pre', { className: 'title-install hidden' });
-  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [openingBtn, creditsBtn, soundBtn, ...(languageBtn ? [languageBtn] : []), options]), credits, install]);
+  const card = el('div', { className: 'title-card' }, [art, press, ...(menu.rank ? [el('p', { className: 'title-rank', text: menu.rank })] : []), menuEl, el('div', { className: 'title-row' }, [openingBtn, ...(homeBtn ? [homeBtn] : []), creditsBtn, soundBtn, ...(languageBtn ? [languageBtn] : []), options]), credits, install]);
   const root = el('div', { className: 'title', label: () => say('title.label') }, [card]);
   root.setAttribute('role', 'dialog');
 
