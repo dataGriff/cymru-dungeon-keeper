@@ -5,7 +5,7 @@
  *   npm run welsh                 # how much of each part is done
  *   npm run welsh -- menus log    # everything missing from those parts
  */
-import { cy } from '../src/lang/cy.ts';
+import { REVIEWED_BY, cy } from '../src/lang/cy.ts';
 import { en } from '../src/lang/en.ts';
 
 const written = (m) => typeof m === 'string' || (m && typeof m === 'object' && 'by' in m);
@@ -30,4 +30,5 @@ if (parts.length) {
     console.log(`${part.padEnd(14)} ${String(all.length - missing.length).padStart(4)} of ${String(all.length).padStart(4)}   ${n ? `${n} words of English left` : 'done'}`);
   }
   console.log(`\n${left} words of English left in all`);
+  if (!REVIEWED_BY) console.log('What there is, is a draft: nobody has put their name to it in src/lang/cy.ts.');
 }
